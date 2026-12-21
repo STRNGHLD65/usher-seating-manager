@@ -1,0 +1,725 @@
+// Usher Seat Board end-to-end test. Run: node app.test.mjs [name filter]
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { pbkdf2Sync, randomBytes } from 'node:crypto';
+import { deflateRawSync } from 'node:zlib';
+const { chromium } = createRequire(import.meta.url)('/Users/admin/.claude/skills/gstack/node_modules/playwright-core');
+
+const DIR = '/Users/admin/Documents/Claude/Projects/Usher Tools';
+const FILE = 'file://' + encodeURI(DIR) + '/index.html';
+const LIVE = 'https://usher.test/';
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhWpqWQAAAABJRU5ErkJggg==', 'base64');
+const EVIL = '<img src=x onerror=window.__x=1>';
+const NAMES = ['Test Alpha', 'Test Bravo', 'Test Carol', 'Test Delta', 'Test Echo', 'Test Foxtrot'];
+const PW = 'fake-pass-1';
+const mkAuth = pw => { const s = randomBytes(16); return { salt: s.toString('base64'), hash: pbkdf2Sync(pw, s, 600000, 32, 'sha256').toString('base64') }; };
+const AUTH = mkAuth(PW);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+/* ---------- platform stub (runs in the page; data lives in node) ---------- */
+function stub({ role, uid }) {
+  const subs = new Set();
+  const freeze = d => (d && typeof d === 'object' && (Object.values(d).forEach(freeze), Object.freeze(d)), d);
+  const call = async (op, path, data) => {
+    const r = await window.__db(op, path, data);
+    if (r.err) throw { code: r.err, message: r.err };
+    return r.v;
+  };
+  const snap = (path, d) => ({ id: path.split('/').pop(), exists: d != null, data: () => (d == null ? undefined : freeze(structuredClone(d))) });
+  window.__push = (path, d, type) => subs.forEach(f => f(path, d, type));
+  const listen = (isMine, first, onChange, err) => {
+    let on = true, ready = false;
+    const q = [];
+    const f = (p, d, t) => { if (on && isMine(p)) ready ? onChange(p, d, t) : q.push([p, d, t]); };
+    subs.add(f);
+    first().then(() => { ready = true; q.splice(0).forEach(a => f(...a)); }, e => on && err && err(e));
+    return () => { on = false; subs.delete(f); };
+  };
+  const db = {
+    doc: path => ({
+      get: async () => snap(path, await call('get', path)),
+      set: d => call('set', path, d), update: d => call('update', path, d), delete: () => call('delete', path),
+      onSnapshot(next, err) {
+        const send = d => next({ ...snap(path, d), metadata: { fromCache: false } });
+        return listen(p => p === path, async () => send(await call('get', path)), (p, d) => send(d), err);
+      },
+    }),
+    collection: path => ({
+      onSnapshot(next, err) {
+        const docs = new Map();
+        const send = ch => next({ docs: [...docs].map(([p, d]) => snap(p, d)), docChanges: () => ch, metadata: { fromCache: false } });
+        return listen(p => p.slice(0, p.lastIndexOf('/')) === path,
+          async () => { const all = await call('list', path); all.forEach(([p, d]) => docs.set(p, d)); send(all.map(([p, d]) => ({ type: 'added', doc: snap(p, d) }))); },
+          (p, d, type) => { const old = docs.get(p); d == null ? docs.delete(p) : docs.set(p, d); send([{ type, doc: snap(p, d ?? old) }]); }, err);
+      },
+    }),
+  };
+  const api = {
+    db,
+    user: { id: async () => uid, canEdit: async () => role === 'leader', can: async () => role !== 'viewer', profiles: async ids => Object.fromEntries(ids.map(i => [i, { name: window.__profile || 'Test User ' + i }])) },
+    assets: role === 'viewer' ? null : { upload: async () => { const id = 'asset' + Math.random().toString(36).slice(2); return { id, url: '/_blob/' + id }; }, delete: async () => {} },
+    sample: { limits: async () => ({ images: 5 }), json: async (prompt, o) => { (window.__asked ||= []).push({ prompt, images: o?.images?.length || 0 }); return window.__sample(); } },
+  };
+  if (role === 'leader') api.mcp = { callTool: async (server, tool, input) => ({ payload: await window.__sheet(server, tool, input) }) };
+  window.claude = { use: async n => api[n] ?? null };
+}
+
+/* ---------- node side ---------- */
+let browser;
+const errors = []; // console errors / page errors from every page of every test
+const defaults = () => ({
+  'settings/auth': AUTH,
+  'lists/all': { names: NAMES }, 'lists/supervisor': { names: ['Test Sup'] },
+  'lists/leader': { names: ['Test Lead'] }, 'lists/asst': { names: ['Test Asst'] },
+});
+const LAY = { L: '4,4', C: '5,2+2', R: '4,4' };
+const SES = { 'sessions/s1': { name: 'Test Sunday', date: '2027-01-03', ...LAY, createdAt: 1, by: 'x' } };
+
+const hidden = (role, path) => role === 'viewer' && /^(lists|rosters|resnames)\b/.test(path) || role !== 'leader' && /^settings\b/.test(path);
+class World {
+  constructor(seed = {}) {
+    this.data = new Map(Object.entries({ ...defaults(), ...seed }));
+    this.rows = []; this.pages = []; this.fails = []; this.writes = []; this.n = 0;
+    this.sample = { L: [3, 3], C: [4, 4], R: [5] };
+  }
+  get(p) { return this.data.get(p); }
+  paths(prefix) { return [...this.data.keys()].filter(k => k.startsWith(prefix)); }
+
+  async op(page, op, path, data) {
+    const { role, uid } = page.who;
+    const mine = path.startsWith(`data/users/${uid}/`);
+    if (op === 'get' || op === 'list') {
+      if (hidden(role, path)) return { err: 'invalid_argument' };
+      if (op === 'get') return { v: this.get(path) };
+      return { v: [...this.data].filter(([k]) => k.slice(0, k.lastIndexOf('/')) === path) };
+    }
+    this.writes.push({ path, uid });
+    if (page.delay) await sleep(page.delay);
+    const f = this.fails.find(f => f.times > 0 && path.startsWith(f.prefix));
+    if (f) { f.times--; return { err: f.code }; }
+    const allowed = role === 'leader' ? !path.startsWith('data/') || mine : role === 'usher' && (/^(seats|wallpapers)\//.test(path) || mine);
+    if (!allowed) return { err: 'invalid_argument' };
+    const old = this.get(path);
+    const next = op === 'delete' ? null : op === 'update' ? { ...old, ...data } : data;
+    next ? this.data.set(path, next) : this.data.delete(path);
+    const type = !next ? 'removed' : old ? 'modified' : 'added';
+    // private docs never reach other users
+    const to = path.startsWith('data/') ? [page] : this.pages.filter(p => !hidden(p.who.role, path));
+    await Promise.all(to.map(p => p.evaluate(a => window.__push?.(...a), [path, next, type]).catch(() => {})));
+    return { v: null };
+  }
+
+  async open(role = 'leader', { size = [820, 1180], live = true, label = role, core = 'Test Lead', touch = false } = {}) {
+    const ctx = await browser.newContext({ viewport: { width: size[0], height: size[1] }, hasTouch: touch });
+    ctx.setDefaultTimeout(6000);
+    await ctx.route('**/*', route => {
+      const u = new URL(route.request().url());
+      if (u.protocol === 'file:') return route.continue();
+      if (u.host !== 'usher.test') return route.fulfill({ contentType: 'text/css', body: '' });
+      if (u.pathname.startsWith('/_blob/')) return route.fulfill({ contentType: 'image/png', body: PNG });
+      if (u.pathname === '/favicon.ico') return route.fulfill({ status: 204 });
+      const file = DIR + (u.pathname === '/' ? '/index.html' : decodeURIComponent(u.pathname));
+      return fs.existsSync(file) ? route.fulfill({ path: file }) : route.fulfill({ status: 404 });
+    });
+    const page = await ctx.newPage();
+    const tag = label + ++this.n;
+    page.who = { role, uid: 'u-' + tag };
+    page.on('console', m => { if (m.type() === 'error' || m.type() === 'assert') errors.push(`${tag}: ${m.text()} ${m.location().url}`); });
+    page.on('pageerror', e => errors.push(`${tag}: ${e.stack || e.message}`));
+    if (live) {
+      await page.exposeFunction('__db', (op, path, data) => this.op(page, op, path, data));
+      await page.exposeFunction('__sample', () => this.sample);
+      await page.exposeFunction('__sheet', (server, tool, input) => {
+        assert.equal(server, 'Google Sheets');
+        if (tool === 'append_values') this.rows.push(...input.values);
+        return { values: [['Session ID'], ...this.rows.map(r => [r[0]])] };
+      });
+      if (role === 'leader' && core) { // already logged in on this device
+        this.data.set(`data/users/${page.who.uid}/me`, { name: core });
+        const v = JSON.stringify({ name: core, uid: page.who.uid, salt: this.get('settings/auth')?.salt });
+        await page.addInitScript(v => { try { if (!sessionStorage.seeded) { sessionStorage.seeded = 1; localStorage.setItem('usher.login', v); } } catch {} }, v);
+      }
+      await page.addInitScript(stub, page.who);
+      this.pages.push(page);
+    }
+    await page.goto(live ? LIVE : FILE);
+    return page;
+  }
+  close() { return Promise.all(this.pages.map(p => p.context().close())); }
+}
+
+/* ---------- page helpers ---------- */
+const act = (p, a, extra = '') => p.click(`[data-act="${a}"]${extra}`);
+const seat = (s, r, i) => `.seat[data-s="${s}"][data-r="${r}"][data-i="${i}"]`;
+const has = (p, sel, cls) => p.waitForFunction(([s, c]) => document.querySelector(s)?.classList.contains(c.replace('!', '')) === !c.startsWith('!'), [sel, cls]);
+const until = async (fn, msg) => { for (let i = 0; i < 200; i++) { if (await fn()) return; await sleep(25); } assert.fail('timed out: ' + msg); };
+const count = (p, sel) => p.locator(sel).count();
+const openSes = async (p, id = 's1') => { await act(p, 'ses', `[data-id="${id}"]`); await p.waitForSelector('#ov svg'); };
+const openSec = async (p, s = 'L') => { await p.click(`.blk[data-sec="${s}"]`); await p.waitForSelector('.seat'); };
+const skipWho = async p => { await p.waitForSelector('#pick[open]'); await act(p, 'pskip'); };
+const pickNames = p => p.locator('#pickl [data-act=pname]').evaluateAll(a => a.map(b => b.dataset.n));
+const noPick = async p => { await sleep(250); assert.equal(await count(p, '#pick[open]'), 0, 'name picker should not open'); };
+
+/* ---------- tests ---------- */
+const tests = [];
+const test = (name, fn) => tests.push({ name, fn });
+const w$ = async (seed, fn) => { const w = new World(seed); try { await fn(w); } finally { await w.close(); } };
+
+test('create layout (chair counts, +/-) and session; doc shapes; no side bar; default 680', () => w$({}, async w => {
+  const p = await w.open('leader'), other = await w.open('usher');
+  await act(p, 'new');
+  for (const [k, v] of Object.entries({ Ln: 2, Lc: 5, Cn: 1, Cc: 6, Rn: 3, Rc: 4 })) await p.fill(`input[name=${k}]`, String(v));
+  await p.click('form[data-form=counts] .btn.pri');
+  assert.equal(await p.textContent('#ntot'), '28');
+  await act(p, 'adj', '[data-k="L"][data-r="0"][data-d="1"]');
+  await act(p, 'adj', '[data-k="R"][data-r="2"][data-d="-1"]');
+  await act(p, 'adj', '[data-k="R"][data-r="2"][data-d="-1"]');
+  assert.equal(await p.textContent('#o-L-0'), '6');
+  assert.equal(await p.textContent('#o-R-2'), '2');
+  assert.equal(await p.textContent('#nt-L'), '11 seats');
+  assert.equal(await p.textContent('#ntot'), '27');
+  await act(p, 'addrow', '[data-k="C"]');
+  assert.equal(await p.textContent('#ntot'), '33');
+  await act(p, 'delrow', '[data-k="C"]');
+  await act(p, 'wnext');
+  await p.fill('input[name=name]', 'Fake Gathering'); await p.fill('input[name=date]', '2027-01-10');
+  await p.check('input[name=save]'); await p.fill('input[name=lname]', 'Fake Layout');
+  await p.click('form[data-form=finish] .btn.pri');
+  await p.waitForSelector('#ov svg');
+  const lay = w.get(w.paths('layouts/')[0]), sid = w.paths('sessions/')[0], ses = w.get(sid);
+  const want = { L: '6,5', C: '6', R: '4,4,2' };
+  assert.deepEqual({ ...lay, createdAt: 0, by: 0 }, { name: 'Fake Layout', ...want, createdAt: 0, by: 0 });
+  assert.deepEqual({ ...ses, createdAt: 0, by: 0 }, { name: 'Fake Gathering', date: '2027-01-10', ...want, createdAt: 0, by: 0 });
+  assert.equal(await count(p, '.side'), 0);
+  assert.match(await p.textContent('#bar'), /27 free of 27/);
+  await other.waitForSelector(`[data-act=ses][data-id="${sid.split('/')[1]}"]`); // the other usher sees it live
+  await act(p, 'home'); await act(p, 'new');
+  await act(p, 'uselay', '[data-id="default"]');
+  assert.equal(await p.textContent('#ntot'), '680');
+  await act(p, 'wnext');
+  await p.fill('input[name=name]', 'Default Gathering'); await p.click('form[data-form=finish] .btn.pri');
+  await p.waitForSelector('#ov svg');
+  assert.match(await p.textContent('#bar'), /680 free of 680/);
+  assert.equal(await count(p, '.side'), 0);
+}));
+
+test('usher cannot start a session; photo layout lands on the check step with estimate warning', () => w$({}, async w => {
+  const u = await w.open('usher');
+  await u.waitForSelector('#slist');
+  assert.equal(await count(u, '[data-act=new]'), 0);
+  const p = await w.open('leader');
+  await act(p, 'new');
+  await p.setInputFiles('#pfile', { name: 'hall.png', mimeType: 'image/png', buffer: PNG });
+  await p.waitForSelector('#ntot');
+  assert.equal(await p.textContent('#ntot'), '19');
+  assert.match(await p.textContent('.wiz'), /estimates/);
+}));
+
+test('two ushers: a tap shows on the other page; same seat, last write wins', () => w$(SES, async w => {
+  const a = await w.open('usher'), b = await w.open('usher');
+  for (const p of [a, b]) { await openSes(p); await openSec(p); await skipWho(p); }
+  const s = seat('L', 0, 1), doc = 'seats/s1/s/L_0_1';
+  await a.click(s); await has(b, s, 't');
+  assert.equal(w.get(doc).by, a.who.uid);
+  await b.click(s); await has(a, s, '!t'); await has(a, s, 'o'); // "changed by another usher"
+  assert.equal(w.get(doc).st, 0); assert.equal(w.get(doc).by, b.who.uid);
+  // overlapping: a's write is slow, b marks then undoes in between; a lands last
+  a.delay = 1200;
+  await a.click(s); await b.click(s); await has(b, s, 't'); await b.click(s);
+  await until(() => w.get(doc).by === a.who.uid && w.get(doc).st === 1, 'slow write to commit last');
+  await has(a, s, 't'); await has(b, s, 't'); await has(a, s, '!p');
+}));
+
+test('seat write refused (invalid_argument): reverted and view only', () => w$(SES, async w => {
+  const p = await w.open('usher'); await openSes(p); await openSec(p); await skipWho(p);
+  w.fails.push({ prefix: 'seats/', code: 'invalid_argument', times: 99 });
+  p.delay = 200;
+  await p.click(seat('L', 0, 0));
+  await has(p, seat('L', 0, 0), 'p');
+  await p.waitForFunction(() => document.querySelector('#note').textContent.includes('View only'));
+  await has(p, seat('L', 0, 0), '!t');
+  assert.equal(await p.isDisabled(seat('L', 0, 0)), true);
+  assert.equal(w.get('seats/s1/s/L_0_0'), undefined);
+}));
+
+test('seat write "unavailable" once: one retry succeeds', () => w$(SES, async w => {
+  const p = await w.open('usher'); await openSes(p); await openSec(p); await skipWho(p);
+  w.fails.push({ prefix: 'seats/', code: 'unavailable', times: 1 });
+  await p.click(seat('L', 0, 0));
+  await until(() => w.get('seats/s1/s/L_0_0')?.st === 1, 'retry to write');
+  assert.equal(w.writes.filter(x => x.path === 'seats/s1/s/L_0_0').length, 2);
+  await has(p, seat('L', 0, 0), '!p'); await has(p, seat('L', 0, 0), 't');
+}));
+
+test('seat write "unavailable" twice: reverted with a message, not view only', () => w$(SES, async w => {
+  const p = await w.open('usher'); await openSes(p); await openSec(p); await skipWho(p);
+  w.fails.push({ prefix: 'seats/', code: 'unavailable', times: 2 });
+  await p.click(seat('L', 0, 0));
+  await p.waitForFunction(() => document.querySelector('#tmsg').textContent.startsWith('Not saved'));
+  await has(p, seat('L', 0, 0), '!t');
+  assert.equal(await p.isDisabled(seat('L', 0, 0)), false);
+}));
+
+test('roster add/remove with filtered picker; SUP/UL/AUL use restricted lists', () => w$(SES, async w => {
+  const p = await w.open('leader'); await openSes(p);
+  await act(p, 'addr', '[data-k="A1"]');
+  await p.waitForSelector('#pick[open]');
+  assert.deepEqual(await pickNames(p), NAMES);
+  await p.locator('#pickq').pressSequentially('rav');
+  assert.deepEqual(await pickNames(p), ['Test Bravo']);
+  await act(p, 'pname', '[data-n="Test Bravo"]');
+  await until(() => w.get('rosters/s1/p/A1'), 'roster doc');
+  assert.deepEqual(w.get('rosters/s1/p/A1'), { names: ['Test Bravo'] });
+  await act(p, 'addr', '[data-k="A1"]'); await p.fill('#pickq', 'ECH'); await p.press('#pickq', 'Enter');
+  await p.waitForSelector('[data-act=rmr][data-k="A1"][data-i="1"]');
+  await act(p, 'rmr', '[data-k="A1"][data-i="0"]');
+  await until(() => String(w.get('rosters/s1/p/A1').names) === 'Test Echo', 'removal');
+  await until(async () => await count(p, '[data-act=rmr][data-k="A1"]') === 1, 'chip removed');
+  for (const [k, n] of [['SUP', 'Test Sup'], ['UL', 'Test Lead'], ['AUL', 'Test Asst']]) {
+    await act(p, 'addr', `[data-k="${k}"]`);
+    assert.deepEqual(await pickNames(p), [n], k);
+    await act(p, 'pcancel');
+  }
+}));
+
+test('name chosen once: saved to db and localStorage, not asked after reload, changeable in settings', () => w$(SES, async w => {
+  const p = await w.open('usher'); await openSes(p); await openSec(p);
+  await p.waitForSelector('#pick[open]');
+  await p.fill('#pickq', 'fox'); await act(p, 'pname', '[data-n="Test Foxtrot"]');
+  const me = `data/users/${p.who.uid}/me`;
+  await until(() => w.get(me), 'me doc');
+  assert.deepEqual(w.get(me), { name: 'Test Foxtrot' });
+  assert.equal(await p.evaluate(() => localStorage.getItem('usher.me')), 'Test Foxtrot');
+  await p.reload(); await openSes(p); await openSec(p); await noPick(p);
+  await act(p, 'back'); await act(p, 'home'); await act(p, 'settings');
+  await act(p, 'me'); await act(p, 'pname', '[data-n="Test Carol"]');
+  await until(() => w.get(me).name === 'Test Carol', 'changed name');
+  assert.equal(await p.evaluate(() => localStorage.getItem('usher.me')), 'Test Carol');
+  await p.waitForFunction(() => document.querySelector('.set').textContent.includes('Test Carol'));
+}));
+
+test('skip name: seat marking works and it does not ask again this load', () => w$(SES, async w => {
+  const p = await w.open('usher'); await openSes(p); await openSec(p);
+  await act(p, 'pskip');
+  await p.click(seat('L', 0, 0));
+  await until(() => w.get('seats/s1/s/L_0_0'), 'seat');
+  await act(p, 'back'); await openSec(p, 'R'); await noPick(p);
+  assert.equal(w.get(`data/users/${p.who.uid}/me`), undefined);
+}));
+
+test('settings: leader adds and removes names', () => w$({}, async w => {
+  const p = await w.open('leader'); await act(p, 'settings'); await p.click('[data-act=team]:not([data-k])');
+  await p.fill('#in-all', 'Test Golf'); await p.press('#in-all', 'Enter');
+  await until(() => w.get('lists/all').names.includes('Test Golf'), 'add'); await act(p, 'unteam'); await p.click('[data-act=team][data-k=leader]');
+  await p.fill('#in-leader', 'Test Hotel'); await p.press('#in-leader', 'Enter');
+  await until(() => w.get('lists/leader').names.includes('Test Hotel'), 'add leader');
+  await act(p, 'unteam'); await p.click('[data-act=team]:not([data-k])'); await act(p, 'deln', '[data-n="Test Alpha"]'); await act(p, 'ayes');
+  await until(() => !w.get('lists/all').names.includes('Test Alpha'), 'remove');
+  assert.equal(w.get('lists/all').names.length, NAMES.length);
+}));
+
+test('settings: usher sees the lists read-only', () => w$({}, async w => {
+  const p = await w.open('usher'); await act(p, 'settings'); await p.click('[data-act=team]:not([data-k])');
+  await p.waitForFunction(() => document.querySelector('.set').textContent.includes('Test Alpha'));
+  assert.equal(await count(p, '[data-perm], [data-act=deln]'), 0);
+  assert.equal(await count(p, 'form[data-form=addl]'), 0);
+  assert.equal(await count(p, '[data-act=rml]'), 0);
+}));
+
+test('position dialog: gold ring on A1, two maps for F1, none for UL', () => w$({ ...SES, 'rosters/s1/p/A1': { names: ['Test Alpha'] } }, async w => {
+  const p = await w.open('usher'); await openSes(p);
+  await p.click('.chip[data-k="A1"]');
+  await p.waitForSelector('#posd[open] .pos-ring');
+  assert.equal(await count(p, '#posd .pos-ring'), 1);
+  await p.waitForFunction(() => [...document.querySelectorAll('#posd img')].every(i => i.complete && i.naturalWidth === 960));
+  const r = await p.evaluate(() => {
+    const ring = document.querySelector('#posd .pos-ring'), a = ring.getBoundingClientRect(), i = document.querySelector('#posd img').getBoundingClientRect(), s = getComputedStyle(ring);
+    return { x: (a.x + a.width / 2 - i.x) / i.width * 960, y: (a.y + a.height / 2 - i.y) / i.height * 540, paint: s.borderColor + ' ' + s.boxShadow };
+  });
+  assert.ok(Math.abs(r.x - 440) < 3 && Math.abs(r.y - 197) < 3, `ring at ${r.x.toFixed()},${r.y.toFixed()}, want 440,197`);
+  const gold = [...r.paint.matchAll(/rgba?\((\d+), (\d+), (\d+)/g)].some(([, R, G, B]) => R > 200 && G > 150 && B < 120);
+  assert.ok(gold, 'ring is not gold: ' + r.paint);
+  await act(p, 'pclose');
+  await p.click('.ph[data-k="F1"]'); assert.equal(await count(p, '#posd .pos-ring'), 2); await act(p, 'pclose');
+  await p.click('.ph[data-k="UL"]');
+  assert.equal(await count(p, '#posd .pos-ring'), 0); assert.equal(await count(p, '#posd img'), 0);
+  assert.match(await p.textContent('#posd'), /outline/i);
+}));
+
+const SHEET = { 'settings/sheet': { id: 'sheet-id-for-tests-000000' } };
+const OLD = (id, date) => ({ [`sessions/${id}`]: { name: '=HYPERLINK(1)', date, ...LAY, createdAt: 1 }, [`seats/${id}/s/L_0_0`]: { sec: 'L', r: 0, i: 0, st: 1 }, [`reservations/${id}/s/C_0_0`]: { sec: 'C', r: 0, i: 0 }, [`resnames/${id}/s/C_0_0`]: { name: 'Test Guest' } });
+
+test('weekly stats: past sessions go to the sheet once; month-old marks are cleared only after', () => w$({ ...SHEET, ...OLD('old', '2020-01-05'), 'sessions/next': { name: 'Later', date: '2099-01-04', ...LAY, createdAt: 2 } }, async w => {
+  await w.open('leader');
+  await until(() => w.get('sessions/old').cleared, 'cleared');
+  assert.equal(w.rows.length, 1);
+  assert.deepEqual(w.rows[0].slice(0, 7), ['old', '2020-01-05', "'=HYPERLINK(1)", 25, 1, 1, 23]);
+  assert.equal(w.get('sessions/old').taken, 1);
+  assert.deepEqual([...w.paths('seats/'), ...w.paths('reservations/'), ...w.paths('resnames/')], []);
+}));
+
+test('weekly stats: nothing is cleared when the sheet cannot be read', () => w$({ ...SHEET, ...OLD('old', '2020-01-05') }, async w => {
+  w.rows = { map: () => { throw new Error('no'); }, push() {} };
+  const p = await w.open('leader'); await act(p, 'settings');
+  await p.waitForFunction(() => /Not updated/.test(document.querySelector('#arch')?.textContent));
+  assert.ok(w.get('seats/old/s/L_0_0'));
+}));
+
+test('usher core renames a session; others cannot', () => w$(SES, async w => {
+  const p = await w.open('leader'), u = await w.open('usher');
+  await openSes(p); await openSes(u);
+  assert.equal(await count(u, '[data-act=renses]'), 0);
+  await act(p, 'renses'); await p.fill('#rens input', 'Easter gathering'); await p.press('#rens input', 'Enter');
+  await u.waitForFunction(() => document.querySelector('#bar').textContent.includes('Easter gathering'));
+}));
+
+test('hold a row number: fills the row and leaves reserved seats alone', () => w$({ ...SES, 'reservations/s1/s/L_0_1': { sec: 'L', r: 0, i: 1 } }, async w => {
+  const p = await w.open('leader'); await openSes(p); await openSec(p);
+  await p.locator('.rl.hold[data-r="0"]').first().hover(); await p.mouse.down(); await sleep(950); await p.mouse.up();
+  await until(() => [0, 2, 3].every(i => w.get(`seats/s1/s/L_0_${i}`)?.st === 1), 'row filled');
+  assert.equal(w.get('seats/s1/s/L_0_1'), undefined);
+}));
+
+test('live page that cannot connect says so and shows no made-up data', () => w$({}, async w => {
+  const p = await w.open('usher', { live: false });
+  await p.addInitScript(() => { window.claude = { use: async () => null }; });
+  await p.reload();
+  await p.waitForSelector('#banner:not([hidden]) [data-act=reload]');
+  assert.equal(await count(p, '.sitem'), 0);
+}));
+
+test('All ushers: making someone Usher Core saves it; the last core name is kept', () => w$({}, async w => {
+  const p = await w.open('leader'); await act(p, 'settings'); await p.click('[data-act=team]:not([data-k])');
+  await p.selectOption('[data-perm="Test Alpha"]', 'core');
+  await until(() => w.get('lists/core')?.names.includes('Test Alpha'), 'core');
+}));
+
+test('XSS: hostile session, layout, list, roster, profile and Claude output stay text', () => w$({
+  'sessions/s1': { name: EVIL, date: '2027-01-03', ...LAY, createdAt: 1 },
+  'layouts/l1': { name: EVIL, ...LAY, createdAt: 1 },
+  'lists/all': { names: [EVIL, '"' + EVIL] }, 'lists/leader': { names: [EVIL] },
+  'rosters/s1/p/A1': { names: [EVIL] },
+}, async w => {
+  w.sample = { L: [EVIL, 3], C: [3], R: EVIL };
+  const p = await w.open('leader', { core: 'Test Sup' }), q = await w.open('usher');
+  const safe = async (where, sel) => {
+    await sleep(100);
+    assert.equal(await p.evaluate(() => window.__x), undefined, where + ': script ran');
+    assert.equal(await p.locator('img[src=x]').count(), 0, where + ': injected element');
+    if (sel) assert.ok((await p.textContent(sel)).includes(EVIL), where + ': text not shown literally');
+  };
+  await p.waitForSelector('.sitem'); await safe('home', '#slist');
+  await act(p, 'new'); await safe('layout list', '.lays');
+  await p.setInputFiles('#pfile', { name: 'h.png', mimeType: 'image/png', buffer: PNG });
+  await p.waitForSelector('#ntot'); await safe('photo counts');
+  await act(p, 'wnext');
+  await p.fill('input[name=name]', EVIL); await p.fill('input[name=lname]', EVIL);
+  await p.click('form[data-form=finish] .btn.pri');
+  await p.waitForSelector('#ov svg'); await safe('typed session name', '#bar');
+  await act(p, 'home'); await openSes(p); await safe('session', '#ros');
+  await act(p, 'addr', '[data-k="A2"]'); await safe('picker', '#pickl'); await act(p, 'pcancel');
+  await p.evaluate(e => { window.__profile = e; }, EVIL);
+  await openSec(p);
+  if (await count(p, '#pick[open]')) await act(p, 'pskip');
+  await openSes(q); await openSec(q); await q.click('#pickl .btn');
+  await p.click(seat('L', 0, 0)); await has(q, seat('L', 0, 0), 't'); await q.click(seat('L', 0, 0));
+  await p.waitForFunction(() => document.querySelector('#who').textContent.includes('<img')); await safe('who changed it', '#who');
+  await act(p, 'back'); await act(p, 'home'); await act(p, 'settings'); await p.click('[data-act=team]:not([data-k])'); await safe('settings lists', '.set'); await act(p, 'unteam');
+  await p.click('[data-act=team]:not([data-k])'); await safe('all ushers', '.set');
+  await p.locator('[data-act=deln]').first().click(); await safe('confirm dialog', '#ask'); await act(p, 'ano');
+  assert.equal(await q.evaluate(() => window.__x), undefined);
+}));
+
+test('viewer: names refused gracefully, seats read-only, no crash', () => w$({ ...SES, 'rosters/s1/p/A1': { names: ['Test Alpha'] } }, async w => {
+  const p = await w.open('viewer'); await openSes(p);
+  await p.waitForFunction(() => document.querySelector('#ros').textContent.includes('usher team only'));
+  assert.ok(!(await p.textContent('body')).includes('Test Alpha'));
+  await openSec(p); await noPick(p);
+  assert.equal(await p.isDisabled(seat('L', 0, 0)), true);
+  await act(p, 'back'); await act(p, 'home'); await act(p, 'settings');
+  assert.match(await p.textContent('.set'), /usher team only/);
+  assert.equal(await count(p, 'form[data-form=addl], [data-act=me]'), 0);
+  assert.equal(w.writes.length, 0);
+}));
+
+test('wallpaper add and remove', () => w$({}, async w => {
+  const p = await w.open('usher');
+  assert.equal(await p.locator('#wfile, [data-act=wdel]').count(), 0);
+  await act(p, 'settings');
+  await p.setInputFiles('#wfile', { name: 'w.png', mimeType: 'image/png', buffer: PNG });
+  await until(() => w.paths('wallpapers/').length === 1, 'wallpaper doc');
+  await p.waitForSelector('[data-act=wdel]:enabled');
+  await act(p, 'wdel'); await act(p, 'ayes');
+  await until(() => w.paths('wallpapers/').length === 0, 'wallpaper removed');
+}));
+
+test('demo (file://, no window.claude): banner, seeded sessions, seat marking works', () => w$({}, async w => {
+  const p = await w.open('leader', { live: false });
+  try {
+    await p.waitForSelector('#banner:not([hidden])');
+    assert.match(await p.textContent('#banner'), /Demo mode/);
+    await p.click('[data-act=ses]'); await openSec(p);
+    if (await count(p, '#pick[open]')) await act(p, 'pskip');
+    const free = p.locator('.seat:not(.t):not(.rsv)').first();
+    const sel = await free.evaluate(b => `.seat[data-s="${b.dataset.s}"][data-r="${b.dataset.r}"][data-i="${b.dataset.i}"]`);
+    await p.click(sel); await has(p, sel, 't');
+    await act(p, 'undo'); await has(p, sel, '!t');
+  } finally { await p.context().close(); }
+}));
+
+/* ---------- login, People Work, Edit layout ---------- */
+const upload = (p, name, body) => p.setInputFiles('#plfile', { name, mimeType: /png$/.test(name) ? 'image/png' : 'application/octet-stream', buffer: Buffer.from(body) });
+const pwText = (p, re) => p.waitForFunction(s => new RegExp(s).test(document.querySelector('#pwde').textContent), re.source);
+const pick = async (p, n) => { await act(p, 'me'); await p.fill('#pickq', n); await act(p, 'pname', `[data-n="${n}"]`); };
+const logIn = async (p, pw = PW) => { await p.fill('#pwd input[name=pw]', pw); await p.click('#pwdok'); };
+const status = (p, i) => p.locator('.pst span').nth(i).textContent();
+const RSV = (s, r, i, name) => ({ [`reservations/s1/s/${s}_${r}_${i}`]: { sec: s, r, i, by: 'x', at: 1 }, ...(name ? { [`resnames/s1/s/${s}_${r}_${i}`]: { name } } : {}) });
+const xlsx = (...tabs) => { // minimal deflated workbook, inline strings
+  const sheet = rows => '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>' + rows.map((r, i) => `<row r="${i + 1}">` + r.map((v, j) => v === '' ? '' : `<c r="${'ABCDEF'[j]}${i + 1}" t="inlineStr"><is><t>${v}</t></is></c>`).join('') + '</row>').join('') + '</sheetData></worksheet>';
+  const files = { 'xl/workbook.xml': '<workbook xmlns:r="r"><sheets>' + tabs.map((_, i) => `<sheet name="T${i}" r:id="r${i}"/>`).join('') + '</sheets></workbook>', 'xl/_rels/workbook.xml.rels': '<Relationships>' + tabs.map((_, i) => `<Relationship Id="r${i}" Target="worksheets/s${i}.xml"/>`).join('') + '</Relationships>', ...Object.fromEntries(tabs.map((x, i) => [`xl/worksheets/s${i}.xml`, sheet(x)])) };
+  const out = [], dir = []; let at = 0;
+  for (const [n, x] of Object.entries(files)) {
+    const d = deflateRawSync(x), h = Buffer.alloc(30), c = Buffer.alloc(46);
+    h.writeUInt32LE(0x04034b50); h.writeUInt16LE(8, 8); h.writeUInt32LE(d.length, 18); h.writeUInt16LE(n.length, 26);
+    c.writeUInt32LE(0x02014b50); c.writeUInt16LE(8, 10); c.writeUInt32LE(d.length, 20); c.writeUInt16LE(n.length, 28); c.writeUInt32LE(at, 42);
+    out.push(h, Buffer.from(n), d); dir.push(c, Buffer.from(n)); at += 30 + n.length + d.length;
+  }
+  const cd = Buffer.concat(dir), e = Buffer.alloc(22);
+  e.writeUInt32LE(0x06054b50); e.writeUInt16LE(tabs.length + 2, 8); e.writeUInt16LE(tabs.length + 2, 10); e.writeUInt32LE(cd.length, 12); e.writeUInt32LE(at, 16);
+  return Buffer.concat([...out, cd, e]);
+};
+
+test('core name needs the password: cancel, wrong, right, reload, log out', () => w$(SES, async w => {
+  const p = await w.open('leader', { core: null }); const me = `data/users/${p.who.uid}/me`;
+  await p.waitForSelector('.sitem'); assert.equal(await count(p, '[data-act=new]'), 0);
+  await pick(p, 'Test Sup'); await p.waitForSelector('#pwd[open]'); await sleep(100);
+  assert.equal(await count(p, '#pwd[open]'), 1, 'the closing name picker must not cancel the password dialog');
+  await act(p, 'pwdx'); await sleep(100);
+  assert.equal(w.get(me), undefined); assert.match(await p.textContent('.hero h1'), /ushers/);
+  await act(p, 'settings', '.setbtn'); await pick(p, 'Test Asst'); // also from Settings
+  await logIn(p, 'nope'); await pwText(p, /not right/); assert.equal(w.get(me), undefined);
+  await logIn(p); await until(() => w.get(me)?.name === 'Test Asst', 'name saved after login');
+  await p.click('[data-act=team][data-k=asst]'); await p.waitForSelector('form[data-form=addl]'); await act(p, 'unteam');
+  const stored = await p.evaluate(() => JSON.stringify(localStorage)); assert.ok(!stored.includes(PW) && !stored.includes(AUTH.hash));
+  await p.reload(); await p.waitForSelector('[data-act=new]');
+  await openSes(p); assert.equal(await count(p, '#tools [data-act=people], #tools [data-act=editlay]'), 2);
+  await act(p, 'settings'); await act(p, 'logout'); await act(p, 'unset');
+  await p.waitForSelector('#tools [data-act=login]'); assert.equal(await count(p, '[data-act=people],[data-act=addr]'), 0);
+  await act(p, 'login'); await logIn(p); await p.waitForSelector('[data-act=people]');
+  await act(p, 'home'); await pick(p, 'Test Carol'); await p.waitForFunction(() => !document.querySelector('[data-act=new]'));
+  await pick(p, 'Test Asst'); await p.waitForSelector('#pwd[open]'); // coming back asks again
+}));
+
+test('repeated wrong passwords are slowed down; missing password doc lets nobody in', () => w$({}, async w => {
+  const p = await w.open('leader', { core: null }); await p.waitForSelector('[data-act=me]'); await pick(p, 'Test Lead');
+  for (let i = 0; i < 3; i++) { await logIn(p, 'bad' + i); await p.waitForFunction(() => !document.querySelector('#pwdok').disabled && !document.querySelector('#pwde').hidden); }
+  await logIn(p); await pwText(p, /Wait \d+ second/); assert.equal(w.get(`data/users/${p.who.uid}/me`), undefined);
+  w.data.delete('settings/auth');
+  const q = await w.open('leader', { core: null }); await q.waitForSelector('[data-act=me]'); await pick(q, 'Test Lead');
+  await logIn(q); await pwText(q, /not been set up/); assert.equal(await count(q, '[data-act=new]'), 0);
+}));
+
+test('core name without Editor access is told to ask; forged login gives no controls', () => w$(SES, async w => {
+  const p = await w.open('usher'); await p.waitForSelector('.sitem'); await pick(p, 'Test Lead');
+  await p.waitForFunction(() => document.querySelector('#tmsg').textContent.includes('Editor access'));
+  assert.equal(await count(p, '#pwd[open]'), 0); assert.equal(w.get(`data/users/${p.who.uid}/me`), undefined);
+  const q = await w.open('leader', { core: 'Test Alpha' }); await openSes(q); // valid marker, but not a core name
+  await sleep(200); assert.equal(await count(q, '[data-act=people],[data-act=addr],[data-act=login]'), 0);
+}));
+
+test('change password: checks, storage, other device logged out live', () => w$(SES, async w => {
+  const p = await w.open('leader'), q = await w.open('leader', { core: 'Test Sup' });
+  await openSes(q); await openSec(q); await act(q, 'rsvmode');
+  await p.waitForSelector('[data-act=new]'); await act(p, 'settings', '.setbtn'); await act(p, 'chpw');
+  const go = async (a, b, c) => { for (const [k, v] of [['cur', a], ['n1', b], ['n2', c]]) await p.fill(`#pwd input[name=${k}]`, v); await p.click('#pwdok'); };
+  await go(PW, 'short', 'short'); await pwText(p, /8 characters/);
+  await go(PW, 'fake-pass-2', 'fake-pass-3'); await pwText(p, /do not match/);
+  await go('wrong', 'fake-pass-2', 'fake-pass-2'); await pwText(p, /not right/);
+  assert.deepEqual(w.get('settings/auth'), AUTH);
+  await go(PW, 'fake-pass-2', 'fake-pass-2'); await until(() => w.get('settings/auth').salt !== AUTH.salt, 'new password doc');
+  const a = w.get('settings/auth'); assert.deepEqual(Object.keys(a).sort(), ['hash', 'salt']);
+  assert.equal(a.hash, pbkdf2Sync('fake-pass-2', Buffer.from(a.salt, 'base64'), 600000, 32, 'sha256').toString('base64'));
+  await q.waitForSelector('#tools [data-act=login]'); assert.equal(await count(q, '[data-act=rsvmode]'), 0);
+  assert.equal(await count(p, '[data-act=logout]'), 1);
+  await act(q, 'login'); await logIn(q); await pwText(q, /not right/); await logIn(q, 'fake-pass-2'); await q.waitForSelector('[data-act=rsvmode]');
+}));
+
+test('gear icon for everyone; Settings goes back to where it was opened', () => w$(SES, async w => {
+  for (const role of ['usher', 'viewer', 'leader']) {
+    const p = await w.open(role); await p.waitForSelector('.sitem');
+    assert.equal(await count(p, '#bar [data-act=settings]'), 1); assert.equal(await count(p, '.side .setbtn'), 1);
+    await openSes(p); await openSec(p); if (await count(p, '#pick[open]')) await act(p, 'pskip');
+    await act(p, 'settings', '.ico'); await p.waitForSelector('.set'); await act(p, 'unset'); await p.waitForSelector('.seat');
+  }
+}));
+
+test('reserved names: hover, long press without a tap, label; hidden from viewers; release removes the name', () => w$({ ...SES, ...RSV('L', 0, 1, 'Test Guest'), ...RSV('L', 0, 2) }, async w => {
+  const u = await w.open('usher'), t = await w.open('usher', { touch: true, size: [375, 812] }), v = await w.open('viewer'), p = await w.open('leader');
+  for (const x of [u, t, v, p]) { await openSes(x); await openSec(x); if (x === u || x === t) await skipWho(x); await has(x, seat('L', 0, 1), 'rsv'); }
+  await u.hover(seat('L', 0, 1)); assert.equal(await u.textContent('#rtip:not([hidden])'), 'Reserved for Test Guest');
+  await u.hover(seat('L', 0, 2)); assert.equal(await count(u, '#rtip:not([hidden])'), 0);
+  assert.match(await u.getAttribute(seat('L', 0, 1), 'aria-label'), /reserved for Test Guest/);
+  const box = await t.locator(seat('L', 0, 1)).boundingBox(), cdp = await t.context().newCDPSession(t), pt = [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }];
+  const press = async ms => { await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pt }); await sleep(ms); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await sleep(120); };
+  await press(700); assert.equal(await t.textContent('#rtip:not([hidden])'), 'Reserved for Test Guest');
+  assert.equal(await count(t, '.toast.on'), 0, 'long press must not tap');
+  await press(40); assert.match(await t.textContent('.toast.on'), /Reserved for Test Guest/);
+  assert.ok(!(await v.content()).includes('Test Guest')); assert.ok(!(await v.getAttribute(seat('L', 0, 1), 'aria-label')).includes('for'));
+  await act(p, 'rsvmode'); await p.click(seat('L', 0, 1));
+  await until(() => !w.get('reservations/s1/s/L_0_1') && !w.get('resnames/s1/s/L_0_1'), 'both docs gone'); await has(u, seat('L', 0, 1), '!rsv');
+}));
+
+test('People Work: messy CSV is flagged, fixed, suggested and saved', () => w$({ ...SES, 'seats/s1/s/C_1_0': { sec: 'C', r: 1, i: 0, st: 1, by: 'x', at: 1 }, ...RSV('L', 1, 0, 'Test Other') }, async w => {
+  const p = await w.open('leader'), u = await w.open('usher'); await openSes(u); await openSes(p); await act(p, 'people');
+  await upload(p, 'list.csv', 'Name,Section,Row,Seat,Pax\r\n"Test, Alpha",Left,1,1-2,\r\nTest Bravo,C,2,1,\r\nTest Carol,R,9,1,\r\nTest Delta,R,1,9,\r\nTest Echo,L,2,1,\r\nTest Foxtrot,L,1,2-3,\r\nTest Golf,,,,3\r\nTest Hotel,C,1,near door,\r\n');
+  await p.waitForSelector('.prow'); assert.equal(await count(p, '.prow'), 8);
+  const want = [/Seat 2 is on another line/, /Seat 1 is taken/, /rows 1 to 2/, /has 4 seats/, /reserved for someone else/, /Seat 2 is on another line/, /Suggested/, /Could not read .*near door/];
+  for (const [i, re] of want.entries()) assert.match(await status(p, i), re, 'line ' + (i + 1));
+  assert.equal(w.writes.filter(x => /^res/.test(x.path)).length, 0, 'nothing saved before review');
+  await p.fill('[data-pf=seats][data-x="5"]', '3'); assert.match(await status(p, 0), /2 seats ready/);
+  assert.equal(await p.textContent('#pplgo'), 'Reserve 6 seats'); await act(p, 'pplsave');
+  await p.waitForFunction(() => document.querySelectorAll('.prow').length === 5);
+  assert.match(await p.textContent('#pplb .warn'), /6 of 6 seats reserved/);
+  assert.deepEqual(w.get('resnames/s1/s/L_0_0'), { name: 'Test, Alpha' }); assert.equal(w.paths('resnames/s1').length, 7);
+  for (const k of w.paths('reservations/s1')) assert.ok(!JSON.stringify(w.get(k)).includes('Test'), 'public doc has a name');
+  await openSec(u); await skipWho(u); assert.match(await u.getAttribute(seat('L', 0, 0), 'aria-label'), /reserved for Test, Alpha/);
+  assert.equal((await p.evaluate(() => window.__asked || [])).length, 0, 'clear columns must not need Claude');
+}));
+
+test('People Work: xlsx; partial failure is reported and can be retried', () => w$(SES, async w => {
+  const p = await w.open('leader'); await openSes(p); await act(p, 'people');
+  await upload(p, 'list.xlsx', xlsx([['Reserved list'], ['Name', 'Location'], ['Test Alpha', 'C R1 1-2'], ['Test Bravo', 'Left row 2 seat 4']], [['Name', 'Section', 'Row', 'Seat'], ['Test Carol', 'R', '1', '1']]));
+  await p.waitForSelector('.prow'); assert.equal(await count(p, '.prow'), 3); // both tabs
+  w.fails.push({ prefix: 'resnames/s1/s/C_0_1', code: 'unavailable', times: 2 }); await act(p, 'pplsave');
+  await p.waitForFunction(() => /3 of 4 seats reserved/.test(document.querySelector('#pplb .warn')?.textContent));
+  assert.equal(await count(p, '.prow'), 1); await act(p, 'pplsave');
+  await until(() => w.paths('resnames/s1').length === 4, 'retry'); await p.waitForFunction(() => !document.querySelector('#ppl').open);
+  await act(p, 'people'); await upload(p, 'old.xls', 'x'); await p.waitForFunction(() => /older Excel/.test(document.querySelector('#pplb').textContent));
+  await upload(p, 'bad.xlsx', 'not a zip'); await p.waitForFunction(() => /could not be opened/.test(document.querySelector('#pplb').textContent));
+}));
+
+test('People Work: photo through Claude, hostile output stays text; refusal explained', () => w$(SES, async w => {
+  const p = await w.open('leader'); await openSes(p); await act(p, 'people');
+  w.sample = { people: [{ name: EVIL, section: 'C', row: 1, seats: '1-2', count: null }, { name: 'Test Bravo', section: EVIL, row: 'x', seats: EVIL, count: 2 }, null, 7] };
+  await upload(p, 'list.png', PNG); await p.waitForSelector('.prow');
+  assert.equal((await p.evaluate(() => window.__asked))[0].images, 1); assert.equal(await count(p, '.prow'), 2);
+  assert.match(await status(p, 1), /Could not read/); assert.match(await p.textContent('#pplb'), /Check every line/);
+  await act(p, 'pplsave'); await until(() => w.paths('resnames/').length === 2, 'saved');
+  await act(p, 'pplx'); await openSec(p, 'C'); await p.hover(seat('C', 0, 0)); assert.ok((await p.textContent('#rtip')).includes(EVIL));
+  assert.equal(await p.evaluate(() => window.__x), undefined); assert.equal(await count(p, 'img[src=x]'), 0);
+  await act(p, 'people'); await act(p, 'pplnew'); w.sample = 'nonsense'; await upload(p, 'list.png', PNG);
+  await p.waitForFunction(() => /No names were found/.test(document.querySelector('#pplb').textContent));
+}));
+
+test('Edit layout: cancel, live update keeps marks, warning, refused save', () => w$({ ...SES, 'seats/s1/s/L_1_3': { sec: 'L', r: 1, i: 3, st: 1, by: 'x', at: 1 }, ...RSV('L', 0, 0, 'Test Guest') }, async w => {
+  const p = await w.open('leader'), u = await w.open('usher'); await openSes(p); await openSes(u); await openSec(u); await skipWho(u); await has(u, seat('L', 1, 3), 't');
+  const step = (k, r, d) => act(p, 'adj', `[data-k="${k}"][data-r="${r}"][data-d="${d}"]`), doc = () => w.get('sessions/s1');
+  await act(p, 'editlay'); await step('L', 0, 1); await act(p, 'laycancel', ':not(.wfoot *)'); assert.equal(doc().L, '4,4');
+  await act(p, 'editlay'); await step('L', 0, 1); await p.click('form[data-form=lay] .pri'); // growing needs no warning
+  await until(() => doc().L === '5,4', 'saved'); await u.waitForSelector(seat('L', 0, 4));
+  assert.equal(doc().name, 'Test Sunday'); assert.equal(doc().createdAt, 1);
+  await has(u, seat('L', 1, 3), 't'); await has(u, seat('L', 0, 0), 'rsv'); assert.match(await u.getAttribute(seat('L', 0, 0), 'aria-label'), /Test Guest/);
+  await p.waitForSelector('#ov svg'); await act(p, 'editlay'); await step('L', 1, -1); await p.click('form[data-form=lay] .pri');
+  assert.match(await p.textContent('#askm'), /1 taken or reserved seat would/); await act(p, 'ano'); assert.equal(doc().L, '5,4');
+  await p.click('form[data-form=lay] .pri'); await act(p, 'ayes'); await u.waitForFunction(s => !document.querySelector(s), seat('L', 1, 3));
+  await p.waitForSelector('#ov svg'); await act(p, 'editlay'); await step('L', 1, 1); await p.check('form[data-form=lay] input[name=save]'); await p.click('form[data-form=lay] .pri');
+  await u.waitForSelector(seat('L', 1, 3)); await has(u, seat('L', 1, 3), 't'); // the mark comes back with its seat
+  await until(() => w.paths('layouts/').length === 1, 'saved layout');
+  await p.waitForSelector('#ov svg'); await act(p, 'editlay'); await step('R', 0, 1);
+  w.data.set('sessions/s1', { ...doc(), C: '6' }); await p.evaluate(d => window.__push('sessions/s1', d, 'modified'), doc());
+  await p.click('form[data-form=lay] .pri'); assert.match(await p.textContent('#askm'), /Someone else changed/); await act(p, 'ayes'); await until(() => doc().R === '5,4', 'saved over');
+  await p.waitForSelector('#ov svg'); await act(p, 'editlay'); await step('R', 0, 1); w.fails.push({ prefix: 'sessions/', code: 'invalid_argument', times: 1 });
+  await p.click('form[data-form=lay] .pri'); await p.waitForFunction(() => /Not allowed/.test(document.querySelector('.wiz').textContent)); assert.equal(await p.textContent('#o-R-0'), '6');
+}));
+
+test('demo: log in with the demo password and use People Work', () => w$({}, async w => {
+  const p = await w.open('leader', { live: false });
+  try {
+    await p.waitForSelector('.sitem'); await pick(p, 'Demo Ada'); await logIn(p, 'demo'); await p.waitForSelector('[data-act=new]');
+    await openSes(p, 'demo1'); await act(p, 'people'); await upload(p, 'x.png', PNG); await p.waitForSelector('.prow'); assert.match(await status(p, 0), /ready|taken/);
+  } finally { await p.context().close(); }
+}));
+
+test('People Work: doubtful sheet lines are flagged, never silently wrong', () => w$({ ...SES, 'sessions/s1': { ...SES['sessions/s1'], C: '20,20' } }, async w => {
+  const p = await w.open('leader'); await openSes(p); await act(p, 'people');
+  const serial = (y, m, d) => Math.round(Date.UTC(y, m - 1, d) / 864e5) + 25569, Y = new Date().getFullYear();
+  await upload(p, 'a.csv', `Name,Section,Row,Seat,Pax\nTest Alpha,C,1,${serial(2015, 6, 1)},\nTest Bravo,C,1,${serial(Y, 5, 8)},\nTest Carol,C,2,1,4\n,C,,by the door,\n`);
+  await p.waitForSelector('.prow'); assert.equal(await count(p, '.prow'), 4);
+  for (const [i, re] of [/Could not read/, /into a date: check 5, 6, 7, 8/, /1 seat for 4 people/, /Could not read/].entries()) assert.match(await status(p, i), re);
+  await act(p, 'pplnew'); await upload(p, 'b.csv', 'Name,Section,Row,Seat from,Seat to\nTest Alpha,C,1,5,8\n'); await p.waitForSelector('.prow');
+  assert.equal(await p.inputValue('[data-pf=seats]'), '5-8');
+  await act(p, 'pplnew'); w.sample = { people: [{ name: 'Test Alpha' }] }; await upload(p, 'c.csv', 'Test Alpha,by the door\nTest Bravo,near stage\nTest Carol,wherever\n');
+  await p.waitForFunction(() => /about 3 lines but Claude returned 1/.test(document.querySelector('#pplb').textContent));
+}));
+
+test('late work: photo count cannot reach Edit layout; cancelled password change; dialog after logout; tooltip on release', () => w$({ ...SES, ...RSV('L', 0, 1, 'Test Guest') }, async w => {
+  const p = await w.open('leader'), u = await w.open('usher'), q = await w.open('leader', { core: 'Test Sup' });
+  await act(p, 'new'); await p.evaluate(() => { const g = window.__sample; window.__sample = async () => { await new Promise(r => { window.__go = r; }); return g(); }; });
+  await p.setInputFiles('#pfile', { name: 'h.png', mimeType: 'image/png', buffer: PNG }); await p.waitForFunction(() => window.__go);
+  await act(p, 'home'); await openSes(p); await act(p, 'editlay'); await p.evaluate(() => window.__go()); await sleep(200);
+  assert.equal(await p.textContent('#ntot'), '25'); assert.match(await p.textContent('.wiz h1'), /Edit layout/); await act(p, 'laycancel');
+  await act(p, 'settings'); await act(p, 'chpw'); for (const [k, v] of [['cur', PW], ['n1', 'fake-pass-9'], ['n2', 'fake-pass-9']]) await p.fill(`#pwd input[name=${k}]`, v);
+  await p.evaluate(() => { document.querySelector('#pwdok').click(); document.querySelector('[data-act=pwdx]').click(); }); await sleep(1500);
+  assert.deepEqual(w.get('settings/auth'), AUTH); assert.equal(await count(p, '[data-act=logout]'), 1);
+  await openSes(u); await openSec(u); await skipWho(u); await has(u, seat('L', 0, 1), 'rsv'); await u.hover(seat('L', 0, 1)); assert.equal(await count(u, '#rtip:not([hidden])'), 1);
+  await openSes(q); await openSec(q); await act(q, 'rsvmode'); await q.click(seat('L', 0, 1)); await u.waitForFunction(() => document.querySelector('#rtip').hidden);
+  await act(q, 'back'); await act(q, 'addr', '[data-k="A1"]'); w.data.set('settings/auth', mkAuth('fake-pass-5')); await q.evaluate(d => window.__push('settings/auth', d, 'modified'), w.get('settings/auth'));
+  await q.waitForSelector('#tools [data-act=login]'); await act(q, 'pname', '[data-n="Test Bravo"]'); await sleep(200); assert.equal(w.get('rosters/s1/p/A1'), undefined);
+}));
+
+/* elements poking past the viewport count too: .app clips overflow, so scrollWidth alone would hide them */
+const overflow = p => p.evaluate(() => {
+  const d = document.documentElement, W = d.clientWidth;
+  const scrolls = e => { for (e = e.parentElement; e && !e.matches('.app,body'); e = e.parentElement) if (/auto|scroll|hidden/.test(getComputedStyle(e).overflowX)) return true; return false; };
+  const out = [...document.querySelectorAll('.app *, dialog[open], dialog[open] *')].filter(e => {
+    const r = e.getBoundingClientRect();
+    return r.width > 1 && !(e instanceof SVGElement) && !e.matches('.sr,.wp') && (r.right > W + 1 || r.left < -1) && !scrolls(e);
+  });
+  const bad = out.slice(0, 3).map(e => `${e.tagName}.${e.className} "${e.textContent.slice(0, 30)}"`);
+  if (d.scrollWidth > W) bad.push(`page scrollWidth ${d.scrollWidth} > ${W}`);
+  return bad.join('; ');
+});
+for (const size of [[375, 812], [820, 1180], [1440, 900]]) for (const role of ['leader', 'usher']) {
+  test(`no horizontal scroll or clipping at ${size.join('x')} (${role})`, () => w$({
+    'sessions/s1': { name: 'A rather long fake session name for the Sunday gathering', date: '2027-01-03', L: '18,20', C: '12,5+4', R: '18,20', createdAt: 1 },
+    'rosters/s1/p/A1': { names: ['Test Extraordinarily Long Fake Name Number One'] },
+  }, async w => {
+    const p = await w.open(role, { size });
+    const bad = [], look = async where => { await sleep(80); const o = await overflow(p); if (o) bad.push(where + ': ' + o); };
+    await p.waitForSelector('.sitem'); await look('home');
+    await act(p, 'settings'); await look('settings');
+    await act(p, 'home');
+    if (role === 'leader') {
+      await act(p, 'new'); await look('new step 1');
+      await act(p, 'uselay', '[data-id="default"]'); await look('new step 2');
+      await act(p, 'wnext'); await look('new step 3');
+      await act(p, 'wback'); await act(p, 'wback'); await act(p, 'home');
+    }
+    await openSes(p); await look('session');
+    if (role === 'leader') {
+      await act(p, 'editlay'); await look('edit layout'); await act(p, 'laycancel');
+      await act(p, 'people'); await look('people work'); await upload(p, 'x.csv', 'Name,Section,Row,Seats\nTest Extraordinarily Long Fake Name Number One,C,2,1-2\nTest Bravo,,,'); await p.waitForSelector('.prow'); await look('people review'); await act(p, 'pplx');
+      await act(p, 'settings'); await act(p, 'chpw'); await look('change password'); await act(p, 'pwdx'); await act(p, 'unset');
+    }
+    await p.click('.ph[data-k="F1"]'); await look('position dialog'); await act(p, 'pclose');
+    await openSec(p, 'R');
+    if (await count(p, '#pick[open]')) { await look('picker'); await act(p, 'pskip'); }
+    await look('section');
+    await p.click(seat('R', 0, 0)); await look('section with toast');
+    await act(p, 'back'); await act(p, 'find'); await look('find');
+    assert.equal(bad.length, 0, '\n    ' + bad.join('\n    '));
+  }));
+}
+
+/* ---------- run ---------- */
+browser = await chromium.launch();
+let failed = 0, ran = 0;
+const report = (name, err) => { ran++; if (err) failed++; console.log(`${err ? 'FAIL' : 'PASS'} ${name}${err ? '\n     ' + String(err.message).split('\n').slice(0, 12).join('\n     ') : ''}`); };
+for (const t of tests.filter(t => t.name.includes(process.argv[2] || ''))) {
+  try { await t.fn(); report(t.name); } catch (e) { report(t.name, e); }
+}
+report('no console errors in any run', errors.length ? new Error(errors.join('\n')) : null);
+await browser.close();
+console.log(`${ran - failed}/${ran} passed`);
+process.exit(failed ? 1 : 0);

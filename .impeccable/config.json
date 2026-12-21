@@ -1,0 +1,22 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
+          "index.html"
+        ],
+        "createdAt": "2026-12-16T17:20:00.893Z",
+        "reason": "Whiteboard look explicitly requested by the user for a plan sketch; off-white board is the subject, not a default"
+      },
+      {
+        "rule": "overused-font",
+        "value": "instrument serif",
+        "createdAt": "2026-12-21T22:02:10.206Z"
+      }
+    ]
+  }
+}

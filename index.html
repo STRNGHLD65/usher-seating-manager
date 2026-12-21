@@ -21,6 +21,7 @@ h1,h2,h3{margin:0;line-height:1.25}
 .top{position:sticky;top:0;z-index:4;background:var(--bg);border-bottom:1px solid var(--line);padding-top:var(--sat)}
 .bar{display:flex;align-items:center;gap:10px;padding:10px 16px;min-height:62px;max-width:1100px;margin:0 auto}
 .bar.wide{max-width:none}
+.bar.wide .t b{font-weight:400;font-size:clamp(40px,8.8vw,64px);line-height:1.1;white-space:normal}
 .bar .t{flex:1;min-width:0}
 .bar .t b{display:block;font-size:16px;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bar .t>span{display:block;font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -59,7 +60,7 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mu
 .hero{position:relative;overflow:hidden;display:flex;align-items:flex-end;min-height:420px;background:radial-gradient(120% 90% at 20% 10%,#1d2b45,#0e1218 70%)}
 .wp{position:absolute;inset:0;background:center/cover no-repeat;opacity:0;transition:opacity 1.2s ease}
 .wp.on{opacity:1}
-.hero::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(22,50,92,0) 0,rgba(22,50,92,0) 75%,rgba(22,50,92,1) calc(100% - 150px),rgba(22,50,92,1) 100%)}
+.hero::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,rgba(22,50,92,1) 0,rgba(22,50,92,.92) min(90px,16%),rgba(22,50,92,.7) min(170px,31%),rgba(22,50,92,.4) min(240px,45%),rgba(22,50,92,.14) min(310px,58%),rgba(22,50,92,0) min(380px,72%))}
 *{font-family:'Instrument Serif',Georgia,serif!important}
 .hin h1{font-family:'Westina','Great Vibes','Snell Roundhand',cursive!important;font-weight:400;font-size:clamp(40px,7vw,68px);letter-spacing:0;line-height:1.15}
 .hin{position:relative;z-index:1;padding:28px;max-width:640px}
@@ -226,7 +227,7 @@ dialog h2{font-size:18px}
 <dialog id="ask" aria-labelledby="askm"><p id="askm"></p><div class="dfoot"><button class="btn" data-act="ano">Cancel</button><button class="btn danger" data-act="ayes" id="askok">Remove</button></div></dialog>
 <dialog id="posd" aria-label="Position duties"><button class="btn dx" data-act="pclose" aria-label="Close">✕</button><div id="posb"></div></dialog>
 <dialog id="pwd" aria-labelledby="pwdt"><form data-form="pwd"><h2 id="pwdt"></h2><p id="pwdm" class="muted"></p><div id="pwdf"></div><p class="warn" id="pwde" role="alert" hidden></p><div class="dfoot"><button type="button" class="btn" data-act="pwdx">Cancel</button><button class="btn pri" id="pwdok"></button></div></form></dialog>
-<dialog id="rens" aria-labelledby="renst"><form data-form="renses"><h2 id="renst">Rename session</h2><label class="f">Session name<input name="n" maxlength="60" autocomplete="off" required></label><div class="dfoot"><button type="button" class="btn" data-act="rensx">Cancel</button><button class="btn pri">Save</button></div></form></dialog>
+<dialog id="rens" aria-labelledby="renst"><form data-form="renses"><h2 id="renst">Rename session</h2><label class="f">Session name<input name="n" maxlength="60" autocomplete="off" required></label><div class="dfoot"><button type="button" class="btn" data-act="delses" style="margin-right:auto">Delete session</button><button type="button" class="btn" data-act="rensx">Cancel</button><button class="btn pri">Save</button></div></form></dialog>
 <dialog id="ppl" aria-labelledby="pplt"><button class="btn dx" data-act="pplx" aria-label="Close">✕</button><h2 id="pplt">People Work</h2><div id="pplb"></div></dialog>
 <div class="rtip" id="rtip" role="tooltip" hidden></div>
 <script>
@@ -759,7 +760,10 @@ async function saveLay(){const n=nw,id=sid();if(!n||n.busy||!id||!hd())return;co
  if(q.length&&!await ask(q.join(' ')+' Save anyway?','Save anyway'))return;
  if(nw!==n||sid()!==id||!hd())return;n.busy=true;n.msg='';render();
  try{await Store.updSes(id,lay)}catch(e){n.busy=false;n.msg=e&&e.code==='invalid_argument'?'Not allowed with your access.':'Not saved: check your connection and try again.';if(nw===n)render();return}
- let m='Layout saved';if(n.save)try{await Store.addLayout({name:txt(cur&&sid()===id?cur.name+' layout':'New layout'),...lay})}catch(e){m='Layout saved for this session, but not to the saved layouts'}
+ let m='Layout saved';
+ // a removed chair takes its mark with it, or the mark would return if the chair is added back
+ try{await wipeMarks(id,x=>{const [k,r,i]=x.split('_'),row=parseSec(lay[k])[r];return row!==undefined&&i<cnt(row)})}catch(e){m='Layout saved, but some marks on removed seats could not be cleared'}
+ if(n.save)try{await Store.addLayout({name:txt(cur&&sid()===id?cur.name+' layout':'New layout'),...lay})}catch(e){m='Layout saved for this session, but not to the saved layouts'}
  if(sid()===id)relayout(cleanSes({name:cur.name,date:cur.date,createdAt:cur.createdAt,...lay},id));
  if(nw===n){nw=null;if(view.n==='lay')view={n:'ses'};render();scrollTo(0,0)}toast(m)}
 function setSec(s){SEC=LCR.map(k=>({id:k,name:SECN[k],rows:s[k]}));byId=Object.fromEntries(SEC.map(x=>[x.id,x]))}
@@ -864,6 +868,8 @@ function showTip(b){const d=b.dataset,k=key(d.s,d.r,d.i),n=res.has(k)&&rname[k],
 const KEEP_DAYS=31;
 let archBusy=false,archRan=false,archMsg='';
 const daysOld=d=>Math.round((Date.parse(isoLocal(new Date()))-Date.parse(d))/864e5);
+// a mistyped date must not make a new session look old, so its age never exceeds the time since it was created
+const sesAge=s=>Math.min(daysOld(s.date),daysOld(isoLocal(new Date(s.createdAt))));
 // a name typed by a person must never run as a sheet formula
 const cell=t=>/^[=+\-@]/.test(t)?"'"+t:t;
 async function seatStats(s){
@@ -873,24 +879,28 @@ async function seatStats(s){
 async function statsRow(s){const{held,taken}=await seatStats(s),n=seatsIn(s),by=c=>taken.filter(x=>x.sec===c).length;
  const team=new Set((await Store.all('rosters/'+s.id+'/p')).flatMap(x=>cleanNames(x.names)));
  return[s.id,s.date,cell(s.name),n,taken.length,held,n-taken.length-held,n?Math.round(100*taken.length/n):0,by('L'),by('C'),by('R'),team.size,isoLocal(new Date())]}
+async function wipeMarks(sid,keep=()=>false){for(const col of ['resnames','reservations','seats'])for(const x of await Store.all(col+'/'+sid+'/s'))if(!keep(x.id))await Store.del(col+'/'+sid+'/s/'+x.id)}
 async function clearSes(s){
  if(!s.taken)await Store.updSes(s.id,{taken:(await seatStats(s)).taken.length}); // counted before anything goes
- for(const col of ['resnames','reservations','seats'])for(const x of await Store.all(col+'/'+s.id+'/s'))await Store.del(col+'/'+s.id+'/s/'+x.id);
+ await wipeMarks(s.id);
  await Store.updSes(s.id,{cleared:true})}
 function maybeArchive(){if(!archRan&&hd()&&conf.sheet&&confirmed&&!Store.isDemo()){archRan=true;archive()}}
 async function archive(){
  const sheet=conf.sheet;if(archBusy||!sheet||!hd())return;
  const say=m=>{archMsg=m;const e=$('#arch');if(e)e.textContent=m};
  archBusy=true;say('Updating the sheet…');
- try{const due=sesList().filter(s=>s.date&&!s.cleared&&daysOld(s.date)>0);
+ try{const due=sesList().filter(s=>s.date&&!s.cleared&&sesAge(s)>0);
   if(due.length){
-   const got=await Store.sheet('get_values',{spreadsheetId:sheet,range:'A:A'});
-   if(!got||!Array.isArray(got.values))throw{code:'shape'}; // never append blind: it would duplicate rows
-   const have=new Set(got.values.map(r=>String(r[0]))),rows=[];
+   const inSheet=async()=>{const got=await Store.sheet('get_values',{spreadsheetId:sheet,range:'A:A'});
+    if(!got||!Array.isArray(got.values))throw{code:'shape'}; // never append blind: it would duplicate rows
+    return new Set(got.values.map(r=>String(r[0])))};
+   let have=await inSheet(),rows=[];
    for(const s of due)if(!have.has(s.id))rows.push(await statsRow(s));
+   // shortcut: looks again right before adding, as another device may have added them meanwhile; two adds within the same second can still both land
+   if(rows.length){have=await inSheet();rows=rows.filter(r=>!have.has(r[0]))}
    if(rows.length)await Store.sheet('append_values',{spreadsheetId:sheet,range:'A1',values:rows});
-   // only after the sheet has them
-   for(const s of due)if(daysOld(s.date)>KEEP_DAYS)await clearSes(s);
+   // only after the sheet has them; another device may have cleared or deleted one by now
+   for(const {id} of due){const s=sessions[id];if(s&&!s.cleared&&sesAge(s)>KEEP_DAYS)await clearSes(s)}
   }
   say('The sheet is up to date.')}
  catch(e){const c=e&&e.code;say(c==='server_not_connected'?'Not updated: connect Google Sheets in your Claude settings, then try again.':c==='not_granted'?'Not updated: allow this page to use Google Sheets.':c==='no_mcp'?'Not updated: Google Sheets is not available here.':'Not updated. Check that you can edit the sheet, then try again. Nothing was lost.')}
@@ -944,7 +954,7 @@ async function rename(old,v){const n=txt(v);if(!hd()||!n)return;if(n===old){rena
  if(everyone().some(x=>x!==old&&x.toLowerCase()===n.toLowerCase()))return toast(n+' is already in the list');
  const ch={};['all',...CORE].forEach(k=>{if(lists[k].includes(old))ch[k]=lists[k].map(x=>x===old?n:x)});
  const mine=old===meName,was=login;if(mine){meName=n;setLogin({...login,name:n})}renaming=null;
- if(await saveLists(ch)){if(mine)Store.setMe(n);toast('Renamed to '+n)}else if(mine){meName=old;setLogin(was);roleSync();soft()}}
+ if(await saveLists(ch)){if(mine)Store.setMe(n);toast('Renamed to '+n+(mine?'':'. If they already chose their old name, they need to choose the new one in Settings.'))}else if(mine){meName=old;setLogin(was);roleSync();soft()}}
 
 /* ---------- shell ---------- */
 function pill(){const e=$('#live');if(!e)return;const d=mode==='demo';e.className='live'+(d||cs==='off'?' off':cs==='w'?' w':'');e.textContent=d?'Demo':cs==='on'?'Live':cs==='off'?'Offline':'Connecting…'}
@@ -952,7 +962,7 @@ const net=fc=>{cs=dead||fc?'off':'on';pill()};
 const onErr=()=>{dead=1;cs='off';pill();if(!confirmed)toDemo()}; // a listener error is terminal: no resubscribe
 function bar(){const b=$('#bar'),pl='<span class="live" id="live"></span>',v=view.n,gr=`<button class="btn ico" data-act="settings" aria-label="Settings" title="Settings">${GEAR}</button>`,T=$('#tools');b.classList.toggle('wide',v==='home');T.classList.toggle('wide',v==='home');
  T.innerHTML=hd()&&['ses','sec','find'].includes(v)?'<button class="btn" data-act="people">People Work</button><button class="btn" data-act="editlay">Edit layout</button><button class="btn" data-act="renses">Rename</button>':needLogin()&&v!=='set'?'<button class="btn pri" data-act="login">Log in as usher core</button>':'';
- if(v==='home')b.innerHTML=`<div class="t"><b>Usher Seating Manager</b><span>Weekly sessions</span></div>${pl}${gr}`;
+ if(v==='home')b.innerHTML=`<div class="t"><b>Usher Seating Manager</b></div>${pl}${gr}`;
  else if(v==='new')b.innerHTML=`<button class="btn" data-act="home">‹ Home</button><div class="t"><b>New session</b><span>Step ${nw.step} of 3</span></div>${pl}${gr}`;
  else if(v==='lay')b.innerHTML=`<button class="btn" data-act="laycancel">‹ Cancel</button><div class="t"><b>Edit layout</b><span>${esc(cur.name)}</span></div>${pl}${gr}`;
  else if(v==='team')b.innerHTML=`<button class="btn" data-act="unteam">‹ Back</button><div class="t"><b>${view.k?LISTS.find(x=>x[0]===view.k)[1]:'All ushers'}</b><span>${view.k?'Names':'Names and permissions'}</span></div>${pl}`;
@@ -1019,9 +1029,14 @@ function openSes(id){const s=sessions[id];if(!s)return;stopSim();sesU.forEach(f=
  const err=e=>{onErr(e);note()};w(Store.watchSeats,(x,f)=>{onSeats(x,f,rd);rd=1},err);w(Store.watchRes,onRes,err);w(Store.watchNames,onNames,()=>{});
  w(Store.watchRoster,onRoster,()=>{rosterOff=true;if(view.n==='ses')$('#ros').innerHTML=rosterHTML()})}
 function goHome(){stopSim();undo=null;clearTimeout(tt);$('#toast').classList.remove('on');sesU.forEach(f=>f());sesU=[];cur=null;nw=null;view={n:'home'};render();scrollTo(0,0)}
+async function delSes(id){const s=sessions[id];if(!s||!hd()||!await ask(`Delete "${s.name}" (${fmtDate(s.date)}) for everyone? Its seat marks, reserved names and team are deleted too. This cannot be undone.`,'Delete')||!hd())return;
+ if(sid()===id)goHome();toast('Deleting…');
+ // the session itself goes last, so a failed delete can be tried again
+ try{await wipeMarks(id);for(const x of await Store.all('rosters/'+id+'/p'))await Store.del('rosters/'+id+'/p/'+x.id);await Store.del('sessions/'+id);toast(s.name+' deleted')}
+ catch(e){toast(e&&e.code==='invalid_argument'?'Not allowed with your access':'Not fully deleted: open the session and delete it again')}}
 function startHome(){homeU.forEach(f=>f());homeU=[];
  const w=(col,obj,clean,after,err=onErr)=>{try{homeU.push(Store.watch(col,(ch,fc)=>{ch.forEach(({id,data})=>{const v=data&&clean(data,id);v?obj[id]=v:delete obj[id]});after(ch,fc)},err))}catch(e){err(e)}};
- w('sessions',sessions,cleanSes,(ch,fc)=>{net(fc);if(ch.length||!fc){confirmed=true;clearTimeout(bt);if(mode!=='demo')$('#banner').hidden=true}if(view.n==='home')$('#slist').innerHTML=slistHTML();if(cur&&sessions[cur.id]&&sessions[cur.id]!==cur)relayout(sessions[cur.id]);maybeArchive()});
+ w('sessions',sessions,cleanSes,(ch,fc)=>{net(fc);if(ch.length||!fc){confirmed=true;clearTimeout(bt);if(mode!=='demo')$('#banner').hidden=true}if(view.n==='home')$('#slist').innerHTML=slistHTML();if(cur&&sessions[cur.id]&&sessions[cur.id]!==cur)relayout(sessions[cur.id]);else if(cur&&ch.some(c=>c.id===cur.id&&!c.data)){document.querySelectorAll('dialog[open]').forEach(d=>closeDlg(d,null));goHome();toast('That session was deleted')}maybeArchive()});
  login=Store.getLogin();authReady=!head;if(head)w('settings',conf,(d,id)=>id==='auth'?cleanAuth(d):id==='sheet'&&/^[\w-]{20,100}$/.test(d.id)?d.id:null,()=>{const was=hd();auth=conf.auth||null;authReady=true;roleSync();maybeArchive();if(was&&!hd())toast('The password was changed. Log in again.')},()=>{authReady=true;roleSync()});
  w('wallpapers',walls,cleanWall,()=>{if(view.n==='home')paintWall();else if(view.n==='set')soft()},()=>{});
  w('layouts',layouts,cleanLay,()=>{const e=view.n==='new'&&$('#lays');if(e)e.innerHTML=laysHTML()},()=>{});
@@ -1073,6 +1088,7 @@ document.addEventListener('click',async e=>{if(e.target.tagName==='DIALOG'){cons
   case 'laycancel':nw=null;view={n:'ses'};render();scrollTo(0,0);break;
   case 'people':openPpl();break;
   case 'renses':if(hd()&&cur){const f=$('#rens form');f.n.value=cur.name;f.dataset.sid=cur.id;openDlg($('#rens'));f.n.select()}break;
+  case 'delses':{const id=$('#rens form').dataset.sid;closeDlg($('#rens'),null);delSes(id);break}
   case 'rensx':closeDlg($('#rens'),null);break;
   case 'archive':archive();break;
   case 'reload':location.reload();break;
@@ -1112,7 +1128,7 @@ document.addEventListener('click',async e=>{if(e.target.tagName==='DIALOG'){cons
   case 'addr':{const p=POS_BY[d.k],s=sid(),n=await pickName({title:'Add to '+p.label,sub:p.list==='all'?'':'Only names on the '+p.label+' list.',names:lists[p.list]||[]});
    const ns=roster[d.k]||[];if(n&&s===sid()&&hd()){if(ns.includes(n))toast(n+' is already on '+p.label);else Store.setRoster(s,d.k,[...ns,n]).catch(wfail)}break}
   case 'rmr':{const n=d.n,ns=roster[d.k]||[];if(ns.includes(n))Store.setRoster(sid(),d.k,ns.filter(x=>x!==n)).then(()=>toast(n+' removed from '+POS_BY[d.k].label),wfail);break}
-  case 'rml':{const n=d.n,t=LISTS.find(x=>x[0]===d.k)[1];if(CORE.includes(d.k)&&!CORE.some(k=>lists[k].some(x=>k!==d.k||x!==n))){toast('Keep at least one usher core name, or nobody can log in');break}if(lists[d.k].includes(n)&&await ask(`Remove ${n} from ${t}?`)&&hd())Store.setList(d.k,lists[d.k].filter(x=>x!==n)).then(()=>toast(n+' removed'),wfail);break}
+  case 'rml':{const n=d.n,t=LISTS.find(x=>x[0]===d.k)[1];if(!keepsCore({[d.k]:lists[d.k].filter(x=>x!==n)}))break;if(lists[d.k].includes(n)&&await ask(`Remove ${n} from ${t}?`)&&hd())Store.setList(d.k,lists[d.k].filter(x=>x!==n)).then(()=>toast(n+' removed'),wfail);break}
   case 'pname':closeDlg($('#pick'),d.n);break;
   case 'pskip':case 'pcancel':closeDlg($('#pick'),null);break;
   case 'ayes':closeDlg($('#ask'),true);break;

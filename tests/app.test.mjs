@@ -366,6 +366,31 @@ test('weekly stats: nothing is cleared when the sheet cannot be read', () => w$(
   assert.ok(w.get('seats/old/s/L_0_0'));
 }));
 
+test('weekly stats: a new session with a mistyped old date is left alone', () => w$({ ...SHEET, ...OLD('done', '2020-01-05'), ...OLD('typo', '2020-01-05') }, async w => {
+  w.data.set('sessions/typo', { ...w.get('sessions/typo'), createdAt: Date.now() });
+  await w.open('leader');
+  await until(() => w.get('sessions/done').cleared, 'cleared'); await sleep(200);
+  assert.deepEqual(w.rows.map(r => r[0]), ['done']);
+  assert.ok(!w.get('sessions/typo').cleared && w.get('seats/typo/s/L_0_0') && w.get('resnames/typo/s/C_0_0'));
+}));
+
+test('weekly stats: a row another device adds meanwhile is not added twice', () => w$({ ...SHEET, ...OLD('old', '2020-01-05') }, async w => {
+  const rows = []; let reads = 0; // the other device's row shows up on the second look
+  w.rows = { map: f => { if (++reads === 2) rows.push(['old']); return rows.map(f); }, push: (...r) => rows.push(...r) };
+  await w.open('leader');
+  await until(() => w.get('sessions/old').cleared, 'cleared');
+  assert.equal(rows.length, 1);
+}));
+
+test('delete a session: asks, removes everything in it, sends others home', () => w$({ ...SES, ...OLD('s2', '2027-01-10'), 'seats/s1/s/L_0_0': { sec: 'L', r: 0, i: 0, st: 1 }, 'rosters/s1/p/A1': { names: ['Test Alpha'] }, ...RSV('L', 0, 1, 'Test Guest') }, async w => {
+  const p = await w.open('leader'), u = await w.open('usher'); await openSes(p); await openSes(u);
+  await act(p, 'renses'); await act(p, 'delses'); await act(p, 'ano'); assert.ok(w.get('sessions/s1'));
+  await act(p, 'renses'); await act(p, 'delses'); await act(p, 'ayes');
+  await until(() => !w.get('sessions/s1'), 'deleted');
+  assert.deepEqual([...w.data.keys()].filter(k => /^\w+\/s1\b/.test(k)), []); assert.ok(w.get('seats/s2/s/L_0_0'));
+  await u.waitForSelector('.sitem[data-id=s2]'); assert.equal(await count(u, '.sitem'), 1); assert.match(await u.textContent('#tmsg'), /was deleted/);
+}));
+
 test('usher core renames a session; others cannot', () => w$(SES, async w => {
   const p = await w.open('leader'), u = await w.open('usher');
   await openSes(p); await openSes(u);
@@ -393,6 +418,8 @@ test('All ushers: making someone Usher Core saves it; the last core name is kept
   const p = await w.open('leader'); await act(p, 'settings'); await p.click('[data-act=team]:not([data-k])');
   await p.selectOption('[data-perm="Test Alpha"]', 'core');
   await until(() => w.get('lists/core')?.names.includes('Test Alpha'), 'core');
+  await act(p, 'ren', '[data-n="Test Alpha"]'); await p.fill('#ren', 'Test Alfa'); await p.press('#ren', 'Enter');
+  await until(() => w.get('lists/core').names.includes('Test Alfa'), 'renamed'); await p.waitForFunction(() => /choose the new one/.test(document.querySelector('#tmsg').textContent));
 }));
 
 test('XSS: hostile session, layout, list, roster, profile and Claude output stay text', () => w$({
@@ -624,7 +651,8 @@ test('Edit layout: cancel, live update keeps marks, warning, refused save', () =
   assert.match(await p.textContent('#askm'), /1 taken or reserved seat would/); await act(p, 'ano'); assert.equal(doc().L, '5,4');
   await p.click('form[data-form=lay] .pri'); await act(p, 'ayes'); await u.waitForFunction(s => !document.querySelector(s), seat('L', 1, 3));
   await p.waitForSelector('#ov svg'); await act(p, 'editlay'); await step('L', 1, 1); await p.check('form[data-form=lay] input[name=save]'); await p.click('form[data-form=lay] .pri');
-  await u.waitForSelector(seat('L', 1, 3)); await has(u, seat('L', 1, 3), 't'); // the mark comes back with its seat
+  await u.waitForSelector(seat('L', 1, 3)); await has(u, seat('L', 1, 3), '!t'); assert.equal(w.get('seats/s1/s/L_1_3'), undefined); // a removed seat comes back free
+  assert.ok(w.get('resnames/s1/s/L_0_0')); // seats that stayed keep their marks
   await until(() => w.paths('layouts/').length === 1, 'saved layout');
   await p.waitForSelector('#ov svg'); await act(p, 'editlay'); await step('R', 0, 1);
   w.data.set('sessions/s1', { ...doc(), C: '6' }); await p.evaluate(d => window.__push('sessions/s1', d, 'modified'), doc());

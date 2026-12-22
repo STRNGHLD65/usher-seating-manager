@@ -71,11 +71,13 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:var(--t-cap);color:
 .hero::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,rgba(22,50,92,1) 0,rgba(22,50,92,.92) min(90px,16%),rgba(22,50,92,.7) min(170px,31%),rgba(22,50,92,.4) min(240px,45%),rgba(22,50,92,.14) min(310px,58%),rgba(22,50,92,0) min(380px,72%))}
 .hin{position:relative;z-index:1;padding:28px;max-width:640px}
 .hin h1 span{font-family:'Instrument Serif',Georgia,serif;font-size:calc((1em - 15px)*.86);letter-spacing:-.01em}
-.hin h1{font-family:'MonteCarlo','Snell Roundhand',cursive;font-size:calc(clamp(2.75rem,7vw,4.25rem) + 15px);letter-spacing:0;line-height:1.15;text-shadow:0 2px 16px rgba(0,0,0,.5)}
+.btn[hidden]{display:none}
+.hin h1{overflow-wrap:break-word;font-family:'MonteCarlo','Snell Roundhand',cursive;font-size:calc(clamp(2.75rem,7vw,4.25rem) + 15px);letter-spacing:0;line-height:1.15;text-shadow:0 2px 16px rgba(0,0,0,.5)}
 .hin p{margin:8px 0 16px;font-size:1.25rem;text-shadow:0 1px 8px rgba(0,0,0,.6)}
 .hrow{display:flex;flex-wrap:wrap;gap:8px}
 .hrow .btn{background:rgba(23,30,41,.85);backdrop-filter:blur(6px)}
 .hrow input:focus-visible+label{outline:2px solid #fff;outline-offset:2px}
+@media(min-width:760px){.side{max-height:calc(100dvh - 98px);overflow-y:auto}}
 /* overview */
 .ov .nm{font-size:21px;letter-spacing:.06em}.ov .ct{font-size:18px;letter-spacing:.01em}.ov .lb{font-size:17px;letter-spacing:.14em}.ov .rn{font-size:11.5px;letter-spacing:0}
 @media(max-width:600px){.ov .nm{font-size:32px;letter-spacing:.04em}.ov .ct{font-size:28px;letter-spacing:0}.ov .lb{font-size:24px}}
@@ -124,7 +126,8 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:var(--t-cap);color:
 .seat.h{outline:2px solid var(--green);outline-offset:1px}
 .gap{aspect-ratio:1;display:flex;align-items:center;justify-content:center;font-size:.875rem;color:var(--muted)}
 .toast{position:fixed;left:50%;bottom:calc(16px + var(--sab));transform:translateX(-50%);width:max-content;max-width:calc(100% - 24px);background:#f2f4f8;color:#0b0e13;border-radius:12px;padding:8px 16px;display:none;align-items:center;gap:12px;font-size:var(--t-cap);box-shadow:0 10px 30px rgba(0,0,0,.5);z-index:5}
-.toast.on{display:flex}
+.toast.on{display:flex;pointer-events:none}.toast button{pointer-events:auto}
+.view.v-sec{padding-bottom:calc(96px + var(--sab))}
 .toast button{margin:-4px -10px -4px 0;border:0;background:none;color:#2a5ad7;font-size:var(--t-body);min-height:44px;padding:0 var(--bp);cursor:pointer}
 .hold{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation}.rl.hold{cursor:pointer;border-radius:4px}
 .hold.hon{background:linear-gradient(var(--blue),var(--blue)) left/0 100% no-repeat;animation:hold .8s linear forwards}.rl.hold.hon{color:#06101f}
@@ -177,7 +180,7 @@ dialog h2{font-size:1.625rem}
 @media(max-width:759px){.view.v-home{grid-template-columns:1fr}.hero{min-height:56vh}.side{border-right:0;order:2}.cnt3,.adj3{grid-template-columns:1fr}}
 @media(max-width:600px){:root{--bp:12px}.bar{padding:8px 10px;gap:6px}.bar:not(.wide) .t b{font-size:1.1875rem}.legend{gap:2px 9px;font-size:.9375rem;letter-spacing:0;padding:10px 8px 0}.legend i{margin-right:5px}.fgrid{grid-template-columns:1fr}.hin{padding:20px 16px}}
 /* smallest phones: the title gets its own line instead of a sliver between buttons */
-@media(max-width:350px){:root{--bp:10px}.bar:not(.wide){flex-wrap:wrap}.bar:not(.wide) .t{order:1;flex-basis:100%}.bar:not(.wide) .live{margin-left:auto}.tools{gap:6px}}
+@media(max-width:22em){:root{--bp:10px}.bar:not(.wide){flex-wrap:wrap}.bar:not(.wide) .t{order:1;flex-basis:100%}.bar:not(.wide) .live{margin-left:auto}.tools{gap:6px}}
 @media(max-width:420px){.bar .live{font-size:0}.bar .live::before{margin:0}}
 @media(prefers-reduced-motion:reduce){.wp,.blk .hit{transition:none}.hold.hon{animation-duration:.01s}}
 /* all ushers list */
@@ -404,6 +407,8 @@ function parseLoc(s){
  const a=parseSeats(m[4]);
  return a?{sec:parseSection(m[1]),row:+m[3],seats:xfmt(a)}:null;
 }
+// Excel for Windows often saves CSV in its own encoding, not UTF-8
+const readText=async f=>{const b=await f.arrayBuffer();try{return new TextDecoder('utf-8',{fatal:true}).decode(b)}catch(e){return new TextDecoder('windows-1252').decode(b)}};
 function parseCSV(text){
  text=String(text??'').replace(/^\uFEFF/,'');
  const head=text.slice(0,4000).replace(/"[^"]*"/g,''),num=d=>head.split(d).length;
@@ -417,6 +422,7 @@ function parseCSV(text){
   else if(c==='\n'||c==='\r'){if(c==='\r'&&text[i+1]==='\n')i++;row.push(v);rows.push(row);row=[];v=''}
   else v+=c;
  }
+ if(q)return parseCSV(text.replace(/"/g,'')); // a quote that never closes would swallow every person after it
  if(v||row.length){row.push(v);rows.push(row)}
  return rows;
 }
@@ -470,7 +476,7 @@ async function readXlsx(blob){
 function tableToPeople(rows){
  const PAT={
   first:/^(first|given) ?name$/,last:/^(last ?name|surname)$/,
-  name:/^((full|guest|person|family) ?name|name( of (guest|person|family))?|guests?|person|family|reserved for|who)$/,
+  name:/^((full|guest|person|family) ?names?|names?( of (guest|person|family))?|guests?|person|family|reserved for|who)$/,
   sec:/^(section|block|side|area|zone)( (name|no))?$/,row:/^row( (no|number|#))?$/,
   count:/^(pax|count|qty|quantity|head ?count|size|total( (pax|seats|people))?|(no|num|number|#)( of)? (seats?|people|persons?|pax|guests?)|(seats?|people|guests?) (count|qty|required|needed))$/,
   to:/^((seats? )?(to|end)|(last|end) seat)$/,
@@ -516,7 +522,9 @@ function tableToPeople(rows){
    const at=cells.findIndex(v=>/\p{L}/u.test(v)&&!parseSection(v)&&!parseLoc(v)&&!parseSeats(v)&&!rowOf(v));
    name=cells[at]??'';
    const rest=cells.filter((v,i)=>v&&i!==at).map(undate).join(' ');
-   if(rest){const l=parseLoc(rest);if(l)loc(l);else count(rest)}
+   const nums=cells.filter((v,i)=>v&&i!==at),end=nums.at(-1),l0=nums.length>1&&/^\d+$/.test(end)&&parseLoc(nums.slice(0,-1).map(undate).join(' '));
+   if(l0&&l0.seats&&parseSeats(l0.seats)){loc(l0);count(end)} // "C R3 5-8" then "4": the 4 is the party size
+   else if(rest){const l=parseLoc(rest);if(l)loc(l);else count(rest)}
   }
   if(err)bad++;
   if(!name&&!sec&&!row&&!seats&&!err)continue;
@@ -556,7 +564,7 @@ function fakes(){const m=new Map(),subs=new Set(),urls=new Map(),tick=()=>sleep(
  return{db,user,assets,sample,seed}}
 
 /* ---------- Store: the ONLY code that touches claude.use(...) namespaces ---------- */
-const Store=(()=>{let db,user,assets,sample,id=null,demo=false;
+const Store=(()=>{const ops={};let nq=Promise.resolve(),db,user,assets,sample,id=null,demo=false;
  const retry=async f=>{try{return await f()}catch(e){if(e&&e.code==='unavailable'){await sleep(300+Math.random()*700);return f()}throw e}};
  const did=(s,r,i)=>s+'_'+r+'_'+i;
  const sub=(p,next,err)=>db.collection(p).onSnapshot(q=>next(q.docChanges().map(c=>({id:c.doc.id,data:c.type==='removed'?null:c.doc.data()})),q.metadata.fromCache),err);
@@ -572,7 +580,7 @@ const Store=(()=>{let db,user,assets,sample,id=null,demo=false;
   watchRes:(sid,n,e)=>sub('reservations/'+sid+'/s',n,e),
   watchNames:(sid,n,e)=>sub('resnames/'+sid+'/s',n,e),
   watchRoster:(sid,n,e)=>sub('rosters/'+sid+'/p',n,e),
-  setSeat:(sid,s,r,i,v,by=id)=>retry(()=>db.doc('seats/'+sid+'/s/'+did(s,r,i)).set({sec:s,r,i,st:v,by,at:Date.now()})),
+  setSeat:(sid,s,r,i,v,by=id)=>retry(()=>db.doc('seats/'+sid+'/s/'+did(s,r,i)).set({sec:s,r,i,st:typeof v==='function'?v():v,by,at:Date.now()})),
   // names live apart from reservations, which anyone with the link can read; a release removes the name first
   async reserve(sid,s,r,i,on,named){const x=sid+'/s/'+did(s,r,i);const wipe=()=>retry(()=>db.doc('resnames/'+x).delete());if(named)await wipe();else if(!on)await wipe().catch(()=>{});
    await retry(()=>{const d=db.doc('reservations/'+x);return on?d.set({sec:s,r,i,by:id,at:Date.now()}):d.delete()})},
@@ -587,8 +595,12 @@ const Store=(()=>{let db,user,assets,sample,id=null,demo=false;
   setAuth:a=>retry(()=>db.doc('settings/auth').set(a)),
   getLogin(){if(!demo)try{return JSON.parse(localStorage.getItem('usher.login'))}catch(e){}return null},
   setLogin(v){if(!demo)try{v?localStorage.setItem('usher.login',JSON.stringify(v)):localStorage.removeItem('usher.login')}catch(e){}},
-  setRoster:(sid,k,names)=>retry(()=>db.doc('rosters/'+sid+'/p/'+k).set({names})),
-  setList:(k,names)=>retry(()=>db.doc('lists/'+k).set({names})),
+  // changes the newest copy, one change after another; looks again a moment later in case someone saved in the same second
+  editNames(path,f,again=true){const go=(g,must)=>retry(async()=>{const d=db.doc(path),s=await d.get(),a=cleanNames(s.exists?s.data().names:[]),b=g(a);if(must||b.join('|')!==a.join('|'))await d.set({names:b})});
+   const run=nq.then(()=>go(f,true)).then(()=>{const o=ops[path]||(ops[path]={f:[]});clearTimeout(o.t);if(!again){delete ops[path];return}o.f.push(f);
+    o.t=setTimeout(()=>{delete ops[path];nq=nq.then(()=>go(a=>o.f.reduce((x,g)=>g(x),a))).catch(()=>{})},1500)});nq=run.catch(()=>{});return run},
+  editRoster:(sid,k,f)=>Store.editNames('rosters/'+sid+'/p/'+k,f),
+  editList:(k,f,again)=>Store.editNames('lists/'+k,f,again),
   async addLayout(o,lid=uid()){await retry(()=>db.doc('layouts/'+lid).set({...o,createdAt:Date.now(),by:id}));return lid},
   async addSession(o,sid=uid()){await retry(()=>db.doc('sessions/'+sid).set({...o,createdAt:Date.now(),by:id}));return sid},
   canUpload:()=>!!assets,
@@ -616,7 +628,7 @@ let renaming=null;
 const SECN={L:'Left',C:'Centre',R:'Right'};
 const nm={},np={};
 const slots=r=>{const o=[];if(Array.isArray(r)){for(let i=0;i<r[0];i++)o.push(i);o.push(-1);for(let i=0;i<r[1];i++)o.push(r[0]+i)}else for(let i=0;i<r;i++)o.push(i);return o};
-function blank(){st={};SEC.forEach(s=>{st[s.id]=s.rows.map(r=>Array(cnt(r)).fill(0))});meta={};res=new Set();pend={};undo=null;hl=new Set();recent={};lastW=null;rname={};namesReady=false;raw={s:{},r:{}}}
+function blank(){st={};SEC.forEach(s=>{st[s.id]=s.rows.map(r=>Array(cnt(r)).fill(0))});meta={};res=new Set();pend={};undo=null;hl=new Set();recent={};lastW=null;rname={};namesReady=false;raw={s:{},r:{}};seatsOK=false}
 const key=(s,r,i)=>s+':'+r+':'+i;
 const free=id=>st[id].reduce((a,row,r)=>a+row.reduce((b,v,i)=>b+(!v&&!res.has(key(id,r,i))?1:0),0),0);
 const nres=id=>{let n=0;res.forEach(k=>{if(k.startsWith(id+':'))n++});return n};
@@ -627,11 +639,11 @@ const allFree=()=>SEC.reduce((a,s)=>a+free(s.id),0),ALL=()=>SEC.reduce((a,s)=>a+
 const CORE=['supervisor','leader','asst','core'],conf={};let auth=null,authReady=false,login=null,roleKey='';
 const isCore=n=>!!n&&CORE.some(k=>(lists[k]||[]).includes(n));
 // lists and pickers use full names; once picked, a name shows as its first two, or in full if someone else shares those two
-const two=n=>n.split(' ').slice(0,2).join(' '),short=n=>{const t=two(n);return everyone().some(x=>x!==n&&two(x)===t)?n:t};
+const two=n=>n.split(' ').slice(0,2).join(' '),short=n=>{const t=two(n),l=t.toLowerCase();return everyone().some(x=>x!==n&&two(x).toLowerCase()===l)?n:t};
 const authed=()=>!!(auth&&login&&login.salt===auth.salt&&login.name===meName&&login.uid===me&&isCore(meName));
 const needLogin=()=>!ro&&!namesOff&&authReady&&isCore(meName)&&!authed();
-let rname={},namesReady=false,raw={s:{},r:{}},ppl=null;
-const hd=()=>head&&!ro&&authed(),canTap=()=>mode!=='boot'&&!ro&&!(cur&&cur.cleared);
+let rname={},namesReady=false,raw={s:{},r:{}},ppl=null,seatsOK=false,sesDead=false;
+const hd=()=>head&&!ro&&authed(),canTap=()=>mode!=='boot'&&!ro&&!(cur&&(cur.cleared||!seatsOK));
 const sid=()=>cur&&cur.id;
 const fmtDate=d=>{if(!d)return'No date';const [y,m,x]=d.split('-').map(Number);return new Date(y,m-1,x).toLocaleDateString([],{weekday:'short',day:'numeric',month:'short',year:'numeric'})};
 const isoLocal=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
@@ -646,14 +658,14 @@ function lab(s,r,i){const k=key(s,r,i),v=st[s][r][i],m=meta[k],R=res.has(k);
 
 /* ---------- home ---------- */
 const GEAR='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
-const sesList=()=>Object.values(sessions).sort((a,b)=>b.date.localeCompare(a.date)||b.createdAt-a.createdAt);
+const sesList=()=>{const t=isoLocal(new Date()),late=s=>s.date<t;return Object.values(sessions).sort((a,b)=>late(a)-late(b)||(late(a)?b.date.localeCompare(a.date):a.date.localeCompare(b.date))||b.createdAt-a.createdAt)};
 const wallList=()=>Object.values(walls).sort((a,b)=>a.at-b.at);
 function homeHTML(){
  return `<section class="hero" aria-label="Welcome"><div class="wp" id="wpA"></div><div class="wp" id="wpB"></div><div class="hin">
   <h1>Welcome, <span>${meName?esc(short(meName)):'ushers'}</span></h1><p>Pick this week's session to see the seats and today's team.</p>
   <div class="hrow">${namesOff?'':`<button class="btn" data-act="me">${meName?'You: '+esc(short(meName))+' · Change':'Choose your name'}</button>`}</div></div></section>
   <aside class="side" aria-label="Sessions">${hd()?'<button class="btn pri" data-act="new">+ New session</button>':`<p class="muted">${needLogin()?'Log in to start a new session.':'Only the usher leader can start a new session.'}</p>`}<h2>Sessions</h2><ul class="slist" id="slist">${slistHTML()}</ul><button class="btn setbtn" data-act="settings">${GEAR}Settings</button></aside>`}
-function slistHTML(){const L=sesList();return L.length?L.map(s=>`<li><button class="btn sitem" data-act="ses" data-id="${esc(s.id)}"><b>${esc(s.name)}</b><span>${esc(fmtDate(s.date))} · ${seatsIn(s)} seats${s.cleared?` · ${s.taken} were taken`:''}</span></button></li>`).join(''):`<li class="muted">${confirmed?'No sessions yet.':'Loading…'}</li>`}
+function slistHTML(){const L=sesList();return L.length?L.map(s=>`<li><button class="btn sitem" data-act="ses" data-id="${esc(s.id)}"><b>${esc(s.name)}</b><span>${s.date===isoLocal(new Date())?'Today':esc(fmtDate(s.date))} · ${seatsIn(s)} seats${s.cleared?` · ${s.taken} were taken`:''}</span></button></li>`).join(''):`<li class="muted">${confirmed?'No sessions yet.':'Loading…'}</li>`}
 function paintWall(adv,want){const W=wallList(),a=$('#wpA'),b=$('#wpB');if(!a)return;
  if(!W.length){shownW=null;a.classList.remove('on');b.classList.remove('on');return}
  let i=W.findIndex(w=>w.id===(want||shownW));if(i<0)i=0;else if(adv)i=(i+1)%W.length;
@@ -670,12 +682,12 @@ function ovSVG(){
  o+=`<path d="M240 54 Q450 20 660 54" fill="none" stroke="#4f8cff" stroke-width="10" opacity=".5" filter="url(#gl)"/><path d="M240 54 Q450 20 660 54" fill="none" stroke="url(#stg)" stroke-width="3.5" stroke-linecap="round"/><text class="lb" x="450" y="75" text-anchor="middle" fill="#9da8b9">STAGE</text>`;
  blocks.forEach(b=>{
   const s=b.s,n=s.rows.length;let g=`<g transform="rotate(${b.rot} ${b.cx} 260)">`;
-  g+=`<text class="nm" x="${b.mid}" y="121" text-anchor="middle" fill="#e7ebf1">${s.name.toUpperCase()}</text><text class="ct" x="${b.mid}" y="150" text-anchor="middle" fill="#a9b3c3">${free(s.id)} free${rv(s.id)}</text>`;
+  g+=`<text class="nm" x="${b.mid}" y="121" text-anchor="middle" fill="#e7ebf1">${s.name.toUpperCase()}</text><text class="ct" x="${b.mid}" y="150" text-anchor="middle" fill="#a9b3c3">${cur.cleared?'':seatsOK?free(s.id)+' free'+rv(s.id):'Loading…'}</text>`;
   s.rows.forEach((r,ri)=>{const len=slots(r).length,y=166+ri*PY,sx=b.m==='R'?b.x-len*P:b.m==='L'?b.x:b.x-len*P/2;
    slots(r).forEach((it,j)=>{if(it<0)return;const kk=key(s.id,ri,it),c=hl.has(kk)?'s-hl':res.has(kk)?'s-rsv':st[s.id][ri][it]?'s-taken':'s-free';g+=`<rect class="${c}" x="${(sx+j*P).toFixed(1)}" y="${y}" width="${(10*k).toFixed(1)}" height="9" rx="${(2.6*k).toFixed(1)}"/>`});
    g+=`<text x="${b.m==='L'?sx+len*P+1:sx-4}" class="rn" y="${y+8.5}" fill="#8d98aa" text-anchor="${b.m==='L'?'start':'end'}">${ri+1}</text>`});
   g+='</g>';
-  o+=`<g class="blk" tabindex="0" role="button" aria-label="Open ${s.name} section, ${free(s.id)} free" data-act="open" data-sec="${s.id}"><rect class="hit" x="${b.hx}" y="88" width="${b.hw}" height="${n*PY+92}" rx="10"/>${g}</g>`});
+  o+=`<g class="blk" tabindex="0" role="button" aria-label="Open ${s.name} section${cur.cleared||!seatsOK?'':`, ${free(s.id)} free`}" data-act="open" data-sec="${s.id}"><rect class="hit" x="${b.hx}" y="88" width="${b.hw}" height="${n*PY+92}" rx="10"/>${g}</g>`});
  const box=(x,y,w,t)=>`<rect x="${x}" y="${y}" width="${w}" height="56" rx="8" fill="#161d29" stroke="#2a3345"/><text x="${x+w/2}" class="lb" y="${y+35}" text-anchor="middle" fill="#8d98aa">${t}</text>`;
  const ty=166+C.rows.length*PY+4,cy=Math.max(166+nmax*PY+18,ty+70);
  o+=box(360,ty,180,'TSS')+box(42,cy,220,'CRECHE')+box(638,cy,220,'CRECHE');
@@ -698,7 +710,7 @@ function seatBtn(id,ri,i){const v=st[id][ri][i],k=key(id,ri,i),R=res.has(k);
  return `<button class="seat ${v&&!R?'t':''} ${R?'rsv':''} ${hl.has(k)?'h':''} ${recent[k]?'o':''} ${pend[k]?'p':''}" data-act="seat" data-s="${id}" data-r="${ri}" data-i="${i}" aria-pressed="${!!v&&!R}" aria-label="${esc(lab(id,ri,i))}"${canTap()?'':' disabled'}>${SEATSVG}<b>${R?'R':v?'✕':i+1}</b></button>`}
 function secHTML(s){const T=total(s.id)||1;
  const max=Math.max(1,...s.rows.map(r=>slots(r).length)),just=s.id==='L'?'end':s.id==='C'?'center':'start';
- let h=`<div class="summary"><b id="sfree">${free(s.id)}</b><span class="muted">free of ${total(s.id)}<span id="sres">${rv(s.id)}</span></span></div><div class="meter"><i id="smeter" style="width:${100*(total(s.id)-free(s.id))/T}%"></i></div><div class="who" id="who" aria-live="polite"></div>`;
+ let h=cur.cleared?'':!seatsOK?'<p class="muted">Loading seats…</p>':`<div class="summary"><b id="sfree">${free(s.id)}</b><span class="muted">free of ${total(s.id)}<span id="sres">${rv(s.id)}</span></span></div><div class="meter"><i id="smeter" style="width:${100*(total(s.id)-free(s.id))/T}%"></i></div><div class="who" id="who" aria-live="polite"></div>`;
  h+=`<svg class="stage" viewBox="0 0 520 50" aria-hidden="true"><defs><linearGradient id="stg2" x1="0" x2="1"><stop offset="0" stop-color="#4f8cff" stop-opacity="0"/><stop offset=".5" stop-color="#9dc0ff"/><stop offset="1" stop-color="#4f8cff" stop-opacity="0"/></linearGradient></defs><path d="M20 30 Q260 0 500 30" fill="none" stroke="url(#stg2)" stroke-width="3" stroke-linecap="round"/><text x="260" y="45" text-anchor="middle" fill="#8d98aa" font-size="17" letter-spacing="2.5">STAGE</text></svg><div class="rows" style="--n:${max}"><div class="track">`;
  // same alignment as the overview: left block hugs the right aisle, right hugs the left, centre stays centred
  s.rows.forEach((r,ri)=>{
@@ -712,11 +724,13 @@ function cands(n,used){const out=[];['C','L','R'].forEach(id=>{byId[id].rows.for
   segs.forEach(([a,b])=>{for(let i=a;i+n<=b;i++){let ok=true;for(let j=i;j<i+n;j++)if(st[id][ri][j]||res.has(key(id,ri,j))||used&&used.has(key(id,ri,j))){ok=false;break}
     if(ok){const mid=(a+b)/2,off=Math.abs(i+n/2-mid);const sc=ri*1+(id==='C'?0:2.5)+off*.05;if(!best||sc<best.sc)best={id,ri,i,sc}}}});
   if(best)out.push(best)})});return out.sort((a,b)=>a.sc-b.sc)}
-function findHTML(){const c=cands(find.n);find.k=Math.min(find.k,Math.max(0,c.length-1));const m=c[find.k];
- let h=`<div class="find"><div class="muted">How many people in the group?</div><div class="step"><button class="btn" data-act="dec" aria-label="Fewer">−</button><output>${find.n}</output><button class="btn" data-act="inc" aria-label="More">+</button></div>`;
- if(!m)return h+`<div class="result"><div class="v">No ${find.n} seats together</div><p class="muted">Try a smaller group, or split across rows.</p></div></div>`;
- h+=`<div class="result"><div class="k">${find.k?'NEXT BEST':'BEST MATCH'}</div><div class="v">${byId[m.id].name} · Row ${m.ri+1}</div><div>Seats ${m.i+1} – ${m.i+find.n}</div><p class="muted">${find.n} together · ${m.ri+1} rows from the front</p><div class="row2"><button class="btn pri" data-act="show">Show on overview</button><button class="btn" data-act="next">Next ›</button></div></div></div>`;
- find.cur=m;return h}
+function findHTML(){if(!seatsOK)return'<div class="find"><p class="muted">Loading seats…</p></div>';let c=cands(find.n,hl);if(!c.length)c=cands(find.n);
+ const o=find.cur,at=o?c.findIndex(x=>x.id===o.id&&x.ri===o.ri&&x.i===o.i):-1;if(o){if(at<0)find.gone=true;else find.k=at}
+ if(find.k>=c.length)find.k=0;const m=find.cur=c[find.k]||null;
+ let h=`<div class="find"><div class="muted">How many people in the group?</div><div class="step"><button class="btn" data-act="dec" aria-label="Fewer"${find.n<2?' disabled':''}>−</button><output>${find.n}</output><button class="btn" data-act="inc" aria-label="More"${find.n>7?' disabled':''}>+</button></div>${find.n>7?'<p class="muted">More than 8? Split the group and search twice.</p>':''}<p class="gone" role="status">${find.gone?'Those seats were just taken.':''}</p>`;
+ if(!m)return h+`<div class="result"><div class="v">${allFree()?`No ${find.n} seats together`:'No free seats'}</div><p class="muted">${allFree()?'Try a smaller group, or split across rows.':'Every seat is taken or reserved.'}</p></div></div>`;
+ h+=`<div class="result"><div class="k">${find.k?'NEXT BEST':'BEST MATCH'}</div><div class="v">${byId[m.id].name} · Row ${m.ri+1}</div><div>${find.n>1?`Seats ${m.i+1} – ${m.i+find.n}`:`Seat ${m.i+1}`}</div><p class="muted">${find.n>1?find.n+' together · ':''}${m.ri?m.ri+1+' rows from the front':'Front row'}</p><div class="row2"><button class="btn pri" data-act="show">Show on overview</button><button class="btn" data-act="next">Next ›</button></div></div></div>`;
+ return h}
 
 /* ---------- new session (requirement 2) ---------- */
 const layoutsAll=()=>[DEF,...Object.values(layouts).sort((a,b)=>a.name.localeCompare(b.name))];
@@ -744,7 +758,7 @@ function newHTML(){const n=nw;
   ${n.from==='default'||layouts[n.from]?'':`<label class="chk"><input type="checkbox" name="save"${n.save?' checked':''}> Save this layout for next time</label><label class="f">Layout name<input name="lname" maxlength="60" value="${esc(n.lname)}"></label>`}
   <p class="muted">${seatsIn(n)} seats in this layout.</p>${n.msg?`<p class="warn" role="alert">${esc(n.msg)}</p>`:''}
   <div class="wfoot"><button type="button" class="btn" data-act="wback">‹ Back</button><button class="btn pri"${n.busy?' disabled':''}>Done</button></div></form></div>`}
-function wizRows(o,from,est){Object.assign(nw,{L:o.L.map(r=>Array.isArray(r)?[...r]:r),C:o.C.map(r=>Array.isArray(r)?[...r]:r),R:o.R.map(r=>Array.isArray(r)?[...r]:r),from,est,step:2,msg:''});render();scrollTo(0,0)}
+function wizRows(o,from,est){Object.assign(nw,{L:o.L.map(r=>Array.isArray(r)?[...r]:r),C:o.C.map(r=>Array.isArray(r)?[...r]:r),R:o.R.map(r=>Array.isArray(r)?[...r]:r),from,est,step:2,msg:''});nw.orig=layKey(nw);render();scrollTo(0,0)}
 async function onPhoto(file){if(!file)return;const n=nw;nw.busy=true;nw.msg='';render();
  try{const out=await Store.countPhoto(await shrink(file));if(nw!==n)return;
   const rows=v=>parseSec(Array.isArray(v)?v.slice(0,40).map(x=>typeof x==='number'?String(Math.round(x)):typeof x==='string'?x:'0').join(','):typeof v==='string'?v:'');
@@ -758,6 +772,9 @@ async function shrink(file){const u=URL.createObjectURL(file);try{const im=new I
 async function finish(f){const n=nw,name=txt(f.name.value),date=f.date.value,save=!!(f.save&&f.save.checked),lname=txt(f.lname?f.lname.value:'')||name+' layout';
  nw.name=f.name.value;nw.date=date;nw.save=save;if(f.lname)nw.lname=f.lname.value;
  if(!name||!DATE.test(date)){nw.msg='Give the session a name and a date.';return render()}
+ if(date<'2020-01-01'){nw.msg='Check the year in the date.';return render()}
+ if(!seatsIn(nw)){nw.msg='This layout has no seats. Go back and add some chairs.';return render()}
+ if(Object.values(sessions).some(s=>s.date===date&&s.name.toLowerCase()===name.toLowerCase())&&!await ask(`There is already a session called "${name}" on that date. Create another one?`,'Create another')||nw!==n||n.busy)return;
  const lay={L:secStr(nw.L),C:secStr(nw.C),R:secStr(nw.R)};nw.busy=true;nw.msg='';render();
  try{if(save)await Store.addLayout({name:lname,...lay},nw.lid);const id=await Store.addSession({name,date,...lay},nw.sid);sessions[id]=sessions[id]||cleanSes({name,date,...lay,createdAt:Date.now()},id);if(nw!==n)return;nw=null;openSes(id)}
  catch(e){if(nw!==n)return;nw.busy=false;nw.msg=e&&e.code==='invalid_argument'?'Only the usher leader (Editor access) can create sessions.':'Not saved: check your connection and try again.';render()}}
@@ -767,17 +784,16 @@ const LCR=['L','C','R'],layKey=o=>LCR.map(k=>secStr(o[k])).join('|'),copyRows=a=
 // marks on seats that would go, or that would get another number because the part left of the camera changed
 function lostSeats(o){let n=0;SEC.forEach(s=>s.rows.forEach((r,ri)=>{const q=o[s.id][ri],T=q===undefined?0:cnt(q),a=Array.isArray(r)?r[0]:1e9,b=Array.isArray(q)?q[0]:1e9,m=a===b?1e9:Math.min(a,b);
   st[s.id][ri].forEach((v,i)=>{if((v||res.has(key(s.id,ri,i)))&&(i>=T||i>=m))n++})}));return n}
-async function saveLay(){const n=nw,id=sid();if(!n||n.busy||!id||!hd())return;const lay={L:secStr(n.L),C:secStr(n.C),R:secStr(n.R)},lost=lostSeats(n),q=[];
+async function saveLay(){const n=nw,id=sid();if(!n||n.busy||!id||!hd()||cur.cleared)return;const lay={L:secStr(n.L),C:secStr(n.C),R:secStr(n.R)},lost=lostSeats(n),q=[];
  if(n.base!==layKey(cur))q.push('Someone else changed this layout while you were editing. Saving replaces their change.');
  if(lost)q.push(`${lost} taken or reserved seat${lost>1?'s':''} would disappear or move to another number.`);
  if(q.length&&!await ask(q.join(' ')+' Save anyway?','Save anyway'))return;
  if(nw!==n||sid()!==id||!hd())return;n.busy=true;n.msg='';render();
  try{await Store.updSes(id,lay)}catch(e){n.busy=false;n.msg=e&&e.code==='invalid_argument'?'Not allowed with your access.':'Not saved: check your connection and try again.';if(nw===n)render();return}
- let m='Layout saved';
+ let m='Layout saved';if(sid()===id)relayout(cleanSes({name:cur.name,date:cur.date,createdAt:cur.createdAt,cleared:cur.cleared,taken:cur.taken,...lay},id));
  // a removed chair takes its mark with it, or the mark would return if the chair is added back
- try{await wipeMarks(id,x=>{const [k,r,i]=x.split('_'),row=parseSec(lay[k])[r];return row!==undefined&&i<cnt(row)})}catch(e){m='Layout saved, but some marks on removed seats could not be cleared'}
+ try{await wipeMarks(id,x=>{const [k,r,i]=x.split('_'),has=a=>a[r]!==undefined&&i<cnt(a[r]);return has(parseSec(lay[k]))||sid()===id&&has(cur[k])})}catch(e){m='Layout saved, but some marks on removed seats could not be cleared'}
  if(n.save)try{await Store.addLayout({name:txt(cur&&sid()===id?cur.name+' layout':'New layout'),...lay})}catch(e){m='Layout saved for this session, but not to the saved layouts'}
- if(sid()===id)relayout(cleanSes({name:cur.name,date:cur.date,createdAt:cur.createdAt,...lay},id));
  if(nw===n){nw=null;if(view.n==='lay')view={n:'ses'};render();scrollTo(0,0)}toast(m)}
 function setSec(s){SEC=LCR.map(k=>({id:k,name:SECN[k],rows:s[k]}));byId=Object.fromEntries(SEC.map(x=>[x.id,x]))}
 // the open session changed, here or on another device: keep every mark that still has a seat
@@ -809,7 +825,7 @@ async function changePw(){await pwDlg({title:'Change password',sub:'Everyone who
    const m=await checkPw(v.cur);if(m)return m;const a=await mkAuth(v.n1),oa=auth,ol=login;if(!$('#pwd').open||!authed())return'Log in again first.';auth=a;setLogin({name:meName,uid:me,salt:a.salt});
    try{await Store.setAuth(a)}catch(e){auth=oa;setLogin(ol);throw e}toast('Password changed');return''}})}
 // call after anything that can change who is logged in
-function roleSync(){maybeArchive();const k=hd()+'|'+needLogin();if(k===roleKey)return;roleKey=k;if(!hd()){rmode=false;if($('#ppl').open)closeDlg($('#ppl'),null);if($('#rens').open)closeDlg($('#rens'),null)}if(mode!=='boot')soft()}
+function roleSync(){maybeArchive();const k=hd()+'|'+needLogin();if(k===roleKey)return;if(roleKey.startsWith('true')&&!hd()&&login)toast('Your usher core access changed, so the core controls are off');roleKey=k;if(!hd()){rmode=false;if($('#ppl').open)closeDlg($('#ppl'),null);if($('#rens').open)closeDlg($('#rens'),null)}if(mode!=='boot')soft()}
 
 /* ---------- People Work: names for reserved seats ---------- */
 const plural=(n,w)=>n+' '+w+(n===1?'':'s');
@@ -837,7 +853,7 @@ function pplHTML(){const p=ppl,msg=p.msg?`<p class="warn" role="alert">${esc(p.m
   <ol class="prows"${p.busy?' inert':''}>${p.items.map((it,x)=>`<li class="prow"><label class="f pn">Name<input data-pf="name" data-x="${x}" maxlength="60" autocomplete="off" value="${esc(it.name)}"></label>
    <label class="f ps">Section<select data-pf="sec" data-x="${x}"><option value="">Choose</option>${LCR.map(k=>`<option value="${k}"${it.sec===k?' selected':''}>${SECN[k]}</option>`).join('')}</select></label>
    <label class="f">Row<input type="number" inputmode="numeric" min="1" max="40" data-pf="row" data-x="${x}" value="${it.row||''}"></label><label class="f">Seats<input data-pf="seats" data-x="${x}" placeholder="5-8" autocomplete="off" value="${esc(it.seats)}"></label>
-   <button class="cx" data-act="ppldel" data-x="${x}" aria-label="Remove line ${x+1}${it.name?', '+esc(it.name):''}">✕</button><div class="pst"><span></span><button class="btn" data-act="pplsug" data-x="${x}">Suggest ${plural(it.n,'seat')}</button></div></li>`).join('')}</ol>
+   <button class="cx" data-act="ppldel" data-x="${x}" aria-label="Remove line ${x+1}${it.name?', '+esc(it.name):''}">✕</button><div class="pst"><span></span><button class="btn" data-act="pplsug" data-x="${x}">Suggest seats</button></div></li>`).join('')}</ol>
   <div class="wfoot"><div class="hrow"><button class="btn" data-act="ppladd"${p.busy?' disabled':''}>+ Add line</button><button class="btn" data-act="pplnew"${p.busy?' disabled':''}>Start again</button></div><button class="btn pri" data-act="pplsave" id="pplgo"></button></div><p class="muted" id="pplp" role="status"></p>`}
 function pplDraw(){if(!ppl)return;$('#pplb').innerHTML=pplHTML();pplSync()}
 // statuses only, so typing is never interrupted
@@ -845,28 +861,30 @@ function pplSync(){if(!ppl||!ppl.items||ppl.sid!==sid()||!$('#ppl').open)return;
  document.querySelectorAll('.pst').forEach((e,x)=>{const o=E[x],it=ppl.items[x];if(!o)return;if(!o.err&&!o.done)n+=o.keys.length;e.className='pst'+(o.err?' err':o.chk&&!o.done?' sug':'');const s=e.firstChild,m=o.err||o.info;if(s.textContent!==m)s.textContent=m;e.lastChild.hidden=!!it.seats&&!o.err;e.lastChild.style.display=e.lastChild.hidden?'none':''});
  g.disabled=ppl.busy||!n;g.textContent=ppl.busy?'Saving…':n?'Reserve '+plural(n,'seat'):'Nothing ready to save'}
 const newPpl=()=>({sid:sid(),items:null,busy:false,est:false,cut:0,msg:''});
-function openPpl(){if(!hd()||!cur)return;if(ppl&&ppl.sid!==sid()){if(ppl.busy)return toast('Still working on the last list. Try again in a moment.');ppl=null}ppl=ppl||newPpl();const p=openDlg($('#ppl'));pplDraw();return p}
+function openPpl(){if(!hd()||!cur||cur.cleared)return;if(ppl&&ppl.sid!==sid()){if(ppl.busy)return toast('Still working on the last list. Try again in a moment.');ppl=null}ppl=ppl||newPpl();const p=openDlg($('#ppl'));pplDraw();return p}
 async function pplFile(f){const p=ppl;if(!p||p.busy)return;p.busy=true;p.msg='';pplDraw();let items=[],est=false,msg='';
  try{const name=f.name.toLowerCase();
   if(f.type.startsWith('image/')||/\.(jpe?g|png|heic|webp)$/.test(name)){if(!photoOK)throw{code:'nophoto'};items=cleanPeople(await Store.readPeople({blob:await shrink(f)}));est=true}
   else{if(!/\.(xlsx|csv|tsv)$/.test(name))throw{code:'type'};if(f.size>5e6)throw{code:'big'};
-   const tabs=name.endsWith('.xlsx')?await readXlsx(f):[parseCSV(await f.text())],rows=tabs.flat(),t={items:[],bad:0};tabs.forEach(s=>{const x=tableToPeople(s);t.items.push(...x.items);t.bad+=x.bad});items=t.items;
+   const tabs=name.endsWith('.xlsx')?await readXlsx(f):[parseCSV(await readText(f))],rows=tabs.flat(),t={items:[],bad:0};tabs.forEach(s=>{const x=tableToPeople(s);t.items.push(...x.items);t.bad+=x.bad});items=t.items;
    if((t.bad*2>items.length||!items.length&&rows.length)&&Store.canAsk())try{const got=cleanPeople(await Store.readPeople({text:rows.map(r=>r.map(c=>txt(String(c),200)).join('\t')).join('\n').slice(0,20000)}));if(got.length){if(got.length<items.length)msg=`The sheet has about ${plural(items.length,'line')} but Claude returned ${got.length}. Look for missing people.`;items=got;est=true}}catch(e){msg='Claude could not help with this sheet, so some lines need fixing by hand.'}}
   if(!items.length)throw{code:'empty'}}
  catch(e){const c=e&&e.code;if(c==='not_granted'||c==='images_unavailable')photoOK=false;items=[];
   msg=c==='decode'?'This photo format isn’t supported. Try a JPEG or PNG.':c==='nophoto'||!photoOK&&f.type.startsWith('image/')?'Reading photos is not available here. Upload a sheet or type the names.':c==='type'?'Use a photo, an .xlsx file or a .csv file. For an older Excel file, save it as .xlsx first.':c==='big'?'That sheet is too large. Keep only the reserved list in it.':c==='sheet'?'That sheet could not be opened. Save it as .xlsx or .csv and try again.':c==='empty'?'No names were found in that list.':'That list could not be read. Try again, or type the names.'}
  p.busy=false;p.msg=msg;if(ppl!==p)return;if(items.length){p.est=est;p.cut=items.length>200?items.length:0;p.items=items.slice(0,200);if(p.sid===sid())p.items.forEach(it=>{if(!it.seats&&!it.raw)pplSuggest(it)})}
  if(p.sid===sid())pplDraw()}
-async function pplSave(){const p=ppl;if(!p||p.busy||!p.items||p.sid!==sid()||!hd())return;const E=pplEval(),jobs=[],left=new Set();
+async function pplSave(){const p=ppl;if(!p||p.busy||!p.items||p.sid!==sid()||!hd()||cur.cleared)return;const E=pplEval(),jobs=[],left=new Set();
  p.items.forEach((it,x)=>{if(E[x].err)left.add(it);else E[x].keys.forEach(k=>{if(!(res.has(k)&&rname[k]===txt(it.name)))jobs.push({k,it,name:txt(it.name)})})});if(!jobs.length)return;
  p.busy=true;p.msg='';pplDraw();let ok=0,row=0,why='';
  // one at a time: writes are rate limited
- for(const j of jobs){const [s,a,b]=j.k.split(':'),r=+a,i=+b,held=res.has(j.k),cell=st[s]&&st[s][r]&&st[s][r][i];
+ const saved=[];for(const j of jobs){const [s,a,b]=j.k.split(':'),r=+a,i=+b,held=res.has(j.k),cell=st[s]&&st[s][r]&&st[s][r][i];
   if(row>2||sid()!==p.sid||!hd()){left.add(j.it);why=why||' Saving stopped early.';continue}
   if(cell===undefined||cell&&!held||held&&rname[j.k]&&rname[j.k]!==j.name){left.add(j.it);why=why||' Some seats changed while saving.';continue}
   const e=$('#pplp');if(e)e.textContent=`Saving ${ok+1} of ${jobs.length}…`;
-  try{await Store.setResName(p.sid,s,r,i,j.name);if(!held)await Store.reserve(p.sid,s,r,i,true);ok++;row=0}
+  try{await Store.setResName(p.sid,s,r,i,j.name);if(!held)await Store.reserve(p.sid,s,r,i,true);ok++;row=0;saved.push(j)}
   catch(e){row=e&&e.code==='invalid_argument'?9:row+1;left.add(j.it);why=e&&e.code==='invalid_argument'?' Your access does not allow it.':' Check your connection and try again.';if(row<3)await sleep(1000)}}
+ // someone else may have saved the same seats in the same moment: the last name written wins
+ await sleep(800);if(sid()===p.sid)for(const j of saved)if(rname[j.k]&&rname[j.k]!==j.name){ok--;left.add(j.it);why=why||' Another usher core member just gave some of these seats to someone else.'}
  p.busy=false;const d=$('#ppl'),here=ppl===p&&d.open;
  if(!left.size){if(ppl===p)ppl=null;if(here)closeDlg(d,null);return toast(plural(ok,'seat')+' reserved')}
  p.items=p.items.filter(it=>left.has(it));p.msg=`${ok} of ${plural(jobs.length,'seat')} reserved.${why} ${plural(p.items.length,'line')} still to fix.`;if(here)pplDraw();else toast(p.msg)}
@@ -911,7 +929,7 @@ async function archive(){
    for(const s of due)if(!have.has(s.id))rows.push(await statsRow(s));
    // shortcut: looks again right before adding, as another device may have added them meanwhile; two adds within the same second can still both land
    if(rows.length){have=await inSheet();rows=rows.filter(r=>!have.has(r[0]))}
-   if(rows.length)await Store.sheet('append_values',{spreadsheetId:sheet,range:'A1',values:rows});
+   if(rows.length){await Store.sheet('append_values',{spreadsheetId:sheet,range:'A1',values:rows});have=await inSheet();if(rows.some(r=>!have.has(r[0])))throw{code:'shape'}}
    // only after the sheet has them; another device may have cleared or deleted one by now
    for(const {id} of due){const s=sessions[id];if(s&&!s.cleared&&sesAge(s)>KEEP_DAYS)await clearSes(s)}
   }
@@ -923,7 +941,7 @@ function statsHTML(){if(!hd())return'';const id=conf.sheet;
 
 /* ---------- settings (requirement 7) ---------- */
 function wallHTML(){const W=wallList(),canW=!ro&&Store.canUpload();
- return `<section class="card" aria-label="Wallpaper"><h2>Wallpaper <span class="muted">(${W.length})</span></h2><p class="muted">The home screen cycles through these.</p><ul class="walls">${W.map((w,i)=>`<li><img src="${esc(Store.url(w.asset))}" alt="Wallpaper ${i+1}">${canW?`<button class="btn" data-act="wdel" data-id="${esc(w.id)}" aria-label="Remove wallpaper ${i+1}">Remove</button>`:''}</li>`).join('')}</ul>${canW?'<input type="file" accept="image/*" id="wfile" class="sr" data-in="wall"><label class="btn" for="wfile">Add wallpaper</label>':'<p class="muted">You can view wallpapers but not change them.</p>'}</section>`}
+ return `<section class="card" aria-label="Wallpaper"><h2>Wallpaper <span class="muted">(${W.length})</span></h2><p class="muted">The home screen cycles through these.</p><ul class="walls">${W.map((w,i)=>`<li><img src="${esc(Store.url(w.asset))}" alt="Wallpaper ${i+1}">${canW&&(hd()||w.by===me)?`<button class="btn" data-act="wdel" data-id="${esc(w.id)}" aria-label="Remove wallpaper ${i+1}">Remove</button>`:''}</li>`).join('')}</ul>${canW?'<input type="file" accept="image/*" id="wfile" class="sr" data-in="wall"><label class="btn" for="wfile">Add wallpaper</label>':'<p class="muted">You can view wallpapers but not change them.</p>'}</section>`}
 function setHTML(){
  let h=`<div class="set"><h1>Settings</h1><section class="card"><h2>Your name</h2><p>${meName?esc(short(meName)):'<span class="muted">Not chosen yet</span>'}</p>${namesOff?'':`<button class="btn pri" data-act="me">${meName?'Change your name':'Choose your name'}</button>`}</section>`;
  if(authed()||needLogin())h+=`<section class="card" aria-label="Usher core login"><h2>Usher core login</h2>${authed()?`<p>Logged in on this device as ${esc(short(meName))}.</p><div class="hrow"><button class="btn" data-act="chpw">Change password</button><button class="btn" data-act="logout">Log out</button></div>`:`<p class="muted">Log in to use the leader controls.</p><button class="btn pri" data-act="login">Log in</button>`}</section>`;
@@ -948,60 +966,74 @@ function teamHTML(){
   <ul class="tlist">${N.map(n=>{const c=isCore(n),roles=LISTS.filter(([k])=>k!=='all'&&k!=='core'&&lists[k].includes(n)).map(x=>x[1]);
    if(hd()&&renaming===n)return `<li class="trow"><form data-form="ren" data-n="${esc(n)}"><label class="sr" for="ren">New name for ${esc(n)}</label><input id="ren" name="n" maxlength="60" value="${esc(n)}" autocomplete="off" required><button class="btn pri">Save</button><button type="button" class="btn" data-act="rencancel">Cancel</button></form></li>`;
    return `<li class="trow"><div class="tname"><b>${esc(n)}</b><small${c?' class="core"':''}>${c?['Usher Core',...roles].join(' · '):'Usher'}</small></div>${hd()?`<select data-perm="${esc(n)}" aria-label="Permission for ${esc(n)}"><option value="usher"${c?'':' selected'}>Usher</option><option value="core"${c?' selected':''}>Usher Core</option></select><button class="btn" data-act="ren" data-n="${esc(n)}" aria-label="Edit ${esc(n)}">Edit</button><button class="btn ico" data-act="deln" data-n="${esc(n)}" aria-label="Delete ${esc(n)}">✕</button>`:''}</li>`}).join('')||'<li class="muted">No names yet</li>'}</ul></section></div>`}
-const keepsCore=ch=>{const ok=CORE.some(k=>(ch[k]||lists[k]).length);if(!ok)toast('Keep at least one usher core name, or nobody can log in');return ok};
+const addN=n=>a=>a.includes(n)?a:[...a,n],dropN=n=>a=>a.filter(x=>x!==n);
+const keepsCore=ch=>{const ok=CORE.some(k=>(ch[k]?ch[k](lists[k]):lists[k]).length);if(!ok)toast('Keep at least one usher core name, or nobody can log in');return ok};
 // shows the change at once; lists that fail to save go back
-async function saveLists(ch){const old={},left=Object.keys(ch);left.forEach(k=>{old[k]=lists[k];lists[k]=ch[k]});roleSync();soft();
- try{while(left.length){await Store.setList(left[0],ch[left[0]]);left.shift()}return true}
- catch(e){left.forEach(k=>lists[k]=old[k]);roleSync();soft();wfail(e);return false}}
+async function saveLists(ch){const old={},ks=Object.keys(ch),done=[];ks.forEach(k=>{old[k]=lists[k];lists[k]=ch[k](lists[k])});roleSync();soft();
+ try{for(const k of ks){await Store.editList(k,ch[k]);done.push(k)}return true}
+ catch(e){for(const k of done)await Store.editList(k,()=>old[k],false).catch(()=>{});ks.forEach(k=>lists[k]=old[k]);roleSync();soft();wfail(e);return false}}
 async function setPerm(n,core){if(!hd()||core===isCore(n))return;const ch={};
- if(core)ch.core=[...lists.core,n];
+ if(core)ch.core=addN(n);
  else{const roles=LISTS.filter(([k])=>k!=='all'&&k!=='core'&&lists[k].includes(n)).map(x=>x[1]);
-  CORE.forEach(k=>{if(lists[k].includes(n))ch[k]=lists[k].filter(x=>x!==n)});if(!lists.all.includes(n))ch.all=[...lists.all,n];
+  CORE.forEach(k=>{if(lists[k].includes(n))ch[k]=dropN(n)});if(!lists.all.includes(n))ch.all=addN(n);
   if(!keepsCore(ch))return soft();
   if((roles.length||n===meName)&&!(await ask(`Make ${n} an Usher?`+(roles.length?` This also takes them off: ${roles.join(', ')}.`:'')+(n===meName?' You will lose the leader controls.':''),'Change')&&hd()))return soft()}
  if(await saveLists(ch))toast(n+' is now '+(core?'Usher Core':'an Usher'))}
-async function delName(n){const ch={};['all',...CORE].forEach(k=>{if(lists[k].includes(n))ch[k]=lists[k].filter(x=>x!==n)});
+async function delName(n){const ch={};['all',...CORE].forEach(k=>{if(lists[k].includes(n))ch[k]=dropN(n)});
  if(!hd()||!keepsCore(ch)||!await ask(`Delete ${n} from every name list?`+(n===meName?' You will lose the leader controls.':''),'Delete')||!hd())return;
  if(await saveLists(ch))toast(n+' deleted')}
+// teams of today's and coming gatherings follow a rename
+async function renameTeams(old,n){const t=isoLocal(new Date());for(const s of sesList().filter(s=>s.date>=t))for(const x of await Store.all('rosters/'+s.id+'/p'))if((x.names||[]).includes(old))await Store.editRoster(s.id,x.id,a=>[...new Set(a.map(y=>y===old?n:y))])}
 async function rename(old,v){const n=txt(v);if(!hd()||!n)return;if(n===old){renaming=null;return soft()}
  if(everyone().some(x=>x!==old&&x.toLowerCase()===n.toLowerCase()))return toast(n+' is already in the list');
- const ch={};['all',...CORE].forEach(k=>{if(lists[k].includes(old))ch[k]=lists[k].map(x=>x===old?n:x)});
+ const ch={};['all',...CORE].forEach(k=>{if(lists[k].includes(old))ch[k]=a=>a.map(x=>x===old?n:x)});
  const mine=old===meName,was=login;if(mine){meName=n;setLogin({...login,name:n})}renaming=null;
- if(await saveLists(ch)){if(mine)Store.setMe(n);toast('Renamed to '+n+(mine?'':'. If they already chose their old name, they need to choose the new one in Settings.'))}else if(mine){meName=old;setLogin(was);roleSync();soft()}}
+ if(await saveLists(ch)){if(mine)Store.setMe(n);await renameTeams(old,n).catch(()=>toast('Renamed, but not in every team. Check Today’s team.'));toast('Renamed to '+n+(mine?'':'. If they already chose their old name, they need to choose the new one in Settings.'))}else if(mine){meName=old;setLogin(was);roleSync();soft()}}
 
 /* ---------- shell ---------- */
 function pill(){const e=$('#live');if(!e)return;const d=mode==='demo';e.className='live'+(d||cs==='off'?' off':cs==='w'?' w':'');e.textContent=d?'Demo':cs==='on'?'Live':cs==='off'?'Offline':'Connecting…'}
-const net=fc=>{cs=dead||fc?'off':'on';pill()};
+const net=fc=>{cs=dead||fc||navigator.onLine===false?'off':cur&&!seatsOK?'w':'on';pill()};
+addEventListener('offline',()=>net(true));addEventListener('online',()=>{if(cs==='off'&&!dead){cs='w';pill()}});
 const onErr=()=>{dead=1;cs='off';pill();if(!confirmed)toDemo()}; // a listener error is terminal: no resubscribe
 function bar(){const b=$('#bar'),pl='<span class="live" id="live"></span>',v=view.n,gr=`<button class="btn ico" data-act="settings" aria-label="Settings" title="Settings">${GEAR}</button>`,T=$('#tools');b.classList.toggle('wide',v==='home');T.classList.toggle('wide',v==='home');
- T.innerHTML=hd()&&['ses','sec','find'].includes(v)?'<button class="btn" data-act="people">People Work</button><button class="btn" data-act="editlay">Edit layout</button><button class="btn" data-act="renses">Rename</button>':needLogin()&&v!=='set'?'<button class="btn pri" data-act="login">Log in as usher core</button>':'';
+ T.innerHTML=hd()&&['ses','sec','find'].includes(v)?(cur.cleared?'':'<button class="btn" data-act="people">People Work</button><button class="btn" data-act="editlay">Edit layout</button>')+'<button class="btn" data-act="renses">Rename</button>':needLogin()&&v!=='set'?'<button class="btn pri" data-act="login">Log in as usher core</button>':'';
  if(v==='home')b.innerHTML=`<div class="t"><b>Usher Seating Manager</b></div>${pl}${gr}`;
  else if(v==='new')b.innerHTML=`<button class="btn" data-act="home">‹ Home</button><div class="t"><b>New session</b><span>Step ${nw.step} of 3</span></div>${pl}${gr}`;
  else if(v==='lay')b.innerHTML=`<button class="btn" data-act="laycancel">‹ Cancel</button><div class="t"><b>Edit layout</b><span>${esc(cur.name)}</span></div>${pl}${gr}`;
  else if(v==='team')b.innerHTML=`<button class="btn" data-act="unteam">‹ Back</button><div class="t"><b>${view.k?LISTS.find(x=>x[0]===view.k)[1]:'All ushers'}</b><span>${view.k?'Names':'Names and permissions'}</span></div>${pl}`;
  else if(v==='set')b.innerHTML=`${view.from?'<button class="btn" data-act="unset">‹ Back</button>':'<button class="btn" data-act="home">‹ Home</button>'}<div class="t"><b>Settings</b><span>Names and wallpaper</span></div>${pl}`;
- else if(v==='ses')b.innerHTML=`<button class="btn" data-act="home" aria-label="Exit to home">‹ Home</button><div class="t"><b>${esc(cur.name)}</b><span>${esc(fmtDate(cur.date))} · ${cur.cleared?`${cur.taken} were taken (seat marks cleared)`:`<span id="allfree">${allFree()}</span> free of ${ALL()}`}</span></div>${pl}<button class="btn pri" data-act="find">Find seats</button>${gr}`;
- else if(v==='sec')b.innerHTML=`<button class="btn" data-act="back" aria-label="Back to overview">‹ Overview</button><div class="t"><b>${byId[view.sec].name}</b><span><span id="allfree">${allFree()}</span> free in the whole room</span></div>${pl}${hd()?`<button class="btn${rmode?' on':''}" data-act="rsvmode" aria-pressed="${rmode}">Reserve</button>`:''}${gr}`;
- else b.innerHTML=`<button class="btn" data-act="back">‹ Overview</button><div class="t"><b>Find seats together</b><span>Best empty run for a group</span></div>${hl.size?'<button class="btn" data-act="clear">Clear glow</button>':''}${gr}`;
+ else if(v==='ses')b.innerHTML=`<button class="btn" data-act="home" aria-label="Exit to home">‹ Home</button><div class="t"><b>${esc(cur.name)}</b><span>${esc(fmtDate(cur.date))} · ${cur.cleared?`${cur.taken} were taken (seat marks cleared)`:seatsOK?`<span id="allfree">${allFree()}</span> free of ${ALL()}`:'Loading seats…'}</span></div>${pl}${cur.cleared?'':'<button class="btn pri" data-act="find">Find seats</button>'}${gr}`;
+ else if(v==='sec')b.innerHTML=`<button class="btn" data-act="back" aria-label="Back to overview">‹ Overview</button><div class="t"><b>${byId[view.sec].name}</b><span>${esc(cur.name)} · ${cur.cleared?'seat marks cleared':!seatsOK?'Loading seats…':`<span id="allfree">${allFree()}</span> free in all`}</span></div>${pl}${hd()&&!cur.cleared?`<button class="btn${rmode?' on':''}" data-act="rsvmode" aria-pressed="${rmode}">Reserve</button>`:''}${gr}`;
+ else b.innerHTML=`<button class="btn" data-act="back">‹ Overview</button><div class="t"><b>Find seats together</b><span>${esc(cur.name)}</span></div>${pl}${gr}`;
  pill()}
 function note(){$('#note').textContent=dead&&cur?'Live updates stopped. Reload the page.':mode!=='demo'&&ro?'View only. Ask the usher leader for Contributor access to mark seats.':''}
 function foot(){const f=$('#foot'),h=mode==='demo'&&cur&&['ses','sec'].includes(view.n)?`<span>Demo controls</span><button class="btn" id="simbtn" data-act="sim">Simulate other ushers: ${simT?'on':'off'}</button>`:'';f.innerHTML=h;f.hidden=!h}
-function render(){if((view.n==='lay'||view.n==='new')&&(!hd()||!nw)){nw=null;view={n:cur?'ses':'home'}}hideTip();bar();note();foot();$('#legend').hidden=!['ses','sec','find'].includes(view.n);const v=$('#view');v.className='view v-'+view.n;
+const keep=f=>{const a=document.activeElement,s=!a?'':a.id?'#'+CSS.escape(a.id):a.dataset&&a.dataset.act?[...a.attributes].filter(x=>x.name.startsWith('data-')).map(x=>`[${x.name}="${CSS.escape(x.value)}"]`).join(''):'';f();if(s&&!a.isConnected)$(s)?.focus({preventScroll:true})};
+function render(){keep(draw)}
+function draw(){if((view.n==='lay'||view.n==='new')&&(!hd()||!nw)){nw=null;view={n:cur?'ses':'home'}}hideTip();bar();note();foot();$('#legend').hidden=!['ses','sec','find'].includes(view.n);const v=$('#view');v.className='view v-'+view.n;
  if(view.n==='home'){v.innerHTML=homeHTML();shownW=null;paintWall()}
  else if(view.n==='new'||view.n==='lay')v.innerHTML=newHTML();
  else if(view.n==='set')v.innerHTML=setHTML();
  else if(view.n==='team')v.innerHTML=teamHTML();
- else if(view.n==='ses')v.innerHTML=`<div class="ov" id="ov">${ovSVG()}</div><p class="tip">Tap a section to open it.</p><div id="ros">${rosterHTML()}</div>`;
+ else if(view.n==='ses')v.innerHTML=`<div class="ov" id="ov">${ovSVG()}</div><p class="tip">Tap a section to open it.${hl.size?' <button class="btn" data-act="clear">Clear suggested seats</button>':''}</p><div id="ros">${rosterHTML()}</div>`;
  else if(view.n==='sec'){const old=v.querySelector('.rows'),keep=old&&old.dataset.sec===view.sec?old.scrollLeft:null;v.innerHTML=secHTML(byId[view.sec]);
   const el=v.querySelector('.rows'),over=el.scrollWidth-el.clientWidth;el.dataset.sec=view.sec;el.scrollLeft=keep??(view.sec==='L'?over:view.sec==='C'?over/2:0);whoLine()}
  else v.innerHTML=findHTML()}
 // re-render without losing what someone is typing
 function soft(){const a=document.activeElement,id=a&&a.id,val=a&&a.value;render();const e=id&&document.getElementById(id);if(e){if(val!=null&&'value' in e&&e.type!=='file')e.value=val;e.focus()}}
+setInterval(()=>{if(!document.hidden)whoLine()},30000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)whoLine()});
 function counts(){const a=$('#allfree');if(a)a.textContent=allFree();
  if(view.n==='sec'){const id=view.sec,f=$('#sfree');if(f){f.textContent=free(id);$('#sres').textContent=rv(id);$('#smeter').style.width=100*(total(id)-free(id))/(total(id)||1)+'%'}}}
 function whoLine(){const e=$('#who');if(!e)return;const w=lastW,k=w&&key(w.s,w.r,w.i),m=w&&meta[k];
  e.textContent=m&&view.n==='sec'&&view.sec===w.s?`Row ${w.r+1} · seat ${w.i+1}: `+(res.has(k)?'reserved by the usher leader':`${st[w.s][w.r][w.i]?'taken':'freed'} by ${who(m.by)} · ${ago(m.at)}`):''}
-function refresh(){counts();whoLine();pplSync();if(view.n==='ses')$('#ov').innerHTML=ovSVG();else if(view.n==='find')render()}
+/* live redraws wait while a finger is down: replacing a button mid-press loses the tap */
+let down=0,late=new Map();
+const calm=(k,f)=>{down?late.set(k,f):f()};
+const lift=()=>{clearTimeout(down);down=setTimeout(()=>{down=0;const l=[...late.values()];late.clear();l.forEach(f=>f())},60)};
+document.addEventListener('pointerdown',()=>{clearTimeout(down);down=setTimeout(lift,3000)},true);
+['pointerup','pointercancel'].forEach(t=>document.addEventListener(t,()=>down&&lift(),true));
+const drawRos=()=>calm('ros',()=>{if(view.n==='ses')keep(()=>{$('#ros').innerHTML=rosterHTML()})});
+function refresh(){counts();whoLine();pplSync();calm('map',()=>{if(view.n==='ses')keep(()=>{$('#ov').innerHTML=ovSVG()});else if(view.n==='find')soft()})}
 function toast(msg,canUndo){$('#tmsg').textContent=msg;$('#tundo').style.display=canUndo?'':'none';const t=$('#toast');t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>{t.classList.remove('on');undo=null},5000)}
 function paint(s,ri,i){const b=document.querySelector(`.seat[data-s="${s}"][data-r="${ri}"][data-i="${i}"]`);if(!b)return;const k=key(s,ri,i),v=st[s][ri][i],R=res.has(k);
  b.classList.toggle('t',!!v&&!R);b.classList.toggle('rsv',R);b.classList.toggle('o',!!recent[k]);b.classList.toggle('h',hl.has(k));b.classList.toggle('p',!!pend[k]);
@@ -1010,38 +1042,44 @@ function paint(s,ri,i){const b=document.querySelector(`.seat[data-s="${s}"][data
 /* ---------- seat writes (optimistic, reverted on failure) ---------- */
 const wfail=e=>toast(e&&e.code==='decode'?'This photo format isn’t supported. Try a JPEG or PNG.':e&&e.code==='invalid_argument'?'Not allowed with your access':'Not saved: check your connection');
 // seat and reserve writes only: a refusal means this person cannot mark seats
-const fail=e=>{if(e&&e.code==='invalid_argument'){ro=true;render();toast('View only: you do not have permission to mark seats')}else toast('Not saved: check your connection')};
-function put(s,r,i,v){if(!sid())return Promise.resolve();const k=key(s,r,i),sv=sid(),p=pend[k]||(pend[k]={v,n:0,pv:st[s][r][i],pm:meta[k]}),{pv,pm}=p;
- p.v=v;p.n++;st[s][r][i]=v;meta[k]={by:me,at:Date.now()};lastW={s,r,i};paint(s,r,i);counts();whoLine();
- const end=()=>{if(sv===sid()&&!--p.n&&pend[k]===p)delete pend[k]};
- return Store.setSeat(sv,s,r,i,v).then(()=>{end();paint(s,r,i)},e=>{end();if(sv!==sid())return;
-  if(st[s][r]?.[i]===v){st[s][r][i]=pv;pm?meta[k]=pm:delete meta[k]}undo=null;paint(s,r,i);counts();whoLine();fail(e)})}
+const fail=e=>{if(e&&e.code==='invalid_argument'){ro=true;render();toast('View only: you do not have permission to mark seats')}else{cs='off';pill();toast('Not saved: check your connection')}};
+// one save at a time per seat, so an older one can never land after a correction
+function put(s,r,i,v){if(!sid())return Promise.resolve();const k=key(s,r,i),sv=sid(),p=pend[k]||(pend[k]={pv:st[s][r][i],pm:meta[k]});
+ p.v=v;if(v)hl.delete(k);st[s][r][i]=v;meta[k]={by:me,at:Date.now()};lastW={s,r,i};paint(s,r,i);counts();whoLine();
+ if(p.run)return p.run;const name=`Row ${r+1} · seat ${i+1}`,slow=setTimeout(()=>toast(name+' is still not saved. Check your connection.'),10000);
+ const end=()=>{clearTimeout(slow);if(pend[k]===p)delete pend[k]};
+ const send=async()=>{let x;do{await Store.setSeat(sv,s,r,i,()=>x=p.v);p.pv=x;p.pm={by:me,at:Date.now()}}while(x!==p.v)};
+ return p.run=send().then(()=>{end();if(sv===sid()){net(false);paint(s,r,i)}},e=>{end();if(sv!==sid())return toast(name+' was not saved in the last gathering. Open it and check.');
+  if(st[s][r]?.[i]!==undefined){st[s][r][i]=p.pv;p.pm?meta[k]=p.pm:delete meta[k]}undo=null;paint(s,r,i);counts();whoLine();fail(e)})}
+const fresh=k=>Date.now()-(recent[k]||0)<1000; // someone else changed it this very second
 function tap(s,r,i){if(!canTap())return;const k=key(s,r,i);
  if(rmode&&hd())return toggleRes(s,r,i);
  if(res.has(k))return toast(rname[k]?'Reserved for '+rname[k]:'Reserved by the usher leader');
- const prev=st[s][r][i],v=prev?0:1;undo={sid:s,ri:r,i,v,prev};put(s,r,i,v);toast(`Row ${r+1} · seat ${i+1} ${v?'taken':'free'}`,true)}
+ if(fresh(k)){undo=null;return toast(`Row ${r+1} · seat ${i+1} was just ${st[s][r][i]?'taken':'freed'} by another usher`)}
+ const prev=st[s][r][i],v=prev?0:1;undo={sid:s,ri:r,list:[{i,v,prev}]};put(s,r,i,v);toast(`Row ${r+1} · seat ${i+1} ${v?'taken':'free'}`,true)}
 function toggleRes(s,r,i){const k=key(s,r,i),on=!res.has(k),sv=sid();on?res.add(k):res.delete(k);paint(s,r,i);counts();toast(`Row ${r+1} · seat ${i+1} ${on?'reserved':'no longer reserved'}`);
- Store.reserve(sv,s,r,i,on,!!rname[k]).catch(e=>{if(sv!==sid()||st[s][r]?.[i]===undefined)return;on?res.delete(k):res.add(k);paint(s,r,i);counts();fail(e)})}
-function rowMark(s,r){if(!hd())return;const it=slots(byId[s].rows[r]).filter(i=>i>=0&&!res.has(key(s,r,i)));
+ Store.reserve(sv,s,r,i,on,!!rname[k]).catch(e=>{if(sv!==sid())return toast(`Row ${r+1} · seat ${i+1} was not ${on?'reserved':'released'} in the last gathering. Open it and check.`);if(st[s][r]?.[i]===undefined)return;raw.r[s+'_'+r+'_'+i]?res.add(k):res.delete(k);paint(s,r,i);counts();fail(e)})}
+function rowMark(s,r){if(!hd()||!canTap())return;if(rmode)return toast('Turn off Reserve to mark a whole row');if(st[s][r].some((_,i)=>fresh(key(s,r,i))))return toast(`Another usher is marking row ${r+1}. Try again in a moment.`);const it=slots(byId[s].rows[r]).filter(i=>i>=0&&!res.has(key(s,r,i)));
  const v=it.some(i=>!st[s][r][i])?1:0,todo=it.filter(i=>st[s][r][i]!==v);if(!todo.length)return;
- toast(`Row ${r+1} ${v?'marked full':'cleared'}`);todo.forEach(i=>put(s,r,i,v))}
+ undo={sid:s,ri:r,list:todo.map(i=>({i,v,prev:st[s][r][i]}))};toast(`Row ${r+1} ${v?'marked full':'cleared'}`,true);todo.forEach(i=>put(s,r,i,v))}
 
 /* ---------- live data in ---------- */
-function onSeats(ch,fc,rd){net(fc);ch.forEach(({id,data})=>{raw.s[id]=!!(data&&data.st);const [s,a,b]=id.split('_'),r=+a,i=+b,row=st[s]&&st[s][r];if(!row||row[i]===undefined)return;
-  const k=key(s,r,i),v=data&&data.st?1:0,old=row[i];row[i]=v;if(data)meta[k]={by:data.by,at:+data.at||0};else delete meta[k];
-  if(rd&&data&&data.by!==me&&v!==old){recent[k]=1;setTimeout(()=>{delete recent[k];paint(s,r,i)},6000);lastW={s,r,i};if(pend[k]||undo&&key(undo.sid,undo.ri,undo.i)===k)nameP(data.by).then(n=>toast(`${n} changed row ${r+1} · seat ${i+1}`))}
-  paint(s,r,i)});refresh()}
-function onRes(ch,fc){net(fc);ch.forEach(({id,data})=>{raw.r[id]=!!data;const [s,a,b]=id.split('_'),r=+a,i=+b;if(!st[s]||!st[s][r]||st[s][r][i]===undefined)return;if(data)res.add(key(s,r,i));else res.delete(key(s,r,i));paint(s,r,i)});refresh()}
+function onSeats(ch,fc,rd){const got=!seatsOK&&(!fc||ch.length);if(got)seatsOK=true;net(fc);ch.forEach(({id,data})=>{raw.s[id]=!!(data&&data.st);const [s,a,b]=id.split('_'),r=+a,i=+b,row=st[s]&&st[s][r];if(!row||row[i]===undefined)return;
+  const k=key(s,r,i),own=pend[k]&&data?.by===me,v=own?pend[k].v:data&&data.st?1:0,old=row[i];row[i]=v;if(v&&hl.delete(k)&&data.by!==me)toast('A seat you were shown was just taken');if(data)meta[k]={by:data.by,at:+data.at||0};else delete meta[k];if(pend[k]&&data?.by!==me)Object.assign(pend[k],{pv:v,pm:meta[k]});
+  if(rd&&data&&data.by!==me&&v!==old){const t=recent[k]=Date.now();setTimeout(()=>{if(recent[k]===t){delete recent[k];paint(s,r,i)}},6000);lastW={s,r,i};if(pend[k]||undo&&undo.sid===s&&undo.ri===r&&undo.list.some(x=>x.i===i))nameP(data.by).then(n=>toast(`${n} changed row ${r+1} · seat ${i+1}`))}
+  paint(s,r,i)});if(got)bar(),view.n==='sec'?render():0;refresh()}
+function onRes(ch,fc){net(fc);ch.forEach(({id,data})=>{raw.r[id]=!!data;const [s,a,b]=id.split('_'),r=+a,i=+b;if(!st[s]||!st[s][r]||st[s][r][i]===undefined)return;if(data){res.add(key(s,r,i));if(hl.delete(key(s,r,i)))toast('A seat you were shown was just reserved')}else res.delete(key(s,r,i));paint(s,r,i)});refresh()}
 function onNames(ch,fc){if(!fc)namesReady=true;ch.forEach(({id,data})=>{if(!/^[LCR]_\d+_\d+$/.test(id))return;const [s,r,i]=id.split('_'),k=key(s,r,i),n=data&&txt(data.name);if(n)rname[k]=n;else delete rname[k];if(st[s][r]?.[i]!==undefined)paint(s,+r,+i)});pplSync()}
-function onRoster(ch){rosterOff=false;ch.forEach(({id,data})=>{if(!Object.hasOwn(POS_BY,id))return;data?roster[id]=cleanNames(data.names):delete roster[id]});if(view.n==='ses')$('#ros').innerHTML=rosterHTML()}
+function onRoster(ch){rosterOff=false;ch.forEach(({id,data})=>{if(!Object.hasOwn(POS_BY,id))return;data?roster[id]=cleanNames(data.names):delete roster[id]});drawRos()}
 function stopSim(){if(simT){clearInterval(simT);simT=null}}
-function openSes(id){const s=sessions[id];if(!s)return;stopSim();sesU.forEach(f=>f());sesU=[];cur=s;
+const at=v=>{try{if(v===undefined)return sessionStorage.getItem('usher.ses');v?sessionStorage.setItem('usher.ses',v):sessionStorage.removeItem('usher.ses')}catch(e){}};
+function openSes(id){const s=sessions[id];if(!s)return;at(id);stopSim();sesU.forEach(f=>f());sesU=[];cur=s;
  setSec(s);blank();
- for(const k in roster)delete roster[k];rosterOff=false;dead=0;cs='w';rmode=false;view={n:'ses'};render();scrollTo(0,0);let rd=0;
+ for(const k in roster)delete roster[k];rosterOff=false;dead=sesDead?1:0;cs=dead?'off':'w';rmode=false;view={n:'ses'};render();scrollTo(0,0);let rd=0;
  const w=(f,n,e)=>{try{sesU.push(f(id,(x,fc)=>{if(sid()===id)n(x,fc)},e))}catch(er){e(er)}};
  const err=e=>{onErr(e);note()};w(Store.watchSeats,(x,f)=>{onSeats(x,f,rd);rd=1},err);w(Store.watchRes,onRes,err);w(Store.watchNames,onNames,()=>{});
- w(Store.watchRoster,onRoster,()=>{rosterOff=true;if(view.n==='ses')$('#ros').innerHTML=rosterHTML()})}
-function goHome(){stopSim();undo=null;clearTimeout(tt);$('#toast').classList.remove('on');sesU.forEach(f=>f());sesU=[];cur=null;nw=null;view={n:'home'};render();scrollTo(0,0)}
+ w(Store.watchRoster,onRoster,()=>{rosterOff=true;drawRos()})}
+function goHome(){at(null);stopSim();undo=null;clearTimeout(tt);$('#toast').classList.remove('on');sesU.forEach(f=>f());sesU=[];cur=null;nw=null;view={n:'home'};render();scrollTo(0,0)}
 async function delSes(id){const s=sessions[id];if(!s||!hd()||!await ask(`Delete "${s.name}" (${fmtDate(s.date)}) for everyone? Its seat marks, reserved names and team are deleted too. This cannot be undone.`,'Delete')||!hd())return;
  if(sid()===id)goHome();toast('Deleting…');
  // the session itself goes last, so a failed delete can be tried again
@@ -1049,7 +1087,7 @@ async function delSes(id){const s=sessions[id];if(!s||!hd()||!await ask(`Delete 
  catch(e){toast(e&&e.code==='invalid_argument'?'Not allowed with your access':'Not fully deleted: open the session and delete it again')}}
 function startHome(){homeU.forEach(f=>f());homeU=[];
  const w=(col,obj,clean,after,err=onErr)=>{try{homeU.push(Store.watch(col,(ch,fc)=>{ch.forEach(({id,data})=>{const v=data&&clean(data,id);v?obj[id]=v:delete obj[id]});after(ch,fc)},err))}catch(e){err(e)}};
- w('sessions',sessions,cleanSes,(ch,fc)=>{net(fc);if(ch.length||!fc){confirmed=true;clearTimeout(bt);if(mode!=='demo')$('#banner').hidden=true}if(view.n==='home')$('#slist').innerHTML=slistHTML();if(cur&&sessions[cur.id]&&sessions[cur.id]!==cur)relayout(sessions[cur.id]);else if(cur&&ch.some(c=>c.id===cur.id&&!c.data)){document.querySelectorAll('dialog[open]').forEach(d=>closeDlg(d,null));goHome();toast('That session was deleted')}maybeArchive()});
+ w('sessions',sessions,cleanSes,(ch,fc)=>{net(fc);const first=!confirmed;if(ch.length||!fc){confirmed=true;clearTimeout(bt);if(mode!=='demo')$('#banner').hidden=true}calm('sl',()=>{if(view.n==='home')$('#slist').innerHTML=slistHTML()});if(cur&&sessions[cur.id]&&sessions[cur.id]!==cur)relayout(sessions[cur.id]);else if(cur&&ch.some(c=>c.id===cur.id&&!c.data)){document.querySelectorAll('dialog[open]').forEach(d=>closeDlg(d,null));goHome();toast('That session was deleted')}if(first&&confirmed&&!cur&&view.n==='home'&&at())openSes(at());maybeArchive()},e=>{sesDead=true;onErr(e);note()});
  login=Store.getLogin();authReady=!head;if(head)w('settings',conf,(d,id)=>id==='auth'?cleanAuth(d):id==='sheet'&&/^[\w-]{20,100}$/.test(d.id)?d.id:null,()=>{const was=hd();auth=conf.auth||null;authReady=true;roleSync();maybeArchive();if(was&&!hd())toast('The password was changed. Log in again.')},()=>{authReady=true;roleSync()});
  w('wallpapers',walls,cleanWall,()=>{if(view.n==='home')paintWall();else if(view.n==='set')soft()},()=>{});
  w('layouts',layouts,cleanLay,()=>{const e=view.n==='new'&&$('#lays');if(e)e.innerHTML=laysHTML()},()=>{});
@@ -1067,11 +1105,12 @@ async function toDemo(){if(mode==='demo'||confirmed)return;clearTimeout(bt);
 let dres=null;
 const openDlg=d=>new Promise(r=>{dres=r;d.onclose=()=>{if(dres===r){dres=null;r(null)}};d.showModal()});
 const closeDlg=(d,v)=>{const f=dres;dres=null;f&&f(v);d.close()};
+const plain=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[’‘`]/g,"'").toLowerCase();
 function pickName({title,sub='',names,skip=false}){const d=$('#pick'),q=$('#pickq'),list=[...new Set(names)].sort((a,b)=>a.localeCompare(b));
  $('#pickt').textContent=title;$('#picks').textContent=sub;$('#pskip').hidden=!skip;q.value='';
- const draw=()=>{const t=q.value.trim().toLowerCase(),m=list.filter(n=>n.toLowerCase().includes(t));
+ const draw=()=>{const t=plain(q.value).split(/\s+/),m=list.filter(n=>t.every(w=>plain(n).includes(w)));
   $('#pickl').innerHTML=m.length?m.map(n=>`<button class="btn" data-act="pname" data-n="${esc(n)}">${esc(n)}</button>`).join(''):`<p class="muted">${list.length?'No names match.':'No names yet. The usher leader adds them in Settings.'}</p>`};
- q.oninput=draw;q.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();const b=$('#pickl .btn');if(b)closeDlg(d,b.dataset.n)}};draw();
+ q.oninput=draw;q.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();const b=[...document.querySelectorAll('#pickl .btn')],t=plain(q.value.trim()),x=t&&(b.length===1?b[0]:b.find(y=>plain(y.dataset.n)===t));if(x)closeDlg(d,x.dataset.n)}};draw();
  const p=openDlg(d);q.focus();return p}
 const ask=(msg,yes='Remove')=>{$('#askm').textContent=msg;$('#askok').textContent=yes;return openDlg($('#ask')).then(v=>v===true)};
 function showPos(k){if(!Object.hasOwn(POS_BY,k))return;const d=$('#posd');$('#posb').innerHTML=posBodyHTML(k);openDlg(d);d.scrollTop=0;posAfterOpen(d)}
@@ -1097,7 +1136,7 @@ document.addEventListener('click',async e=>{if(e.target.tagName==='DIALOG'){cons
   case 'logout':setLogin(null);roleSync();toast('Logged out');break;
   case 'chpw':if(authed())changePw();break;
   case 'pwdx':closeDlg($('#pwd'),null);break;
-  case 'editlay':if(hd()&&cur){nw={L:copyRows(cur.L),C:copyRows(cur.C),R:copyRows(cur.R),base:layKey(cur),edit:true,step:2,save:false,msg:''};view={n:'lay'};render();scrollTo(0,0)}break;
+  case 'editlay':if(hd()&&cur&&!cur.cleared){nw={L:copyRows(cur.L),C:copyRows(cur.C),R:copyRows(cur.R),base:layKey(cur),edit:true,step:2,save:false,msg:''};view={n:'lay'};render();scrollTo(0,0)}break;
   case 'laycancel':nw=null;view={n:'ses'};render();scrollTo(0,0);break;
   case 'people':openPpl();break;
   case 'renses':if(hd()&&cur){const f=$('#rens form');f.n.value=cur.name;f.dataset.sid=cur.id;openDlg($('#rens'));f.n.select()}break;
@@ -1109,7 +1148,7 @@ document.addEventListener('click',async e=>{if(e.target.tagName==='DIALOG'){cons
   case 'pplhand':ppl.msg='';ppl.items=[{name:'',sec:'',row:0,seats:'',n:1}];pplDraw();$('[data-pf=name]').focus();break;
   case 'ppladd':ppl.items.push({name:'',sec:'',row:0,seats:'',n:1});pplDraw();$(`[data-pf=name][data-x="${ppl.items.length-1}"]`).focus();break;
   case 'ppldel':if(!ppl.busy){ppl.items.splice(+d.x,1);if(!ppl.items.length)ppl=newPpl();pplDraw()}break;
-  case 'pplsug':if(!ppl.busy){const it=ppl.items[+d.x],o={...it};it.seats='';pplSuggest(it);if(it.none&&(it.sec||it.row)){it.sec='';it.row=0;pplSuggest(it)}if(it.none)Object.assign(it,o,{none:true});pplDraw()}break;
+  case 'pplsug':if(!ppl.busy){const it=ppl.items[+d.x],o={...it},want=parseSeats(it.seats);if(want&&!it.sug)it.n=clamp(want.length,1,40);it.seats='';pplSuggest(it);if(it.none&&(it.sec||it.row)){it.sec='';it.row=0;pplSuggest(it)}if(it.none)Object.assign(it,o,{none:true});pplDraw()}break;
   case 'pplnew':ppl=newPpl();pplDraw();break;
   case 'pplsave':pplSave();break;
   case 'me':chooseMe('Who are you?',false);break;
@@ -1119,29 +1158,29 @@ document.addEventListener('click',async e=>{if(e.target.tagName==='DIALOG'){cons
    $(`#o-${d.k}-${i}${sp?'-'+p:''}`).textContent=v;$('#nt-'+d.k).textContent=r.reduce((a,q)=>a+cnt(q),0)+' seats';$('#ntot').textContent=seatsIn(nw);break}
   case 'addrow':{const r=nw[d.k];if(r.length<40)r.push(cnt(r[r.length-1])||10);render();break}
   case 'delrow':{const r=nw[d.k];if(r.length>1)r.pop();render();break}
-  case 'wback':nw.step--;nw.msg='';render();scrollTo(0,0);break;
+  case 'wback':{const n=nw;if(n.step===2&&n.orig!==layKey(n)&&!await ask('Go back to the start? Your changes to the rows will be lost.','Go back')||nw!==n)break}nw.step--;nw.msg='';render();scrollTo(0,0);break;
   case 'wnext':nw.step=3;nw.msg='';if(!nw.lname)nw.lname=nw.from==='photo'?'Hall from photo':'New layout';render();scrollTo(0,0);break;
-  case 'wdel':{const w=walls[d.id];if(w&&await ask('Remove this wallpaper for everyone?'))Store.delWall(w).then(()=>toast('Wallpaper removed'),wfail);break}
-  case 'open':view={n:'sec',sec:d.sec};rmode=false;render();scrollTo(0,0);
+  case 'wdel':{const w=walls[d.id];if(w&&(hd()||w.by===me)&&await ask('Remove this wallpaper for everyone?'))Store.delWall(w).then(()=>toast('Wallpaper removed'),wfail);break}
+  case 'open':view={n:'sec',sec:d.sec};rmode=false;render();scrollTo(0,0);$('.seat.h')?.scrollIntoView({block:'center',inline:'center'});
    if(!meName&&!skipWho&&!namesOff&&lists.all.length){skipWho=true;chooseMe('Who are you?',true)}break;
-  case 'back':view={n:'ses'};rmode=false;render();break;
-  case 'find':view={n:'find'};render();break;
+  case 'back':view={n:'ses'};rmode=false;render();scrollTo(0,0);break;
+  case 'find':view={n:'find'};find.k=0;find.cur=null;find.gone=false;render();break;
   case 'seat':tap(d.s,+d.r,+d.i);break;
   case 'rsvmode':rmode=!rmode;bar();break;
-  case 'undo':if(undo){const u=undo,k=key(u.sid,u.ri,u.i);undo=null;
-   if(canTap()&&!res.has(k)&&st[u.sid][u.ri][u.i]===u.v&&meta[k]&&meta[k].by===me){put(u.sid,u.ri,u.i,u.prev);toast('Undone',false)}
-   else toast('Can’t undo: someone changed that seat since',false)}break;
-  case 'inc':find.n=Math.min(8,find.n+1);find.k=0;render();break;
-  case 'dec':find.n=Math.max(1,find.n-1);find.k=0;render();break;
-  case 'next':find.k++;render();break;
+  case 'undo':if(undo){const u=undo;undo=null;let n=0;
+   if(canTap())for(const {i,v,prev} of u.list){const k=key(u.sid,u.ri,i);if(!res.has(k)&&st[u.sid][u.ri]?.[i]===v&&meta[k]&&meta[k].by===me){put(u.sid,u.ri,i,prev);n++}}
+   toast(n===u.list.length?'Undone':n?'Partly undone: someone changed some of those seats':'Can’t undo: someone changed that seat since')}break;
+  case 'inc':find.n=Math.min(8,find.n+1);find.k=0;find.cur=null;find.gone=false;render();break;
+  case 'dec':find.n=Math.max(1,find.n-1);find.k=0;find.cur=null;find.gone=false;render();break;
+  case 'next':find.k++;find.cur=null;find.gone=false;render();break;
   case 'show':{hl=new Set();const m=find.cur;for(let j=0;j<find.n;j++)hl.add(key(m.id,m.ri,m.i+j));view={n:'ses'};render();break}
   case 'clear':hl=new Set();render();break;
   case 'sim':sim();break;
   case 'pos':showPos(d.k);break;
   case 'addr':{const p=POS_BY[d.k],s=sid(),n=await pickName({title:'Add to '+p.label,sub:p.list==='all'?'':'Only names on the '+p.label+' list.',names:lists[p.list]||[]});
-   const ns=roster[d.k]||[];if(n&&s===sid()&&hd()){if(ns.includes(n))toast(short(n)+' is already on '+p.label);else Store.setRoster(s,d.k,[...ns,n]).catch(wfail)}break}
-  case 'rmr':{const n=d.n,ns=roster[d.k]||[];if(ns.includes(n))Store.setRoster(sid(),d.k,ns.filter(x=>x!==n)).then(()=>toast(short(n)+' removed from '+POS_BY[d.k].label),wfail);break}
-  case 'rml':{const n=d.n,t=LISTS.find(x=>x[0]===d.k)[1];if(!keepsCore({[d.k]:lists[d.k].filter(x=>x!==n)}))break;if(lists[d.k].includes(n)&&await ask(`Remove ${n} from ${t}?`)&&hd())Store.setList(d.k,lists[d.k].filter(x=>x!==n)).then(()=>toast(n+' removed'),wfail);break}
+   const ns=roster[d.k]||[];if(n&&s===sid()&&hd()){if(ns.includes(n))toast(short(n)+' is already on '+p.label);else Store.editRoster(s,d.k,addN(n)).catch(wfail)}break}
+  case 'rmr':{const n=d.n,ns=roster[d.k]||[];if(ns.includes(n))Store.editRoster(sid(),d.k,dropN(n)).then(()=>toast(short(n)+' removed from '+POS_BY[d.k].label),wfail);break}
+  case 'rml':{const n=d.n,t=LISTS.find(x=>x[0]===d.k)[1];if(!keepsCore({[d.k]:dropN(n)}))break;if(lists[d.k].includes(n)&&await ask(`Remove ${n} from ${t}?`)&&hd())Store.editList(d.k,dropN(n)).then(()=>toast(n+' removed'),wfail);break}
   case 'pname':closeDlg($('#pick'),d.n);break;
   case 'pskip':case 'pcancel':closeDlg($('#pick'),null);break;
   case 'ayes':closeDlg($('#ask'),true);break;
@@ -1154,8 +1193,10 @@ document.addEventListener('submit',e=>{e.preventDefault();const f=e.target,k=f.d
  else if(f.dataset.form==='pwd')pwSubmit(f);
  else if(f.dataset.form==='renses'){const n=txt(f.n.value);if(!n||!hd())return;closeDlg($('#rens'),null);Store.updSes(f.dataset.sid,{name:n}).then(()=>toast('Renamed'),wfail)}
  else if(f.dataset.form==='ren')rename(f.dataset.n,f.n.value);
- else if(f.dataset.form==='addl'){const n=txt(f.n.value);if(!n)return;if(lists[k].some(x=>x.toLowerCase()===n.toLowerCase()))return toast(n+' is already in the list');
-  Store.setList(k,[...lists[k],n]).then(()=>{toast(n+' added');const i=$('#in-'+k);if(i){i.value='';i.focus()}},wfail)}});
+ else if(f.dataset.form==='addl'){const raw=f.n.value,t=txt(raw);if(!t)return;
+  const n=everyone().find(x=>x.toLowerCase()===t.toLowerCase())||t; // the same person keeps one spelling
+  if(lists[k].includes(n))return toast(n+' is already in the list');
+  Store.editList(k,addN(n)).then(()=>{toast(n+' added');const i=$('#in-'+k);if(i&&i.value===raw){i.value='';i.focus()}},wfail)}});
 // keep what is typed in the wizard so any re-render puts it back
 document.addEventListener('input',e=>{const t=e.target,pf=t.dataset.pf;if(pf){const it=ppl&&!ppl.busy&&ppl.items&&ppl.items[+t.dataset.x];if(it){it[pf]=pf==='row'?parseInt(t.value,10)||0:t.value;if(pf!=='name')it.sug=it.dated=false;pplSync()}return}const f=t.form&&t.form.dataset.form;if(!nw||!t.name)return;if(f==='counts')nw.cnt[t.name]=t.value;else if(f==='finish'||f==='lay')nw[t.name]=t.type==='checkbox'?t.checked:t.value});
 document.addEventListener('change',async e=>{const t=e.target,f=t.files&&t.files[0];if(t.dataset.perm!==undefined)return setPerm(t.dataset.perm,t.value==='core');if(!f)return;

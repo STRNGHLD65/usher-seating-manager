@@ -6,7 +6,7 @@ import { pbkdf2Sync, randomBytes } from 'node:crypto';
 import { deflateRawSync } from 'node:zlib';
 const { chromium } = createRequire(import.meta.url)('/Users/admin/.claude/skills/gstack/node_modules/playwright-core');
 
-const DIR = '/Users/admin/Documents/Claude/Projects/Usher Tools';
+const DIR = process.env.APP || '/Users/admin/Documents/Claude/Projects/Usher Tools';
 const FILE = 'file://' + encodeURI(DIR) + '/index.html';
 const LIVE = 'https://usher.test/';
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhWpqWQAAAABJRU5ErkJggg==', 'base64');
@@ -222,10 +222,11 @@ test('two ushers: a tap shows on the other page; same seat, last write wins', ()
   const s = seat('L', 0, 1), doc = 'seats/s1/s/L_0_1';
   await a.click(s); await has(b, s, 't');
   assert.equal(w.get(doc).by, a.who.uid);
-  await b.click(s); await has(a, s, '!t'); await has(a, s, 'o'); // "changed by another usher"
+  await b.click(s); await sleep(100); assert.equal(w.get(doc).st, 1); // both marked the same person: the second tap must not free the seat
+  await sleep(1000); await b.click(s); await has(a, s, '!t'); await has(a, s, 'o'); // "changed by another usher"
   assert.equal(w.get(doc).st, 0); assert.equal(w.get(doc).by, b.who.uid);
   // overlapping: a's write is slow, b marks then undoes in between; a lands last
-  a.delay = 1200;
+  await sleep(1000); a.delay = 1200;
   await a.click(s); await b.click(s); await has(b, s, 't'); await b.click(s);
   await until(() => w.get(doc).by === a.who.uid && w.get(doc).st === 1, 'slow write to commit last');
   await has(a, s, 't'); await has(b, s, 't'); await has(a, s, '!p');
@@ -291,7 +292,7 @@ test('name chosen once: saved to db and localStorage, not asked after reload, ch
   await until(() => w.get(me), 'me doc');
   assert.deepEqual(w.get(me), { name: 'Test Foxtrot' });
   assert.equal(await p.evaluate(() => localStorage.getItem('usher.me')), 'Test Foxtrot');
-  await p.reload(); await openSes(p); await openSec(p); await noPick(p);
+  await p.reload(); await p.waitForSelector('#ov svg'); await openSec(p); await noPick(p); // a reload returns to the gathering
   await act(p, 'back'); await act(p, 'home'); await act(p, 'settings');
   await act(p, 'me'); await act(p, 'pname', '[data-n="Test Carol"]');
   await until(() => w.get(me).name === 'Test Carol', 'changed name');
@@ -410,6 +411,62 @@ test('full names in pickers; first two names once picked, unless two people shar
   assert.equal(await count(p, '#ros .btn.pri[data-k=A1]'), 1); // still recognised as theirs
 }));
 
+const mark = (w, by, s, r, i, st = 1) => w.op(by, 'set', `seats/s1/s/${s}_${r}_${i}`, { sec: s, r, i, st, by: by.who.uid, at: Date.now() });
+test('a press is not lost when another usher marks a seat during it', () => w$(SES, async w => {
+  const p = await w.open('usher'), o = await w.open('usher'); await openSes(p);
+  const press = async sel => { const b = await p.evaluate(q => { const { x, y, width, height } = document.querySelector(q).getBoundingClientRect(); return { x, y, width, height }; }, sel); await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await p.mouse.down(); await mark(w, o, 'R', 0, 0, press.n = 1 - (press.n || 0)); await sleep(50); await p.mouse.up(); };
+  await press('.blk[data-sec=C]'); await p.waitForSelector('.seat'); await skipWho(p); await act(p, 'back');
+  await act(p, 'find'); await press('[data-act=inc]'); assert.equal(await p.textContent('.find output'), '4');
+}));
+
+test('failed save keeps what another usher marked meanwhile; a correction wins over a slow first save', () => w$(SES, async w => {
+  const p = await w.open('usher'), o = await w.open('usher'), s = seat('L', 0, 0); await openSes(p); await openSec(p); await skipWho(p);
+  p.delay = 500; w.fails.push({ prefix: 'seats/s1/s/L_0_0', code: 'internal', times: 1 });
+  p.who.role = 'usher'; await p.click(s); await sleep(100);
+  const f = w.fails[0]; w.fails = []; await mark(w, o, 'L', 0, 0); w.fails = [f];
+  await p.waitForFunction(() => document.querySelector('#tmsg').textContent.startsWith('Not saved')); await has(p, s, 't');
+  w.fails = [{ prefix: 'seats/s1/s/L_1_0', code: 'unavailable', times: 1 }]; const c = seat('L', 1, 0);
+  await p.click(c); await p.click(c); await has(p, c, '!p'); await until(() => w.get('seats/s1/s/L_1_0')?.st === 0, 'correction to win'); await has(p, c, '!t');
+}));
+
+test('no seat looks free, and none is suggested, before the seat list arrives', () => w$({ ...SES, 'seats/s1/s/C_0_0': { sec: 'C', r: 0, i: 0, st: 1, by: 'x', at: 1 } }, async w => {
+  const op = w.op.bind(w); let go; const wait = new Promise(r => go = r); w.op = async (p, o, path, d) => { if (o === 'list' && path.startsWith('seats/')) await wait; return op(p, o, path, d); };
+  const p = await w.open('usher'); await openSes(p); assert.match(await p.textContent('#bar'), /Loading seats/); assert.equal(await p.textContent('#live'), 'Connecting…');
+  await act(p, 'find'); assert.match(await p.textContent('.find'), /Loading seats/); go(); await p.waitForSelector('[data-act=show]'); assert.equal(await p.textContent('#live'), 'Live');
+}));
+
+test('find seats: the suggestion stays while free, then says it was taken; Next goes round; glow ends', () => w$(SES, async w => {
+  const p = await w.open('usher'), o = await w.open('usher'); await openSes(p); await act(p, 'find'); await act(p, 'next');
+  const cur = () => p.evaluate(() => find.cur), a = await cur(); await mark(w, o, 'C', 0, 2); await sleep(100); assert.deepEqual(await cur(), a);
+  await mark(w, o, a.id, a.ri, a.i); await p.waitForFunction(() => document.querySelector('.gone').textContent); assert.notDeepEqual(await cur(), a);
+  const n = await p.evaluate(() => cands(find.n).length), k = await cur(); for (let i = 0; i < n; i++) await act(p, 'next'); assert.deepEqual(await cur(), k);
+  await act(p, 'show'); assert.equal(await count(p, '.s-hl'), 3); await mark(w, o, k.id, k.ri, k.i); await p.waitForFunction(() => document.querySelectorAll('.s-hl').length === 2);
+}));
+
+test('two core adding names or team members at once: both are kept; a rename follows into the team', () => w$({ ...SES, 'rosters/s1/p/A1': { names: ['Test Alpha'] } }, async w => {
+  const p = await w.open('leader'), o = await w.open('leader', { core: 'Test Sup' }); for (const x of [p, o]) x.delay = 400;
+  const all = () => w.get('lists/all').names, add = async (x, n) => { await act(x, 'settings'); await x.click('[data-act=team]:not([data-k])'); await x.fill('#in-all', n); await x.press('#in-all', 'Enter'); };
+  await add(p, 'Test Golf'); await until(() => all().includes('Test Golf'), 'first'); await sleep(450); await add2(p, 'Test Hotel'); await add2(p, 'Test India'); await until(() => all().includes('Test India'), 'both');
+  assert.ok(all().includes('Test Hotel') && all().includes('Test Golf'));
+  async function add2(x, n) { await x.fill('#in-all', n); await x.press('#in-all', 'Enter'); await sleep(60); }
+  await act(o, 'settings'); await o.click('[data-act=team]:not([data-k])'); await o.fill('#in-all', 'Test Kilo'); await p.fill('#in-all', 'Test Lima');
+  await Promise.all([o.press('#in-all', 'Enter'), p.press('#in-all', 'Enter')]); await sleep(1000); await until(() => all().includes('Test Kilo') && all().includes('Test Lima'), 'both cores kept');
+  await act(p, 'ren', '[data-n="Test Alpha"]'); await p.fill('#ren', 'Test Alfa'); await p.press('#ren', 'Enter');
+  await until(() => w.get('rosters/s1/p/A1').names[0] === 'Test Alfa', 'team renamed');
+}));
+
+test('a cleared gathering cannot be refilled; marks go only when the sheet really has them', () => w$({ 'settings/sheet': { id: 'x'.repeat(30) }, 'sessions/s1': { ...SES['sessions/s1'], date: '2026-01-04', cleared: true, taken: 9 }, 'sessions/s2': { ...SES['sessions/s1'], date: '2026-01-11' }, 'seats/s2/s/L_0_0': { sec: 'L', r: 0, i: 0, st: 1, by: 'x', at: 1 } }, async w => {
+  w.rows.push = () => 0; // the sheet answers but stores nothing
+  const p = await w.open('leader'); await openSes(p); assert.equal(await count(p, '[data-act=people],[data-act=editlay],[data-act=find]'), 0); assert.doesNotMatch(await p.textContent('#ov'), /free/);
+  await act(p, 'settings'); await p.waitForFunction(() => document.querySelector('#arch')?.textContent.startsWith('Not updated')); assert.ok(w.get('seats/s2/s/L_0_0'));
+}));
+
+test('picker: Enter needs one clear name; accents, order and quotes are forgiven', () => w$({ 'lists/all': { names: ['Test José O’Neil', 'Test Joseph', 'Test Ann'] } }, async w => {
+  const p = await w.open('usher'); await p.waitForSelector('[data-act=me]'); await act(p, 'me'); await p.waitForSelector('#pickl [data-n]');
+  await p.press('#pickq', 'Enter'); await p.fill('#pickq', 'test'); await p.press('#pickq', 'Enter'); assert.equal(await count(p, '#pick[open]'), 1);
+  await p.fill('#pickq', "o'neil  jose"); assert.deepEqual(await pickNames(p), ['Test José O’Neil']);
+}));
+
 test('hold a row number: fills the row and leaves reserved seats alone', () => w$({ ...SES, 'reservations/s1/s/L_0_1': { sec: 'L', r: 0, i: 1 } }, async w => {
   const p = await w.open('leader'); await openSes(p); await openSec(p);
   await p.locator('.rl.hold[data-r="0"]').first().hover(); await p.mouse.down(); await sleep(950); await p.mouse.up();
@@ -461,7 +518,7 @@ test('XSS: hostile session, layout, list, roster, profile and Claude output stay
   await openSec(p);
   if (await count(p, '#pick[open]')) await act(p, 'pskip');
   await openSes(q); await openSec(q); await q.click('#pickl .btn');
-  await p.click(seat('L', 0, 0)); await has(q, seat('L', 0, 0), 't'); await q.click(seat('L', 0, 0));
+  await p.click(seat('L', 0, 0)); await has(q, seat('L', 0, 0), 't'); await sleep(1050); await q.click(seat('L', 0, 0));
   await p.waitForFunction(() => document.querySelector('#who').textContent.includes('<img')); await safe('who changed it', '#who', EVIL.split(' ').slice(0, 2).join(' '));
   await act(p, 'back'); await act(p, 'home'); await act(p, 'settings'); await p.click('[data-act=team]:not([data-k])'); await safe('settings lists', '.set'); await act(p, 'unteam');
   await p.click('[data-act=team]:not([data-k])'); await safe('all ushers', '.set');

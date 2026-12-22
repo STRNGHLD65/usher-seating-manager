@@ -399,6 +399,17 @@ test('usher core renames a session; others cannot', () => w$(SES, async w => {
   await u.waitForFunction(() => document.querySelector('#bar').textContent.includes('Easter gathering'));
 }));
 
+test('full names in pickers; first two names once picked, unless two people share them', () => w$({ ...SES, 'lists/all': { names: ['Test Alpha Bravo Carol', 'Test Delta One', 'Test Delta Two'] }, 'rosters/s1/p/A1': { names: ['Test Alpha Bravo Carol', 'Test Delta One'] } }, async w => {
+  const p = await w.open('usher'); await p.waitForSelector('.sitem'); await act(p, 'me');
+  await p.waitForSelector('#pickl [data-n]'); assert.ok((await pickNames(p)).includes('Test Alpha Bravo Carol')); assert.match(await p.textContent('#pickl'), /Test Alpha Bravo Carol/);
+  await p.click('#pickl [data-n="Test Alpha Bravo Carol"]');
+  await p.waitForFunction(() => document.querySelector('.hin h1').textContent === 'Welcome, Test Alpha');
+  assert.equal(w.get(`data/users/${p.who.uid}/me`).name, 'Test Alpha Bravo Carol'); // saved in full
+  await openSes(p); await p.waitForSelector('#ros .chip');
+  assert.deepEqual(await p.locator('#ros .chip').allTextContents(), ['Test Alpha', 'Test Delta One']);
+  assert.equal(await count(p, '#ros .btn.pri[data-k=A1]'), 1); // still recognised as theirs
+}));
+
 test('hold a row number: fills the row and leaves reserved seats alone', () => w$({ ...SES, 'reservations/s1/s/L_0_1': { sec: 'L', r: 0, i: 1 } }, async w => {
   const p = await w.open('leader'); await openSes(p); await openSec(p);
   await p.locator('.rl.hold[data-r="0"]').first().hover(); await p.mouse.down(); await sleep(950); await p.mouse.up();
@@ -430,11 +441,11 @@ test('XSS: hostile session, layout, list, roster, profile and Claude output stay
 }, async w => {
   w.sample = { L: [EVIL, 3], C: [3], R: EVIL };
   const p = await w.open('leader', { core: 'Test Sup' }), q = await w.open('usher');
-  const safe = async (where, sel) => {
+  const safe = async (where, sel, text = EVIL) => {
     await sleep(100);
     assert.equal(await p.evaluate(() => window.__x), undefined, where + ': script ran');
     assert.equal(await p.locator('img[src=x]').count(), 0, where + ': injected element');
-    if (sel) assert.ok((await p.textContent(sel)).includes(EVIL), where + ': text not shown literally');
+    if (sel) assert.ok((await p.textContent(sel)).includes(text), where + ': text not shown literally');
   };
   await p.waitForSelector('.sitem'); await safe('home', '#slist');
   await act(p, 'new'); await safe('layout list', '.lays');
@@ -444,14 +455,14 @@ test('XSS: hostile session, layout, list, roster, profile and Claude output stay
   await p.fill('input[name=name]', EVIL); await p.fill('input[name=lname]', EVIL);
   await p.click('form[data-form=finish] .btn.pri');
   await p.waitForSelector('#ov svg'); await safe('typed session name', '#bar');
-  await act(p, 'home'); await openSes(p); await safe('session', '#ros');
+  await act(p, 'home'); await openSes(p); await safe('session', '#ros', EVIL.split(' ').slice(0, 2).join(' ')); // names show as their first two words
   await act(p, 'addr', '[data-k="A2"]'); await safe('picker', '#pickl'); await act(p, 'pcancel');
   await p.evaluate(e => { window.__profile = e; }, EVIL);
   await openSec(p);
   if (await count(p, '#pick[open]')) await act(p, 'pskip');
   await openSes(q); await openSec(q); await q.click('#pickl .btn');
   await p.click(seat('L', 0, 0)); await has(q, seat('L', 0, 0), 't'); await q.click(seat('L', 0, 0));
-  await p.waitForFunction(() => document.querySelector('#who').textContent.includes('<img')); await safe('who changed it', '#who');
+  await p.waitForFunction(() => document.querySelector('#who').textContent.includes('<img')); await safe('who changed it', '#who', EVIL.split(' ').slice(0, 2).join(' '));
   await act(p, 'back'); await act(p, 'home'); await act(p, 'settings'); await p.click('[data-act=team]:not([data-k])'); await safe('settings lists', '.set'); await act(p, 'unteam');
   await p.click('[data-act=team]:not([data-k])'); await safe('all ushers', '.set');
   await p.locator('[data-act=deln]').first().click(); await safe('confirm dialog', '#ask'); await act(p, 'ano');

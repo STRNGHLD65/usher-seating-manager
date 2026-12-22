@@ -11,6 +11,8 @@
 <style>
 :root{color-scheme:dark;
 /* type: Instrument Serif is narrow and has one weight, so it runs large, slightly open, and never faux-bold; size and tone carry the hierarchy */
+/* every button's side spacing; smaller screens lower it for all of them together */
+--bp:16px;
 --t-cap:1rem;--t-body:1.125rem;--t-title:1.4375rem;--t-page:2rem;
 --bg:#0e1218;--panel:#121821;--panel2:#171e29;--line:#252d3b;--text:#e7ebf1;--muted:#9da8b9;--blue:#4f8cff;--taken:#2b3342;--green:#34d399;--amber:#f5b83d;--red:#ff7a7a;
 --sat:env(safe-area-inset-top,0px);--sar:env(safe-area-inset-right,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px)}
@@ -30,14 +32,15 @@ b{font-weight:400}
 .bar .t{flex:1;min-width:0}
 .bar .t b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:1.3125rem;letter-spacing:.005em;line-height:1.15;padding-bottom:.12em;overflow-wrap:anywhere}
 .bar .t>span{display:block;font-size:var(--t-cap);line-height:1.2;color:var(--muted)}
-.btn{appearance:none;border:1px solid var(--line);background:var(--panel2);color:var(--text);font-size:var(--t-body);line-height:1.2;min-height:44px;padding:0 14px;border-radius:10px;cursor:pointer;white-space:nowrap;touch-action:manipulation;-webkit-tap-highlight-color:transparent;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none}
+.btn{appearance:none;border:1px solid var(--line);background:var(--panel2);color:var(--text);font-size:var(--t-body);line-height:1.2;min-height:44px;padding:7px var(--bp);border-radius:10px;cursor:pointer;flex-shrink:0;max-width:100%;text-align:center;overflow-wrap:anywhere;touch-action:manipulation;-webkit-tap-highlight-color:transparent;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none}
 :focus-visible{outline:2px solid #fff;outline-offset:2px}
 .btn.pri{background:var(--blue);border-color:var(--blue);color:#06101f}
-.btn.on{background:var(--amber);border-color:var(--amber);color:#06101f}
+.btn.on,.btn.gold{background:var(--amber);border-color:var(--amber);color:#06101f}
 .btn.danger{background:#3a1d22;border-color:#6b2c35;color:#ffd5d5}
 .btn:disabled{opacity:.5;cursor:default}
 input[type=text],input[type=search],input[type=number],input[type=date],input:not([type]){font-size:var(--t-body);color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 12px;width:100%;min-width:0}
-input[type=password],select{font-size:var(--t-body);color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 12px;width:100%;min-width:0}
+input[type=password]{font-size:var(--t-body);color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 12px;width:100%;min-width:0}
+select{appearance:none;-webkit-appearance:none;font-size:var(--t-body);color:var(--text);background:var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%239da8b9' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 1.5 6 6l4.5-4.5'/%3E%3C/svg%3E") no-repeat right var(--bp) center;border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 calc(var(--bp) + 20px) 0 var(--bp);width:100%;min-width:0;text-overflow:ellipsis;cursor:pointer}
 input[type=date]{color-scheme:dark}
 input[type=checkbox]{width:22px;height:22px;accent-color:var(--blue);margin:0}
 label.f{display:flex;flex-direction:column;gap:4px;font-size:var(--t-cap);color:var(--muted)}
@@ -59,16 +62,15 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:var(--t-cap);color:
 .side{order:-1;border-right:1px solid var(--line);padding:16px;display:flex;flex-direction:column;gap:12px;min-width:0}
 .side h2{font-size:var(--t-cap);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-top:6px}
 .side .setbtn{margin-top:auto;justify-content:flex-start}.slist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
-.sitem b,.lay b{font-size:1.25rem}.sitem{width:100%;text-align:left;display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 12px;white-space:normal;line-height:1.3}
+.sitem b,.lay b{font-size:1.25rem}.sitem{width:100%;text-align:left;display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px var(--bp);line-height:1.3}
 .sitem span{font-size:var(--t-cap);color:var(--muted)}
 .walls{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;list-style:none;margin:0 0 12px;padding:0}.walls:empty{display:none}.walls img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:10px;margin-bottom:6px}.walls .btn{width:100%}
 .hero{position:relative;overflow:hidden;display:flex;align-items:flex-end;min-height:420px;background:radial-gradient(120% 90% at 20% 10%,#1d2b45,#0e1218 70%)}
 .wp{position:absolute;inset:0;background:center/cover no-repeat;opacity:0;transition:opacity 1.2s ease}
 .wp.on{opacity:1}
 .hero::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,rgba(22,50,92,1) 0,rgba(22,50,92,.92) min(90px,16%),rgba(22,50,92,.7) min(170px,31%),rgba(22,50,92,.4) min(240px,45%),rgba(22,50,92,.14) min(310px,58%),rgba(22,50,92,0) min(380px,72%))}
-/* no ligatures above: the demo copy of Westina prints a licence stamp in place of some letter pairs */
 .hin{position:relative;z-index:1;padding:28px;max-width:640px}
-.hin h1{font-family:'Westina','Great Vibes','Snell Roundhand',cursive;font-size:clamp(2.75rem,7vw,4.25rem);letter-spacing:0;font-variant-ligatures:none;line-height:1.15;text-shadow:0 2px 16px rgba(0,0,0,.5)}
+.hin h1{font-family:'Great Vibes','Snell Roundhand',cursive;font-size:clamp(2.75rem,7vw,4.25rem);letter-spacing:0;line-height:1.15;text-shadow:0 2px 16px rgba(0,0,0,.5)}
 .hin p{margin:8px 0 16px;font-size:1.25rem;text-shadow:0 1px 8px rgba(0,0,0,.6)}
 .hrow{display:flex;flex-wrap:wrap;gap:8px}
 .hrow .btn{background:rgba(23,30,41,.85);backdrop-filter:blur(6px)}
@@ -89,16 +91,16 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:var(--t-cap);color:
 .pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,160px),1fr));gap:8px}
 .pcard{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px 10px 10px;min-width:0}
 .pcard:has(.ph[data-k="B1"]),.pcard:has(.ph[data-k="F1"]),.pcard:has(.ph[data-k="V"]){grid-column-start:1}
-.ph{appearance:none;background:none;border:0;color:var(--text);font:inherit;text-align:left;width:100%;min-height:44px;cursor:pointer;padding:0;border-radius:8px}
+.ph{appearance:none;background:none;border:0;color:var(--text);font:inherit;text-align:left;width:calc(100% + 12px);margin:0 -6px;min-height:44px;cursor:pointer;padding:4px 6px;border-radius:8px}
 .ph b{font-size:1.25rem}.ph span{color:var(--muted);font-size:var(--t-cap);margin-left:6px}
 .chips{list-style:none;margin:0 0 8px;padding:0;display:flex;flex-wrap:wrap;gap:6px}
 .chips li{display:flex;align-items:center;background:var(--panel2);border:1px solid var(--line);border-radius:22px;min-height:44px;max-width:100%}
 .chips li.none{background:none;border:0;color:var(--muted);font-size:var(--t-cap);min-height:28px}
 .chip,.cx{appearance:none;background:none;border:0;color:var(--text);font-size:var(--t-body);min-height:44px;cursor:pointer;border-radius:22px}
-.chip{padding:0 12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.chip{padding:0 var(--bp);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
 .chips span.chip{display:flex;align-items:center;cursor:default}
 .cx{min-width:44px;color:var(--muted);margin-left:-8px}
-.btn.add{width:100%;border-style:dashed;background:none;padding:0 8px}
+.btn.add{width:100%;border-style:dashed;background:none}
 .chips li.none{min-height:28px}
 /* section */
 .summary{display:flex;align-items:baseline;gap:10px;padding:14px 16px 4px}
@@ -120,9 +122,9 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:var(--t-cap);color:
 .seat.o{outline:2px solid var(--amber);outline-offset:1px}
 .seat.h{outline:2px solid var(--green);outline-offset:1px}
 .gap{aspect-ratio:1;display:flex;align-items:center;justify-content:center;font-size:.875rem;color:var(--muted)}
-.toast{position:fixed;left:50%;bottom:calc(16px + var(--sab));transform:translateX(-50%);width:max-content;max-width:calc(100% - 24px);background:#f2f4f8;color:#0b0e13;border-radius:12px;padding:6px 8px 6px 16px;display:none;align-items:center;gap:12px;font-size:var(--t-cap);box-shadow:0 10px 30px rgba(0,0,0,.5);z-index:5}
+.toast{position:fixed;left:50%;bottom:calc(16px + var(--sab));transform:translateX(-50%);width:max-content;max-width:calc(100% - 24px);background:#f2f4f8;color:#0b0e13;border-radius:12px;padding:8px 16px;display:none;align-items:center;gap:12px;font-size:var(--t-cap);box-shadow:0 10px 30px rgba(0,0,0,.5);z-index:5}
 .toast.on{display:flex}
-.toast button{border:0;background:none;color:#2a5ad7;font-size:var(--t-body);min-height:44px;padding:0 10px;cursor:pointer}
+.toast button{margin:-4px -10px -4px 0;border:0;background:none;color:#2a5ad7;font-size:var(--t-body);min-height:44px;padding:0 var(--bp);cursor:pointer}
 .hold{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation}.rl.hold{cursor:pointer;border-radius:4px}
 .hold.hon{background:linear-gradient(var(--blue),var(--blue)) left/0 100% no-repeat;animation:hold .8s linear forwards}.rl.hold.hon{color:#06101f}
 @keyframes hold{to{background-size:100% 100%}}
@@ -135,12 +137,12 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:var(--t-cap);color:
 .result{background:var(--panel);border:1px solid rgba(52,211,153,.5);border-radius:16px;padding:18px;text-align:left}
 .result .k{font-size:var(--t-cap);letter-spacing:.08em;color:var(--green)}
 .result .v{font-size:1.75rem;line-height:1.2;margin:4px 0}
-.result .row2{display:flex;gap:10px;margin-top:14px}.result .btn{flex:1}
+.result .row2{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.result .btn{flex:1 0 auto}
 /* new session + settings */
 .wiz,.set{max-width:980px;margin:8px auto 0}
 .wiz>h1,.set>h1{font-size:var(--t-page);margin:8px 0 14px}
 .lays{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
-.lay{flex-direction:column;align-items:flex-start;padding:10px 14px;white-space:normal;text-align:left;line-height:1.3;min-height:58px}
+.lay{flex-direction:column;align-items:flex-start;padding:10px var(--bp);text-align:left;line-height:1.3;min-height:58px}
 .lay span{font-size:var(--t-cap);color:var(--muted)}
 .cnt3,.adj3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 fieldset{border:1px solid var(--line);border-radius:12px;padding:10px 12px 12px;margin:0;display:flex;flex-direction:column;gap:8px;min-width:0}
@@ -152,7 +154,7 @@ legend{font-size:1.25rem;padding:0 4px}
 .arow .btn{width:44px;padding:0;font-size:20px}
 .arow output{min-width:34px;text-align:center;font-variant-numeric:tabular-nums}
 .rowbtns,.wfoot{display:flex;flex-wrap:wrap;gap:8px}
-.rowbtns .btn{flex:1;padding:0 8px}
+.rowbtns .btn{flex:1 0 auto}
 .wfoot{justify-content:space-between;margin-top:16px}
 .tot{margin:0 0 12px}
 .fgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
@@ -168,13 +170,13 @@ dialog h2{font-size:1.625rem}
 #posd{width:min(900px,calc(100vw - 16px));padding:14px}
 .dx{float:right;margin:0 0 6px 8px;width:44px;padding:0}
 .plist{display:flex;flex-direction:column;gap:6px;margin:10px 0;max-height:46vh;overflow:auto}
-.plist .btn{justify-content:flex-start;width:100%}
-.dfoot{display:flex;justify-content:flex-end;gap:8px;margin-top:10px}
+.plist .btn{justify-content:flex-start;text-align:left;width:100%}
+.dfoot{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:10px}
 @media(hover:hover){.btn:hover{border-color:#3a4558}.blk:hover .hit{fill:rgba(79,140,255,.07);stroke:rgba(79,140,255,.55)}.ph:hover b{color:#9dc0ff}}
 @media(max-width:759px){.view.v-home{grid-template-columns:1fr}.hero{min-height:56vh}.side{border-right:0;order:2}.cnt3,.adj3{grid-template-columns:1fr}}
-@media(max-width:600px){.bar{padding:8px 10px;gap:8px}.bar .btn{padding:0 10px}.bar:not(.wide) .t b{font-size:1.1875rem}.legend{gap:2px 9px;font-size:.9375rem;letter-spacing:0;padding:10px 8px 0}.legend i{margin-right:5px}.fgrid{grid-template-columns:1fr}.hin{padding:20px 16px}}
+@media(max-width:600px){:root{--bp:12px}.bar{padding:8px 10px;gap:6px}.bar:not(.wide) .t b{font-size:1.1875rem}.legend{gap:2px 9px;font-size:.9375rem;letter-spacing:0;padding:10px 8px 0}.legend i{margin-right:5px}.fgrid{grid-template-columns:1fr}.hin{padding:20px 16px}}
 /* smallest phones: the title gets its own line instead of a sliver between buttons */
-@media(max-width:350px){.bar:not(.wide){flex-wrap:wrap}.bar:not(.wide) .t{order:1;flex-basis:100%}.bar:not(.wide) .live{margin-left:auto}.tools .btn{padding:0 8px}.prow select{padding:0 4px}}
+@media(max-width:350px){:root{--bp:10px}.bar:not(.wide){flex-wrap:wrap}.bar:not(.wide) .t{order:1;flex-basis:100%}.bar:not(.wide) .live{margin-left:auto}.tools{gap:6px}}
 @media(max-width:420px){.bar .live{font-size:0}.bar .live::before{margin:0}}
 @media(prefers-reduced-motion:reduce){.wp,.blk .hit{transition:none}.hold.hon{animation-duration:.01s}}
 /* all ushers list */
@@ -193,9 +195,9 @@ dialog h2{font-size:1.625rem}
 #ppl{width:min(900px,calc(100vw - 16px))}
 .prows{clear:both;list-style:none;margin:10px 0;padding:0;display:flex;flex-direction:column;gap:10px}
 .prow{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1.1fr) 84px minmax(0,1fr) auto;gap:8px;align-items:end;border:1px solid var(--line);border-radius:12px;padding:10px}
-.prow .btn{padding:0 12px}.prow .cx{margin:0}
+.prow .cx{margin:0}
 .pst{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:var(--t-cap);color:var(--green)}.pst.sug{color:var(--amber)}.pst.err{color:var(--red)}
-@media(max-width:600px){.tools{padding:0 10px 8px}.tools .btn{flex:1}.prow{grid-template-columns:minmax(0,1.4fr) 72px minmax(0,1fr)}.prow .pn{grid-column:1/3}.prow>.cx{grid-column:3;grid-row:1;justify-self:end}}
+@media(max-width:600px){.tools{padding:0 10px 8px}.tools .btn{flex:1 0 auto}.prow{grid-template-columns:minmax(0,1.6fr) 64px minmax(0,1fr)}.prow .pn{grid-column:1/3}.prow>.cx{grid-column:3;grid-row:1;justify-self:end}}
 /* ---- positions (from parts/positions.css) ---- */
 .pos-body{color:var(--text,#e7ebf1);line-height:1.45;min-width:0}
 .pos-head{margin:0 0 12px;font-size:1.75rem}
@@ -623,6 +625,8 @@ const allFree=()=>SEC.reduce((a,s)=>a+free(s.id),0),ALL=()=>SEC.reduce((a,s)=>a+
 /* usher core = names on the three leader lists or the core list; leader controls need Editor access, a core name and the password */
 const CORE=['supervisor','leader','asst','core'],conf={};let auth=null,authReady=false,login=null,roleKey='';
 const isCore=n=>!!n&&CORE.some(k=>(lists[k]||[]).includes(n));
+// lists and pickers use full names; once picked, a name shows as its first two, or in full if someone else shares those two
+const two=n=>n.split(' ').slice(0,2).join(' '),short=n=>{const t=two(n);return everyone().some(x=>x!==n&&two(x)===t)?n:t};
 const authed=()=>!!(auth&&login&&login.salt===auth.salt&&login.name===meName&&login.uid===me&&isCore(meName));
 const needLogin=()=>!ro&&!namesOff&&authReady&&isCore(meName)&&!authed();
 let rname={},namesReady=false,raw={s:{},r:{}},ppl=null;
@@ -632,7 +636,7 @@ const fmtDate=d=>{if(!d)return'No date';const [y,m,x]=d.split('-').map(Number);r
 const isoLocal=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const nextSunday=()=>{const d=new Date();d.setDate(d.getDate()+(7-d.getDay())%7);return isoLocal(d)};
 /* names are looked up on demand and never stored in seat docs */
-const nameP=id=>np[id]||(np[id]=Store.names([id]).then(m=>nm[id]=m[id]||'Someone',()=>nm[id]='Someone').then(n=>(relabel(),n)));
+const nameP=id=>np[id]||(np[id]=Store.names([id]).then(m=>nm[id]=two(m[id]||'Someone'),()=>nm[id]='Someone').then(n=>(relabel(),n)));
 let rl;const relabel=()=>{clearTimeout(rl);rl=setTimeout(()=>{document.querySelectorAll('.seat').forEach(b=>paint(b.dataset.s,+b.dataset.r,+b.dataset.i));whoLine()},60)};
 const who=id=>id===me?'you':!id?'someone':np[id]?nm[id]||'someone':(nameP(id).then(relabel),'someone');
 const ago=t=>{const s=(Date.now()-t)/1e3;return s<45?'just now':s<3600?Math.round(s/60)+' min ago':Math.round(s/3600)+' h ago'};
@@ -645,8 +649,8 @@ const sesList=()=>Object.values(sessions).sort((a,b)=>b.date.localeCompare(a.dat
 const wallList=()=>Object.values(walls).sort((a,b)=>a.at-b.at);
 function homeHTML(){
  return `<section class="hero" aria-label="Welcome"><div class="wp" id="wpA"></div><div class="wp" id="wpB"></div><div class="hin">
-  <h1>${meName?'Welcome, '+esc(meName):'Welcome, ushers'}</h1><p>Pick this week's session to see the seats and today's team.</p>
-  <div class="hrow">${namesOff?'':`<button class="btn" data-act="me">${meName?'You: '+esc(meName)+' · Change':'Choose your name'}</button>`}</div></div></section>
+  <h1>${meName?'Welcome, '+esc(short(meName)):'Welcome, ushers'}</h1><p>Pick this week's session to see the seats and today's team.</p>
+  <div class="hrow">${namesOff?'':`<button class="btn" data-act="me">${meName?'You: '+esc(short(meName))+' · Change':'Choose your name'}</button>`}</div></div></section>
   <aside class="side" aria-label="Sessions">${hd()?'<button class="btn pri" data-act="new">+ New session</button>':`<p class="muted">${needLogin()?'Log in to start a new session.':'Only the usher leader can start a new session.'}</p>`}<h2>Sessions</h2><ul class="slist" id="slist">${slistHTML()}</ul><button class="btn setbtn" data-act="settings">${GEAR}Settings</button></aside>`}
 function slistHTML(){const L=sesList();return L.length?L.map(s=>`<li><button class="btn sitem" data-act="ses" data-id="${esc(s.id)}"><b>${esc(s.name)}</b><span>${esc(fmtDate(s.date))} · ${seatsIn(s)} seats${s.cleared?` · ${s.taken} were taken`:''}</span></button></li>`).join(''):`<li class="muted">${confirmed?'No sessions yet.':'Loading…'}</li>`}
 function paintWall(adv,want){const W=wallList(),a=$('#wpA'),b=$('#wpB');if(!a)return;
@@ -683,7 +687,7 @@ function rosterHTML(){
  let h=`<section class="ros" aria-labelledby="rosh"><div class="rhd"><h2 id="rosh">Today's team</h2>${mine.map(p=>`<button class="btn pri" data-act="pos" data-k="${p.k}">Your position: ${esc(p.label)}</button>`).join('')}</div>`;
  [...new Set(POS.map(p=>p.group))].forEach(g=>{h+=`<h3>${esc(g)}</h3><div class="pgrid">`+POS.filter(p=>p.group===g).map(p=>{const ns=roster[p.k]||[];
   return `<div class="pcard"><button class="ph" data-act="pos" data-k="${p.k}" aria-label="${esc(p.label+' '+(p.title!==p.label?p.title:'')+': show duties')}"><b>${esc(p.label)}</b>${p.title!==p.label?`<span>${esc(p.title)}</span>`:''}</button>
-   <ul class="chips">${ns.map((n,i)=>`<li><button class="chip" data-act="pos" data-k="${p.k}">${esc(n)}</button>${hd()?`<button class="cx" data-act="rmr" data-k="${p.k}" data-i="${i}" data-n="${esc(n)}" aria-label="Remove ${esc(n)} from ${esc(p.label)}">✕</button>`:''}</li>`).join('')||'<li class="none">No one yet</li>'}</ul>
+   <ul class="chips">${ns.map((n,i)=>`<li><button class="chip" data-act="pos" data-k="${p.k}" title="${esc(n)}">${esc(short(n))}</button>${hd()?`<button class="cx" data-act="rmr" data-k="${p.k}" data-i="${i}" data-n="${esc(n)}" aria-label="Remove ${esc(short(n))} from ${esc(p.label)}">✕</button>`:''}</li>`).join('')||'<li class="none">No one yet</li>'}</ul>
    ${hd()?`<button class="btn add" data-act="addr" data-k="${p.k}">+ Add person</button>`:''}</div>`}).join('')+'</div>'});
  return h+'</section>'}
 
@@ -797,7 +801,7 @@ async function checkPw(pw){const a=await Store.getAuth();if(!a)return'The passwo
 const setLogin=v=>{login=v;Store.setLogin(v)};
 async function logIn(n){if(!head){toast(n+' is an usher core name. Ask the app owner for Editor access to log in.');return false}
  let salt='';const ok=await pwDlg({title:'Log in as '+n,sub:'Usher core members need the password.'+(mode==='demo'?' In this demo it is "demo".':''),fields:[['pw','Password','current-password']],ok:'Log in',run:async v=>{const m=await checkPw(v.pw);salt=m?'':auth.salt;return m}});
- if(!ok)return false;setLogin({name:n,uid:me,salt});if(n!==meName){meName=n;Store.setMe(n)}roleSync();soft();toast('Logged in as '+n);return true}
+ if(!ok)return false;setLogin({name:n,uid:me,salt});if(n!==meName){meName=n;Store.setMe(n)}roleSync();soft();toast('Logged in as '+short(n));return true}
 async function changePw(){await pwDlg({title:'Change password',sub:'Everyone who is logged in on another device will need the new password.',ok:'Change password',
   fields:[['cur','Current password','current-password'],['n1','New password (at least 8 characters)','new-password'],['n2','New password again','new-password']],
   run:async v=>{if(v.n1.length<8)return'The new password needs at least 8 characters.';if(v.n1!==v.n2)return'The two new passwords do not match.';
@@ -914,14 +918,14 @@ async function archive(){
  catch(e){const c=e&&e.code;say(c==='server_not_connected'?'Not updated: connect Google Sheets in your Claude settings, then try again.':c==='not_granted'?'Not updated: allow this page to use Google Sheets.':c==='no_mcp'?'Not updated: Google Sheets is not available here.':'Not updated. Check that you can edit the sheet, then try again. Nothing was lost.')}
  archBusy=false}
 function statsHTML(){if(!hd())return'';const id=conf.sheet;
- return `<section class="card" aria-label="Weekly stats"><h2>Weekly stats</h2>${id?`<p><a href="https://docs.google.com/spreadsheets/d/${esc(id)}/edit" target="_blank" rel="noopener">Open the Google Sheet</a></p><p class="muted">Each past gathering is added when usher core opens this app. After a month its seat marks and reserved names are cleared.</p><p id="arch" role="status">${esc(archMsg)}</p><button class="btn" data-act="archive">Update sheet now</button>`:'<p class="muted">No sheet is linked yet.</p>'}</section>`}
+ return `<section class="card" aria-label="Weekly stats"><h2>Weekly stats</h2>${id?`<p><a class="btn gold" href="https://docs.google.com/spreadsheets/d/${esc(id)}/edit" target="_blank" rel="noopener">Open the Google Sheet</a></p><p class="muted">Each past gathering is added when usher core opens this app. After a month its seat marks and reserved names are cleared.</p><p id="arch" role="status">${esc(archMsg)}</p><button class="btn" data-act="archive">Update sheet now</button>`:'<p class="muted">No sheet is linked yet.</p>'}</section>`}
 
 /* ---------- settings (requirement 7) ---------- */
 function wallHTML(){const W=wallList(),canW=!ro&&Store.canUpload();
  return `<section class="card" aria-label="Wallpaper"><h2>Wallpaper <span class="muted">(${W.length})</span></h2><p class="muted">The home screen cycles through these.</p><ul class="walls">${W.map((w,i)=>`<li><img src="${esc(Store.url(w.asset))}" alt="Wallpaper ${i+1}">${canW?`<button class="btn" data-act="wdel" data-id="${esc(w.id)}" aria-label="Remove wallpaper ${i+1}">Remove</button>`:''}</li>`).join('')}</ul>${canW?'<input type="file" accept="image/*" id="wfile" class="sr" data-in="wall"><label class="btn" for="wfile">Add wallpaper</label>':'<p class="muted">You can view wallpapers but not change them.</p>'}</section>`}
 function setHTML(){
- let h=`<div class="set"><h1>Settings</h1><section class="card"><h2>Your name</h2><p>${meName?esc(meName):'<span class="muted">Not chosen yet</span>'}</p>${namesOff?'':`<button class="btn pri" data-act="me">${meName?'Change your name':'Choose your name'}</button>`}</section>`;
- if(authed()||needLogin())h+=`<section class="card" aria-label="Usher core login"><h2>Usher core login</h2>${authed()?`<p>Logged in on this device as ${esc(meName)}.</p><div class="hrow"><button class="btn" data-act="chpw">Change password</button><button class="btn" data-act="logout">Log out</button></div>`:`<p class="muted">Log in to use the leader controls.</p><button class="btn pri" data-act="login">Log in</button>`}</section>`;
+ let h=`<div class="set"><h1>Settings</h1><section class="card"><h2>Your name</h2><p>${meName?esc(short(meName)):'<span class="muted">Not chosen yet</span>'}</p>${namesOff?'':`<button class="btn pri" data-act="me">${meName?'Change your name':'Choose your name'}</button>`}</section>`;
+ if(authed()||needLogin())h+=`<section class="card" aria-label="Usher core login"><h2>Usher core login</h2>${authed()?`<p>Logged in on this device as ${esc(short(meName))}.</p><div class="hrow"><button class="btn" data-act="chpw">Change password</button><button class="btn" data-act="logout">Log out</button></div>`:`<p class="muted">Log in to use the leader controls.</p><button class="btn pri" data-act="login">Log in</button>`}</section>`;
  h+=statsHTML()+wallHTML();
  if(namesOff)return h+`<p class="muted">Names are visible to the usher team only.</p></div>`;
  if(!hd())h+=`<p class="muted">Only the usher leader can change these lists.</p>`;
@@ -930,7 +934,7 @@ function setHTML(){
  return h+'</div>'}
 function roleHTML(k){const t=LISTS.find(x=>x[0]===k)[1];
  return `<div class="set"><h1>${t}</h1>${hd()?'':'<p class="muted">Only the usher leader can change this list.</p>'}<section class="card" aria-label="${t}"><ul class="chips">${lists[k].map((n,i)=>`<li><span class="chip">${esc(n)}</span>${hd()?`<button class="cx" data-act="rml" data-k="${k}" data-i="${i}" data-n="${esc(n)}" aria-label="Remove ${esc(n)} from ${t}">✕</button>`:''}</li>`).join('')||'<li class="none">No names yet</li>'}</ul>
-  ${hd()?`<form class="addf" data-form="addl" data-k="${k}"><label class="sr" for="in-${k}">Add a name to ${t}</label><input id="in-${k}" name="n" maxlength="60" placeholder="Add a name" autocomplete="off" required><button class="btn">Add</button></form>`:''}</section></div>`}
+  ${hd()?`<form class="addf" data-form="addl" data-k="${k}"><label class="sr" for="in-${k}">Add a name to ${t}</label><input id="in-${k}" name="n" maxlength="60" placeholder="Add a full name" autocomplete="off" required><button class="btn">Add</button></form>`:''}</section></div>`}
 
 /* ---------- all ushers: names and permissions ---------- */
 const everyone=()=>[...new Set(['all',...CORE].flatMap(k=>lists[k]||[]))].sort((a,b)=>a.localeCompare(b));
@@ -939,7 +943,7 @@ function teamHTML(){
  if(view.k)return roleHTML(view.k);
  const N=everyone();
  return `<div class="set"><h1>All ushers</h1><section class="card"><p class="muted">${N.filter(isCore).length} Usher Core · ${N.filter(n=>!isCore(n)).length} Usher${hd()?'':'. Only Usher Core can make changes.'}</p>
-  ${hd()?'<form class="addf" data-form="addl" data-k="all"><label class="sr" for="in-all">Add a name</label><input id="in-all" name="n" maxlength="60" placeholder="Add a name" autocomplete="off" required><button class="btn">Add</button></form>':''}
+  ${hd()?'<form class="addf" data-form="addl" data-k="all"><label class="sr" for="in-all">Add a name</label><input id="in-all" name="n" maxlength="60" placeholder="Add a full name" autocomplete="off" required><button class="btn">Add</button></form>':''}
   <ul class="tlist">${N.map(n=>{const c=isCore(n),roles=LISTS.filter(([k])=>k!=='all'&&k!=='core'&&lists[k].includes(n)).map(x=>x[1]);
    if(hd()&&renaming===n)return `<li class="trow"><form data-form="ren" data-n="${esc(n)}"><label class="sr" for="ren">New name for ${esc(n)}</label><input id="ren" name="n" maxlength="60" value="${esc(n)}" autocomplete="off" required><button class="btn pri">Save</button><button type="button" class="btn" data-act="rencancel">Cancel</button></form></li>`;
    return `<li class="trow"><div class="tname"><b>${esc(n)}</b><small${c?' class="core"':''}>${c?['Usher Core',...roles].join(' · '):'Usher'}</small></div>${hd()?`<select data-perm="${esc(n)}" aria-label="Permission for ${esc(n)}"><option value="usher"${c?'':' selected'}>Usher</option><option value="core"${c?' selected':''}>Usher Core</option></select><button class="btn" data-act="ren" data-n="${esc(n)}" aria-label="Edit ${esc(n)}">Edit</button><button class="btn ico" data-act="deln" data-n="${esc(n)}" aria-label="Delete ${esc(n)}">✕</button>`:''}</li>`}).join('')||'<li class="muted">No names yet</li>'}</ul></section></div>`}
@@ -1048,7 +1052,7 @@ function startHome(){homeU.forEach(f=>f());homeU=[];
  login=Store.getLogin();authReady=!head;if(head)w('settings',conf,(d,id)=>id==='auth'?cleanAuth(d):id==='sheet'&&/^[\w-]{20,100}$/.test(d.id)?d.id:null,()=>{const was=hd();auth=conf.auth||null;authReady=true;roleSync();maybeArchive();if(was&&!hd())toast('The password was changed. Log in again.')},()=>{authReady=true;roleSync()});
  w('wallpapers',walls,cleanWall,()=>{if(view.n==='home')paintWall();else if(view.n==='set')soft()},()=>{});
  w('layouts',layouts,cleanLay,()=>{const e=view.n==='new'&&$('#lays');if(e)e.innerHTML=laysHTML()},()=>{});
- w('lists',lists,(d,id)=>LISTS.some(x=>x[0]===id)?cleanNames(d.names):null,()=>{namesOff=false;for(const [k] of LISTS)if(!Array.isArray(lists[k]))lists[k]=[];if(view.n==='set'||view.n==='team')soft();roleSync()},()=>{namesOff=true;if(['set','team','home','ses'].includes(view.n))soft()});
+ w('lists',lists,(d,id)=>LISTS.some(x=>x[0]===id)?cleanNames(d.names):null,()=>{namesOff=false;for(const [k] of LISTS)if(!Array.isArray(lists[k]))lists[k]=[];if(['set','team','home','ses'].includes(view.n))soft();roleSync()},()=>{namesOff=true;if(['set','team','home','ses'].includes(view.n))soft()});
  Store.getMe().then(n=>{meName=n;if(view.n==='home'||view.n==='set')soft();roleSync()});
  Store.photoOK().then(v=>{photoOK=v;if(view.n==='new'&&nw.step===1)soft()})}
 async function toDemo(){if(mode==='demo'||confirmed)return;clearTimeout(bt);
@@ -1072,7 +1076,7 @@ const ask=(msg,yes='Remove')=>{$('#askm').textContent=msg;$('#askok').textConten
 function showPos(k){if(!Object.hasOwn(POS_BY,k))return;const d=$('#posd');$('#posb').innerHTML=posBodyHTML(k);openDlg(d);d.scrollTop=0;posAfterOpen(d)}
 async function chooseMe(title,skip){const n=await pickName({title,sub:'Pick your name once. It stays with your Claude account, and you can change it in Settings.',names:[...lists.all,...CORE.flatMap(k=>lists[k])],skip});
  if(n&&n===meName&&authed())return n;if(n&&isCore(n))return await logIn(n)?n:null;
- if(n){meName=n;setLogin(null);roleSync();await Store.setMe(n);toast('Saved: you are '+n);if(['home','set','ses'].includes(view.n))soft()}return n}
+ if(n){meName=n;setLogin(null);roleSync();await Store.setMe(n);toast('Saved: you are '+short(n));if(['home','set','ses'].includes(view.n))soft()}return n}
 
 /* ---------- events ---------- */
 document.addEventListener('click',async e=>{if(e.target.tagName==='DIALOG'){const r=e.target.getBoundingClientRect(); // a tap on the backdrop, not the dialog's padding
@@ -1134,8 +1138,8 @@ document.addEventListener('click',async e=>{if(e.target.tagName==='DIALOG'){cons
   case 'sim':sim();break;
   case 'pos':showPos(d.k);break;
   case 'addr':{const p=POS_BY[d.k],s=sid(),n=await pickName({title:'Add to '+p.label,sub:p.list==='all'?'':'Only names on the '+p.label+' list.',names:lists[p.list]||[]});
-   const ns=roster[d.k]||[];if(n&&s===sid()&&hd()){if(ns.includes(n))toast(n+' is already on '+p.label);else Store.setRoster(s,d.k,[...ns,n]).catch(wfail)}break}
-  case 'rmr':{const n=d.n,ns=roster[d.k]||[];if(ns.includes(n))Store.setRoster(sid(),d.k,ns.filter(x=>x!==n)).then(()=>toast(n+' removed from '+POS_BY[d.k].label),wfail);break}
+   const ns=roster[d.k]||[];if(n&&s===sid()&&hd()){if(ns.includes(n))toast(short(n)+' is already on '+p.label);else Store.setRoster(s,d.k,[...ns,n]).catch(wfail)}break}
+  case 'rmr':{const n=d.n,ns=roster[d.k]||[];if(ns.includes(n))Store.setRoster(sid(),d.k,ns.filter(x=>x!==n)).then(()=>toast(short(n)+' removed from '+POS_BY[d.k].label),wfail);break}
   case 'rml':{const n=d.n,t=LISTS.find(x=>x[0]===d.k)[1];if(!keepsCore({[d.k]:lists[d.k].filter(x=>x!==n)}))break;if(lists[d.k].includes(n)&&await ask(`Remove ${n} from ${t}?`)&&hd())Store.setList(d.k,lists[d.k].filter(x=>x!==n)).then(()=>toast(n+' removed'),wfail);break}
   case 'pname':closeDlg($('#pick'),d.n);break;
   case 'pskip':case 'pcancel':closeDlg($('#pick'),null);break;

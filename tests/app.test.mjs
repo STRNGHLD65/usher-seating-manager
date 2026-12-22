@@ -755,7 +755,8 @@ for (const size of [[375, 812], [820, 1180], [1440, 900]]) for (const role of ['
 browser = await chromium.launch();
 let failed = 0, ran = 0;
 const report = (name, err) => { ran++; if (err) failed++; console.log(`${err ? 'FAIL' : 'PASS'} ${name}${err ? '\n     ' + String(err.message).split('\n').slice(0, 12).join('\n     ') : ''}`); };
-for (const t of tests.filter(t => t.name.includes(process.argv[2] || ''))) {
+const [part, parts] = (process.env.SHARD || '0/1').split('/').map(Number); // SHARD=0/3, 1/3, 2/3 run side by side
+for (const t of tests.filter((t, i) => i % parts === part && t.name.includes(process.argv[2] || ''))) {
   try { await t.fn(); report(t.name); } catch (e) { report(t.name, e); }
 }
 report('no console errors in any run', errors.length ? new Error(errors.join('\n')) : null);

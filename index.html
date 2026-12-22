@@ -70,6 +70,7 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:var(--t-cap);color:
 .wp.on{opacity:1}
 .hero::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,rgba(22,50,92,1) 0,rgba(22,50,92,.92) min(90px,16%),rgba(22,50,92,.7) min(170px,31%),rgba(22,50,92,.4) min(240px,45%),rgba(22,50,92,.14) min(310px,58%),rgba(22,50,92,0) min(380px,72%))}
 .hin{position:relative;z-index:1;padding:28px;max-width:640px}
+.hin h1 span{font-family:'Instrument Serif',Georgia,serif;font-size:.86em;letter-spacing:-.01em}
 .hin h1{font-family:'Great Vibes','Snell Roundhand',cursive;font-size:clamp(2.75rem,7vw,4.25rem);letter-spacing:0;line-height:1.15;text-shadow:0 2px 16px rgba(0,0,0,.5)}
 .hin p{margin:8px 0 16px;font-size:1.25rem;text-shadow:0 1px 8px rgba(0,0,0,.6)}
 .hrow{display:flex;flex-wrap:wrap;gap:8px}
@@ -649,7 +650,7 @@ const sesList=()=>Object.values(sessions).sort((a,b)=>b.date.localeCompare(a.dat
 const wallList=()=>Object.values(walls).sort((a,b)=>a.at-b.at);
 function homeHTML(){
  return `<section class="hero" aria-label="Welcome"><div class="wp" id="wpA"></div><div class="wp" id="wpB"></div><div class="hin">
-  <h1>${meName?'Welcome, '+esc(short(meName)):'Welcome, ushers'}</h1><p>Pick this week's session to see the seats and today's team.</p>
+  <h1>Welcome, <span>${meName?esc(short(meName)):'ushers'}</span></h1><p>Pick this week's session to see the seats and today's team.</p>
   <div class="hrow">${namesOff?'':`<button class="btn" data-act="me">${meName?'You: '+esc(short(meName))+' · Change':'Choose your name'}</button>`}</div></div></section>
   <aside class="side" aria-label="Sessions">${hd()?'<button class="btn pri" data-act="new">+ New session</button>':`<p class="muted">${needLogin()?'Log in to start a new session.':'Only the usher leader can start a new session.'}</p>`}<h2>Sessions</h2><ul class="slist" id="slist">${slistHTML()}</ul><button class="btn setbtn" data-act="settings">${GEAR}Settings</button></aside>`}
 function slistHTML(){const L=sesList();return L.length?L.map(s=>`<li><button class="btn sitem" data-act="ses" data-id="${esc(s.id)}"><b>${esc(s.name)}</b><span>${esc(fmtDate(s.date))} · ${seatsIn(s)} seats${s.cleared?` · ${s.taken} were taken`:''}</span></button></li>`).join(''):`<li class="muted">${confirmed?'No sessions yet.':'Loading…'}</li>`}

@@ -467,6 +467,44 @@ test('picker: Enter needs one clear name; accents, order and quotes are forgiven
   await p.fill('#pickq', "o'neil  jose"); assert.deepEqual(await pickNames(p), ['Test José O’Neil']);
 }));
 
+test('a reserved seat: any usher marks the guest arrived, undo and freeing bring the reservation back', () => w$({ ...SES, 'reservations/s1/s/L_0_1': { sec: 'L', r: 0, i: 1 }, 'resnames/s1/s/L_0_1': { name: 'Test Guest' }, 'reservations/s1/s/L_0_2': { sec: 'L', r: 0, i: 2 } }, async w => {
+  const p = await w.open('usher'), q = await w.open('leader'), v = await w.open('viewer'), s = seat('L', 0, 1), doc = 'seats/s1/s/L_0_1';
+  for (const x of [p, q, v]) { await openSes(x); await openSec(x); if (x === p) await skipWho(x); await has(x, s, 'rsv'); }
+  await p.click(s); for (const x of [p, q, v]) { await has(x, s, 't'); await has(x, s, '!rsv'); }
+  assert.equal(w.get(doc).st, 1); assert.ok(w.get('reservations/s1/s/L_0_1')); assert.match(await p.textContent('#toast'), /taken, reserved for Test Guest/);
+  assert.match(await q.getAttribute(s, 'aria-label'), /^Row 1, seat 2, taken, reserved for Test Guest, taken by/); assert.match(await p.textContent('#sres'), /1 reserved/); assert.equal(await p.textContent('#allfree'), '23');
+  const stats = await q.evaluate(async () => { const x = await seatStats(cur); return [x.taken.length, x.held]; }); assert.deepEqual(stats, [1, 1]);
+  await act(q, 'rsvmode'); await q.click(seat('L', 0, 3)); await until(() => w.get('reservations/s1/s/L_0_3'), 'reserved'); await act(q, 'rsvmode');
+  await act(p, 'undo'); await has(q, s, 'rsv'); assert.equal(w.get(doc).st, 0); await sleep(1050); await p.click(s); await has(q, s, 't'); await p.click(s); await has(q, s, 'rsv'); assert.match(await p.textContent('#toast'), /reserved again for Test Guest/);
+  await v.waitForFunction(() => true); assert.equal(await v.isDisabled(s), true); assert.ok(!(await v.content()).includes('Test Guest'));
+}));
+
+const shown = p => p.evaluate(() => find.cur && seatKeys(find.cur));
+const apart = (a, b) => !a.some(k => b.includes(k));
+const holdDocs = w => w.paths('seats/s1/h/');
+test('Find seats holds: ushers get different seats, also at the same moment; leaving releases, showing keeps', () => w$(SES, async w => {
+  const p = await w.open('usher'), q = await w.open('usher'), r = await w.open('usher'); for (const x of [p, q, r]) await openSes(x);
+  await act(p, 'find'); const a = await shown(p); await until(() => holdDocs(w).length === 1, 'held');
+  await act(q, 'find'); const b = await shown(q); assert.ok(apart(a, b)); assert.match(await q.textContent('.find'), /Held for you/); await until(() => holdDocs(w).length === 2, 'both held');
+  await act(p, 'back'); await until(() => holdDocs(w).length === 1, 'released'); assert.deepEqual(await shown(q), b); await act(r, 'find'); assert.deepEqual(await shown(r), a); await act(r, 'back'); await act(q, 'back');
+  await until(() => holdDocs(w).length === 0, 'none left');
+  for (const x of [p, q, r]) x.delay = 150; await Promise.all([p, q, r].map(x => act(x, 'find'))); await sleep(1500);
+  const [c, d, e] = await Promise.all([p, q, r].map(shown)); assert.ok(apart(c, d) && apart(d, e) && apart(c, e), JSON.stringify([c, d, e]));
+  await act(p, 'show'); await act(p, 'find'); const f = await shown(p); for (const x of [c, d, e]) assert.ok(apart(f, x)); await sleep(700); assert.equal(holdDocs(w).length, 4);
+  await openHeld(r); async function openHeld(x) { await act(x, 'back'); await openSec(x, 'C'); await skipWho(x); await x.click(seat('C', ...c[0].split(':').slice(1))); await until(() => w.get('seats/s1/s/' + c[0].replaceAll(':', '_'))?.st === 1, 'a held seat can still be marked'); }
+}));
+
+test('Find seats holds: they run out, survive odd data and wrong clocks, share only the last seats, and go with the layout', () => w$({ ...SES, 'sessions/s1': { ...SES['sessions/s1'], L: '3', C: '3', R: '2' }, 'seats/s1/h/bad': { sec: 'Z', r: 'x' } }, async w => {
+  const p = await w.open('usher'), q = await w.open('leader'), r = await w.open('usher'), v = await w.open('viewer'); for (const x of [p, q, r, v]) await openSes(x);
+  await p.evaluate(() => { const n = Date.now; Date.now = () => n() - 36e5; }); await act(p, 'find'); await act(q, 'find'); assert.ok(apart(await shown(p), await shown(q)));
+  await act(r, 'find'); assert.match(await r.textContent('.find'), /Another usher was just sent here/); await act(v, 'find'); assert.ok(await shown(v)); await sleep(200); assert.equal(holdDocs(w).length, 3); // two holds and the odd one
+  await act(q, 'back'); await r.waitForFunction(() => !find.cur.share || true); await act(r, 'next'); assert.doesNotMatch(await r.textContent('.find'), /just sent here/);
+  await act(r, 'back'); await act(p, 'back'); await until(() => holdDocs(w).length === 1, 'released');
+  for (const x of [p, q]) await x.evaluate(() => { HOLD = 900; }); await act(p, 'find'); const a = await shown(p); await sleep(1300); assert.match(await p.textContent('.find'), /No longer held/); await act(q, 'find'); assert.deepEqual(await shown(q), a);
+  await p.waitForFunction(k => seatKeys(find.cur).join() !== k, a.join()); assert.match(await p.textContent('.gone'), /Another usher was just sent/);
+  await act(q, 'show'); await act(q, 'editlay'); await q.click('form[data-form=lay] .btn.pri'); await q.waitForFunction(() => /^Layout saved/.test(document.querySelector('#tmsg').textContent)); assert.equal(await q.textContent('#tmsg'), 'Layout saved');
+}));
+
 test('hold a row number: fills the row and leaves reserved seats alone', () => w$({ ...SES, 'reservations/s1/s/L_0_1': { sec: 'L', r: 0, i: 1 } }, async w => {
   const p = await w.open('leader'); await openSes(p); await openSec(p);
   await p.locator('.rl.hold[data-r="0"]').first().hover(); await p.mouse.down(); await sleep(950); await p.mouse.up();
@@ -659,7 +697,7 @@ test('reserved names: hover, long press without a tap, label; hidden from viewer
   const press = async ms => { await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pt }); await sleep(ms); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await sleep(120); };
   await press(700); assert.equal(await t.textContent('#rtip:not([hidden])'), 'Reserved for Test Guest');
   assert.equal(await count(t, '.toast.on'), 0, 'long press must not tap');
-  await press(40); assert.match(await t.textContent('.toast.on'), /Reserved for Test Guest/);
+  await press(40); assert.match(await t.textContent('.toast.on'), /taken, reserved for Test Guest/); await has(u, seat('L', 0, 1), 't'); await act(t, 'undo'); await has(u, seat('L', 0, 1), 'rsv');
   assert.ok(!(await v.content()).includes('Test Guest')); assert.ok(!(await v.getAttribute(seat('L', 0, 1), 'aria-label')).includes('for'));
   await act(p, 'rsvmode'); await p.click(seat('L', 0, 1));
   await until(() => !w.get('reservations/s1/s/L_0_1') && !w.get('resnames/s1/s/L_0_1'), 'both docs gone'); await has(u, seat('L', 0, 1), '!rsv');

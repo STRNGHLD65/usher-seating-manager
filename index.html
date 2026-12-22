@@ -577,6 +577,9 @@ const Store=(()=>{const ops={};let nq=Promise.resolve(),db,user,assets,sample,id
   async roles(){try{const head=!!(user&&await user.canEdit());return{head,write:head?true:user?await user.can('data.write'):null}}catch(e){return{head:false,write:null}}},
   watch:(col,n,e)=>sub(col,n,e), // sessions | layouts | lists | wallpapers | settings
   watchSeats:(sid,n,e)=>sub('seats/'+sid+'/s',n,e),
+  // under seats/ so that every usher who can mark a seat can also hold one
+  watchHolds:(sid,n,e)=>sub('seats/'+sid+'/h',n,e),
+  setHold:(sid,hid,d)=>{const x=db.doc('seats/'+sid+'/h/'+hid);return d?x.set({...d,by:id}):x.delete()},
   watchRes:(sid,n,e)=>sub('reservations/'+sid+'/s',n,e),
   watchNames:(sid,n,e)=>sub('resnames/'+sid+'/s',n,e),
   watchRoster:(sid,n,e)=>sub('rosters/'+sid+'/p',n,e),
@@ -628,10 +631,11 @@ let renaming=null;
 const SECN={L:'Left',C:'Centre',R:'Right'};
 const nm={},np={};
 const slots=r=>{const o=[];if(Array.isArray(r)){for(let i=0;i<r[0];i++)o.push(i);o.push(-1);for(let i=0;i<r[1];i++)o.push(r[0]+i)}else for(let i=0;i<r;i++)o.push(i);return o};
-function blank(){st={};SEC.forEach(s=>{st[s.id]=s.rows.map(r=>Array(cnt(r)).fill(0))});meta={};res=new Set();pend={};undo=null;hl=new Set();recent={};lastW=null;rname={};namesReady=false;raw={s:{},r:{}};seatsOK=false}
+function blank(){st={};SEC.forEach(s=>{st[s.id]=s.rows.map(r=>Array(cnt(r)).fill(0))});meta={};res=new Set();pend={};undo=null;hl=new Set();recent={};lastW=null;rname={};namesReady=false;raw={s:{},r:{}};seatsOK=false;holds={}}
 const key=(s,r,i)=>s+':'+r+':'+i;
 const free=id=>st[id].reduce((a,row,r)=>a+row.reduce((b,v,i)=>b+(!v&&!res.has(key(id,r,i))?1:0),0),0);
-const nres=id=>{let n=0;res.forEach(k=>{if(k.startsWith(id+':'))n++});return n};
+// a reserved seat that is also marked taken is a guest who has arrived: it shows as taken, and as reserved again when freed
+const nres=id=>{let n=0;res.forEach(k=>{const [s,r,i]=k.split(':');if(s===id&&!st[s][r]?.[i])n++});return n};
 const rv=id=>{const n=nres(id);return n?' · '+n+' reserved':''};
 const total=id=>byId[id].rows.reduce((a,r)=>a+cnt(r),0);
 const allFree=()=>SEC.reduce((a,s)=>a+free(s.id),0),ALL=()=>SEC.reduce((a,s)=>a+total(s.id),0);
@@ -654,7 +658,7 @@ let rl;const relabel=()=>{clearTimeout(rl);rl=setTimeout(()=>{document.querySele
 const who=id=>id===me?'you':!id?'someone':np[id]?nm[id]||'someone':(nameP(id).then(relabel),'someone');
 const ago=t=>{const s=(Date.now()-t)/1e3;return s<45?'just now':s<3600?Math.round(s/60)+' min ago':Math.round(s/3600)+' h ago'};
 function lab(s,r,i){const k=key(s,r,i),v=st[s][r][i],m=meta[k],R=res.has(k);
- return `Row ${r+1}, seat ${i+1}, ${R?'reserved'+(rname[k]?' for '+rname[k]:''):v?'taken':'free'}`+(v&&!R&&m?`, taken by ${who(m.by)}, ${ago(m.at)}`:'')}
+ return `Row ${r+1}, seat ${i+1}, ${v?'taken':R?'reserved':'free'}${R&&rname[k]?(v?', reserved':'')+' for '+rname[k]:''}`+(v&&m?`, taken by ${who(m.by)}, ${ago(m.at)}`:'')}
 
 /* ---------- home ---------- */
 const GEAR='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
@@ -684,7 +688,7 @@ function ovSVG(){
   const s=b.s,n=s.rows.length;let g=`<g transform="rotate(${b.rot} ${b.cx} 260)">`;
   g+=`<text class="nm" x="${b.mid}" y="121" text-anchor="middle" fill="#e7ebf1">${s.name.toUpperCase()}</text><text class="ct" x="${b.mid}" y="150" text-anchor="middle" fill="#a9b3c3">${cur.cleared?'':seatsOK?free(s.id)+' free'+rv(s.id):'Loading…'}</text>`;
   s.rows.forEach((r,ri)=>{const len=slots(r).length,y=166+ri*PY,sx=b.m==='R'?b.x-len*P:b.m==='L'?b.x:b.x-len*P/2;
-   slots(r).forEach((it,j)=>{if(it<0)return;const kk=key(s.id,ri,it),c=hl.has(kk)?'s-hl':res.has(kk)?'s-rsv':st[s.id][ri][it]?'s-taken':'s-free';g+=`<rect class="${c}" x="${(sx+j*P).toFixed(1)}" y="${y}" width="${(10*k).toFixed(1)}" height="9" rx="${(2.6*k).toFixed(1)}"/>`});
+   slots(r).forEach((it,j)=>{if(it<0)return;const kk=key(s.id,ri,it),c=hl.has(kk)?'s-hl':st[s.id][ri][it]?'s-taken':res.has(kk)?'s-rsv':'s-free';g+=`<rect class="${c}" x="${(sx+j*P).toFixed(1)}" y="${y}" width="${(10*k).toFixed(1)}" height="9" rx="${(2.6*k).toFixed(1)}"/>`});
    g+=`<text x="${b.m==='L'?sx+len*P+1:sx-4}" class="rn" y="${y+8.5}" fill="#8d98aa" text-anchor="${b.m==='L'?'start':'end'}">${ri+1}</text>`});
   g+='</g>';
   o+=`<g class="blk" tabindex="0" role="button" aria-label="Open ${s.name} section${cur.cleared||!seatsOK?'':`, ${free(s.id)} free`}" data-act="open" data-sec="${s.id}"><rect class="hit" x="${b.hx}" y="88" width="${b.hw}" height="${n*PY+92}" rx="10"/>${g}</g>`});
@@ -706,8 +710,8 @@ function rosterHTML(){
 
 /* ---------- section ---------- */
 const SEATSVG='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v9H4z"/><rect x="1.5" y="12" width="21" height="9" rx="3"/></svg>';
-function seatBtn(id,ri,i){const v=st[id][ri][i],k=key(id,ri,i),R=res.has(k);
- return `<button class="seat ${v&&!R?'t':''} ${R?'rsv':''} ${hl.has(k)?'h':''} ${recent[k]?'o':''} ${pend[k]?'p':''}" data-act="seat" data-s="${id}" data-r="${ri}" data-i="${i}" aria-pressed="${!!v&&!R}" aria-label="${esc(lab(id,ri,i))}"${canTap()?'':' disabled'}>${SEATSVG}<b>${R?'R':v?'✕':i+1}</b></button>`}
+function seatBtn(id,ri,i){const v=st[id][ri][i],k=key(id,ri,i),R=res.has(k)&&!v;
+ return `<button class="seat ${v?'t':''} ${R?'rsv':''} ${hl.has(k)?'h':''} ${recent[k]?'o':''} ${pend[k]?'p':''}" data-act="seat" data-s="${id}" data-r="${ri}" data-i="${i}" aria-pressed="${!!v}" aria-label="${esc(lab(id,ri,i))}"${canTap()?'':' disabled'}>${SEATSVG}<b>${R?'R':v?'✕':i+1}</b></button>`}
 function secHTML(s){const T=total(s.id)||1;
  const max=Math.max(1,...s.rows.map(r=>slots(r).length)),just=s.id==='L'?'end':s.id==='C'?'center':'start';
  let h=cur.cleared?'':!seatsOK?'<p class="muted">Loading seats…</p>':`<div class="summary"><b id="sfree">${free(s.id)}</b><span class="muted">free of ${total(s.id)}<span id="sres">${rv(s.id)}</span></span></div><div class="meter"><i id="smeter" style="width:${100*(total(s.id)-free(s.id))/T}%"></i></div><div class="who" id="who" aria-live="polite"></div>`;
@@ -724,12 +728,36 @@ function cands(n,used){const out=[];['C','L','R'].forEach(id=>{byId[id].rows.for
   segs.forEach(([a,b])=>{for(let i=a;i+n<=b;i++){let ok=true;for(let j=i;j<i+n;j++)if(st[id][ri][j]||res.has(key(id,ri,j))||used&&used.has(key(id,ri,j))){ok=false;break}
     if(ok){const mid=(a+b)/2,off=Math.abs(i+n/2-mid);const sc=ri*1+(id==='C'?0:2.5)+off*.05;if(!best||sc<best.sc)best={id,ri,i,sc}}}});
   if(best)out.push(best)})});return out.sort((a,b)=>a.sc-b.sc)}
-function findHTML(){if(!seatsOK)return'<div class="find"><p class="muted">Loading seats…</p></div>';let c=cands(find.n,hl);if(!c.length)c=cands(find.n);
- const o=find.cur,at=o?c.findIndex(x=>x.id===o.id&&x.ri===o.ri&&x.i===o.i):-1;if(o){if(at<0)find.gone=true;else find.k=at}
- if(find.k>=c.length)find.k=0;const m=find.cur=c[find.k]||null;
- let h=`<div class="find"><div class="muted">How many people in the group?</div><div class="step"><button class="btn" data-act="dec" aria-label="Fewer"${find.n<2?' disabled':''}>−</button><output>${find.n}</output><button class="btn" data-act="inc" aria-label="More"${find.n>7?' disabled':''}>+</button></div>${find.n>7?'<p class="muted">More than 8? Split the group and search twice.</p>':''}<p class="gone" role="status">${find.gone?'Those seats were just taken.':''}</p>`;
+/* suggested seats are held for a minute, so the next usher who searches is sent somewhere else. Only Find seats looks at holds: anyone can still mark the seat */
+let HOLD=6e4,holds={},H=null,holdQ=new Map(),noHold=false;
+const seatKeys=m=>Array.from({length:m.n},(_,j)=>key(m.id,m.ri,m.i+j));
+async function sendHold(sv,id,d){const k=sv+'/'+id,busy=holdQ.has(k);holdQ.set(k,{d});if(busy)return; // per hold: one write at a time, only the newest
+ for(let x;(x=holdQ.get(k))!==undefined;){try{await Store.setHold(sv,id,x.d)}catch(e){if(e&&e.code==='invalid_argument')noHold=true}if(holdQ.get(k)===x)holdQ.delete(k)}}
+function held(){const u=new Set(),now=Date.now(),mine=new Set(H&&H.exp>now?H.ks:[]);
+ for(const id in holds){const h=holds[id];if(H&&id===H.id||h.exp<=now)continue;
+  const first=!h.go&&H&&(H.at<h.at||H.at===h.at&&H.id<id); // both were shown the same seats at once: the earlier search keeps them
+  h.ks.forEach(k=>{if(!first||!mine.has(k))u.add(k)})}return u}
+const holdDoc=(m,at,go)=>({sec:m.id,r:m.ri,i:m.i,n:m.n,at,up:Date.now(),go});
+function hold(m){const s=sid(),k=m&&!m.share&&canTap()&&!noHold?seatKeys(m):null;
+ if(H&&(!k||H.sid!==s)){sendHold(H.sid,H.id,null);H=null}
+ if(!k||H&&H.ks.join()===k.join())return;
+ const now=Date.now();if(!H)for(const id in holds)if(holds[id].exp<now-HOLD)sendHold(s,id,null); // left behind by a closed page
+ H={id:H?H.id:uid(),sid:s,ks:k,at:now,exp:now+HOLD};const h=H;setTimeout(()=>{if(H===h&&view.n==='find')calm('map',soft)},HOLD+50);sendHold(s,H.id,holdDoc(m,now,false))}
+// the usher is walking there: a full minute from now, and the next search gets a hold of its own
+function keepHold(m){hold(m);if(!H)return;holds[H.id]={ks:H.ks,at:H.at,go:true,exp:Date.now()+HOLD};sendHold(H.sid,H.id,holdDoc(m,H.at,true));H=null}
+let holdsOn=false;
+function onHolds(ch,fc){const now=Date.now();ch.forEach(({id,data:d})=>{const m=d&&LCR.includes(d.sec)&&[d.r,d.i,d.n].every(Number.isInteger)&&d.n>0&&d.n<9?{id:d.sec,ri:d.r,i:d.i,n:d.n}:null;if(!m){delete holds[id];return}
+  // timed from when it arrives here, because phone clocks differ; only holds older than this page rely on the sender's clock
+  holds[id]={ks:seatKeys(m),at:+d.at||0,go:d.go===true,exp:now+(holdsOn?HOLD:clamp(HOLD-now+(+d.up||0),0,HOLD))}});
+ if(!fc)holdsOn=true;if(view.n==='find')calm('map',soft)}
+function findHTML(){if(!seatsOK)return'<div class="find"><p class="muted">Loading seats…</p></div>';const U=held();let c=cands(find.n,new Set([...hl,...U]));if(!c.length)c=cands(find.n,U);if(!c.length)c=cands(find.n);
+ const o=find.cur;if(o){const ks=seatKeys(o),open=ks.every(k=>{const [s,r,i]=k.split(':');return st[s]?.[r]?.[i]===0&&!res.has(k)});
+  if(open&&(o.share||!ks.some(k=>U.has(k)))){let at=c.findIndex(x=>x.id===o.id&&x.ri===o.ri);at<0?c.unshift(o):c[at]=o;find.k=Math.max(at,0)}
+  else find.gone=open?'Another usher was just sent to those seats.':'Those seats were just taken.'}
+ if(find.k>=c.length)find.k=0;const m=find.cur=c[find.k]||null;if(m){m.n=find.n;m.share=seatKeys(m).some(k=>U.has(k))}
+ let h=`<div class="find"><div class="muted">How many people in the group?</div><div class="step"><button class="btn" data-act="dec" aria-label="Fewer"${find.n<2?' disabled':''}>−</button><output>${find.n}</output><button class="btn" data-act="inc" aria-label="More"${find.n>7?' disabled':''}>+</button></div>${find.n>7?'<p class="muted">More than 8? Split the group and search twice.</p>':''}<p class="gone" role="status">${find.gone||''}</p>`;
  if(!m)return h+`<div class="result"><div class="v">${allFree()?`No ${find.n} seats together`:'No free seats'}</div><p class="muted">${allFree()?'Try a smaller group, or split across rows.':'Every seat is taken or reserved.'}</p></div></div>`;
- h+=`<div class="result"><div class="k">${find.k?'NEXT BEST':'BEST MATCH'}</div><div class="v">${byId[m.id].name} · Row ${m.ri+1}</div><div>${find.n>1?`Seats ${m.i+1} – ${m.i+find.n}`:`Seat ${m.i+1}`}</div><p class="muted">${find.n>1?find.n+' together · ':''}${m.ri?m.ri+1+' rows from the front':'Front row'}</p><div class="row2"><button class="btn pri" data-act="show">Show on overview</button><button class="btn" data-act="next">Next ›</button></div></div></div>`;
+ h+=`<div class="result"><div class="k">${find.k?'NEXT BEST':'BEST MATCH'}</div><div class="v">${byId[m.id].name} · Row ${m.ri+1}</div><div>${find.n>1?`Seats ${m.i+1} – ${m.i+find.n}`:`Seat ${m.i+1}`}</div><p class="muted">${find.n>1?find.n+' together · ':''}${m.ri?m.ri+1+' rows from the front':'Front row'}</p>${m.share?'<p class="warn">Another usher was just sent here. No other seats fit this group.</p>':canTap()&&!noHold?`<p class="muted">${H&&H.exp<=Date.now()&&H.ks.join()===seatKeys(m).join()?'No longer held for you':'Held for you for one minute'}</p>`:''}<div class="row2"><button class="btn pri" data-act="show">Show on overview</button><button class="btn" data-act="next">Next ›</button></div></div></div>`;
  return h}
 
 /* ---------- new session (requirement 2) ---------- */
@@ -905,12 +933,13 @@ const sesAge=s=>Math.min(daysOld(s.date),daysOld(isoLocal(new Date(s.createdAt))
 const cell=t=>/^[=+\-@]/.test(t)?"'"+t:t;
 async function seatStats(s){
  const inside=x=>s[x.sec]&&s[x.sec][x.r]!==undefined&&x.i<cnt(s[x.sec][x.r]),k=x=>key(x.sec,x.r,x.i);
- const held=(await Store.all('reservations/'+s.id+'/s')).filter(inside),taken=(await Store.all('seats/'+s.id+'/s')).filter(x=>x.st&&inside(x)&&!held.some(h=>k(h)===k(x)));
+ const taken=(await Store.all('seats/'+s.id+'/s')).filter(x=>x.st&&inside(x)),held=(await Store.all('reservations/'+s.id+'/s')).filter(x=>inside(x)&&!taken.some(t=>k(t)===k(x)));
  return{held:held.length,taken}}
 async function statsRow(s){const{held,taken}=await seatStats(s),n=seatsIn(s),by=c=>taken.filter(x=>x.sec===c).length;
  const team=new Set((await Store.all('rosters/'+s.id+'/p')).flatMap(x=>cleanNames(x.names)));
  return[s.id,s.date,cell(s.name),n,taken.length,held,n-taken.length-held,n?Math.round(100*taken.length/n):0,by('L'),by('C'),by('R'),team.size,isoLocal(new Date())]}
-async function wipeMarks(sid,keep=()=>false){for(const col of ['resnames','reservations','seats'])for(const x of await Store.all(col+'/'+sid+'/s'))if(!keep(x.id))await Store.del(col+'/'+sid+'/s/'+x.id)}
+// keep() sees seat ids only; holds are always safe to drop
+async function wipeMarks(sid,keep=()=>false){for(const col of ['resnames/'+sid+'/s','reservations/'+sid+'/s','seats/'+sid+'/s','seats/'+sid+'/h'])for(const x of await Store.all(col))if(col.endsWith('/h')||!keep(x.id))await Store.del(col+'/'+x.id)}
 async function clearSes(s){
  if(!s.taken)await Store.updSes(s.id,{taken:(await seatStats(s)).taken.length}); // counted before anything goes
  await wipeMarks(s.id);
@@ -1018,14 +1047,15 @@ function draw(){if((view.n==='lay'||view.n==='new')&&(!hd()||!nw)){nw=null;view=
  else if(view.n==='ses')v.innerHTML=`<div class="ov" id="ov">${ovSVG()}</div><p class="tip">Tap a section to open it.${hl.size?' <button class="btn" data-act="clear">Clear suggested seats</button>':''}</p><div id="ros">${rosterHTML()}</div>`;
  else if(view.n==='sec'){const old=v.querySelector('.rows'),keep=old&&old.dataset.sec===view.sec?old.scrollLeft:null;v.innerHTML=secHTML(byId[view.sec]);
   const el=v.querySelector('.rows'),over=el.scrollWidth-el.clientWidth;el.dataset.sec=view.sec;el.scrollLeft=keep??(view.sec==='L'?over:view.sec==='C'?over/2:0);whoLine()}
- else v.innerHTML=findHTML()}
+ else v.innerHTML=findHTML();
+ hold(view.n==='find'?find.cur:null)}
 // re-render without losing what someone is typing
 function soft(){const a=document.activeElement,id=a&&a.id,val=a&&a.value;render();const e=id&&document.getElementById(id);if(e){if(val!=null&&'value' in e&&e.type!=='file')e.value=val;e.focus()}}
 setInterval(()=>{if(!document.hidden)whoLine()},30000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)whoLine()});
 function counts(){const a=$('#allfree');if(a)a.textContent=allFree();
  if(view.n==='sec'){const id=view.sec,f=$('#sfree');if(f){f.textContent=free(id);$('#sres').textContent=rv(id);$('#smeter').style.width=100*(total(id)-free(id))/(total(id)||1)+'%'}}}
 function whoLine(){const e=$('#who');if(!e)return;const w=lastW,k=w&&key(w.s,w.r,w.i),m=w&&meta[k];
- e.textContent=m&&view.n==='sec'&&view.sec===w.s?`Row ${w.r+1} · seat ${w.i+1}: `+(res.has(k)?'reserved by the usher leader':`${st[w.s][w.r][w.i]?'taken':'freed'} by ${who(m.by)} · ${ago(m.at)}`):''}
+ e.textContent=m&&view.n==='sec'&&view.sec===w.s?`Row ${w.r+1} · seat ${w.i+1}: `+(res.has(k)&&!st[w.s][w.r][w.i]?'reserved by the usher leader':`${st[w.s][w.r][w.i]?'taken':'freed'} by ${who(m.by)} · ${ago(m.at)}`):''}
 /* live redraws wait while a finger is down: replacing a button mid-press loses the tap */
 let down=0,late=new Map();
 const calm=(k,f)=>{down?late.set(k,f):f()};
@@ -1035,9 +1065,9 @@ document.addEventListener('pointerdown',()=>{clearTimeout(down);down=setTimeout(
 const drawRos=()=>calm('ros',()=>{if(view.n==='ses')keep(()=>{$('#ros').innerHTML=rosterHTML()})});
 function refresh(){counts();whoLine();pplSync();calm('map',()=>{if(view.n==='ses')keep(()=>{$('#ov').innerHTML=ovSVG()});else if(view.n==='find')soft()})}
 function toast(msg,canUndo){$('#tmsg').textContent=msg;$('#tundo').style.display=canUndo?'':'none';const t=$('#toast');t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>{t.classList.remove('on');undo=null},5000)}
-function paint(s,ri,i){const b=document.querySelector(`.seat[data-s="${s}"][data-r="${ri}"][data-i="${i}"]`);if(!b)return;const k=key(s,ri,i),v=st[s][ri][i],R=res.has(k);
- b.classList.toggle('t',!!v&&!R);b.classList.toggle('rsv',R);b.classList.toggle('o',!!recent[k]);b.classList.toggle('h',hl.has(k));b.classList.toggle('p',!!pend[k]);
- b.setAttribute('aria-pressed',!!v&&!R);b.setAttribute('aria-label',lab(s,ri,i));b.querySelector('b').textContent=R?'R':v?'✕':i+1;if(b===tipB&&!$('#rtip').hidden)showTip(b)}
+function paint(s,ri,i){const b=document.querySelector(`.seat[data-s="${s}"][data-r="${ri}"][data-i="${i}"]`);if(!b)return;const k=key(s,ri,i),v=st[s][ri][i],R=res.has(k)&&!v;
+ b.classList.toggle('t',!!v);b.classList.toggle('rsv',R);b.classList.toggle('o',!!recent[k]);b.classList.toggle('h',hl.has(k));b.classList.toggle('p',!!pend[k]);
+ b.setAttribute('aria-pressed',!!v);b.setAttribute('aria-label',lab(s,ri,i));b.querySelector('b').textContent=R?'R':v?'✕':i+1;if(b===tipB&&!$('#rtip').hidden)showTip(b)}
 
 /* ---------- seat writes (optimistic, reverted on failure) ---------- */
 const wfail=e=>toast(e&&e.code==='decode'?'This photo format isn’t supported. Try a JPEG or PNG.':e&&e.code==='invalid_argument'?'Not allowed with your access':'Not saved: check your connection');
@@ -1054,12 +1084,11 @@ function put(s,r,i,v){if(!sid())return Promise.resolve();const k=key(s,r,i),sv=s
 const fresh=k=>Date.now()-(recent[k]||0)<1000; // someone else changed it this very second
 function tap(s,r,i){if(!canTap())return;const k=key(s,r,i);
  if(rmode&&hd())return toggleRes(s,r,i);
- if(res.has(k))return toast(rname[k]?'Reserved for '+rname[k]:'Reserved by the usher leader');
  if(fresh(k)){undo=null;return toast(`Row ${r+1} · seat ${i+1} was just ${st[s][r][i]?'taken':'freed'} by another usher`)}
- const prev=st[s][r][i],v=prev?0:1;undo={sid:s,ri:r,list:[{i,v,prev}]};put(s,r,i,v);toast(`Row ${r+1} · seat ${i+1} ${v?'taken':'free'}`,true)}
-function toggleRes(s,r,i){const k=key(s,r,i),on=!res.has(k),sv=sid();on?res.add(k):res.delete(k);paint(s,r,i);counts();toast(`Row ${r+1} · seat ${i+1} ${on?'reserved':'no longer reserved'}`);
+ const prev=st[s][r][i],v=prev?0:1;undo={sid:s,ri:r,list:[{i,v,prev}]};put(s,r,i,v);toast(`Row ${r+1} · seat ${i+1} ${!res.has(k)?v?'taken':'free':(v?'taken, reserved':'reserved again')+(rname[k]?' for '+rname[k]:'')}`,true)}
+function toggleRes(s,r,i){const k=key(s,r,i),on=!res.has(k),sv=sid();if(on&&st[s][r][i])return toast('That seat is taken. Free it before you reserve it.');on?res.add(k):res.delete(k);paint(s,r,i);counts();toast(`Row ${r+1} · seat ${i+1} ${on?'reserved':'no longer reserved'}`);
  Store.reserve(sv,s,r,i,on,!!rname[k]).catch(e=>{if(sv!==sid())return toast(`Row ${r+1} · seat ${i+1} was not ${on?'reserved':'released'} in the last gathering. Open it and check.`);if(st[s][r]?.[i]===undefined)return;raw.r[s+'_'+r+'_'+i]?res.add(k):res.delete(k);paint(s,r,i);counts();fail(e)})}
-function rowMark(s,r){if(!hd()||!canTap())return;if(rmode)return toast('Turn off Reserve to mark a whole row');if(st[s][r].some((_,i)=>fresh(key(s,r,i))))return toast(`Another usher is marking row ${r+1}. Try again in a moment.`);const it=slots(byId[s].rows[r]).filter(i=>i>=0&&!res.has(key(s,r,i)));
+function rowMark(s,r){if(!hd()||!canTap())return;if(rmode)return toast('Turn off Reserve to mark a whole row');if(st[s][r].some((_,i)=>fresh(key(s,r,i))))return toast(`Another usher is marking row ${r+1}. Try again in a moment.`);const it=slots(byId[s].rows[r]).filter(i=>i>=0&&(st[s][r][i]||!res.has(key(s,r,i))));
  const v=it.some(i=>!st[s][r][i])?1:0,todo=it.filter(i=>st[s][r][i]!==v);if(!todo.length)return;
  undo={sid:s,ri:r,list:todo.map(i=>({i,v,prev:st[s][r][i]}))};toast(`Row ${r+1} ${v?'marked full':'cleared'}`,true);todo.forEach(i=>put(s,r,i,v))}
 
@@ -1075,9 +1104,9 @@ function stopSim(){if(simT){clearInterval(simT);simT=null}}
 const at=v=>{try{if(v===undefined)return sessionStorage.getItem('usher.ses');v?sessionStorage.setItem('usher.ses',v):sessionStorage.removeItem('usher.ses')}catch(e){}};
 function openSes(id){const s=sessions[id];if(!s)return;at(id);stopSim();sesU.forEach(f=>f());sesU=[];cur=s;
  setSec(s);blank();
- for(const k in roster)delete roster[k];rosterOff=false;dead=sesDead?1:0;cs=dead?'off':'w';rmode=false;view={n:'ses'};render();scrollTo(0,0);let rd=0;
+ for(const k in roster)delete roster[k];rosterOff=false;holdsOn=false;dead=sesDead?1:0;cs=dead?'off':'w';rmode=false;view={n:'ses'};render();scrollTo(0,0);let rd=0;
  const w=(f,n,e)=>{try{sesU.push(f(id,(x,fc)=>{if(sid()===id)n(x,fc)},e))}catch(er){e(er)}};
- const err=e=>{onErr(e);note()};w(Store.watchSeats,(x,f)=>{onSeats(x,f,rd);rd=1},err);w(Store.watchRes,onRes,err);w(Store.watchNames,onNames,()=>{});
+ const err=e=>{onErr(e);note()};w(Store.watchSeats,(x,f)=>{onSeats(x,f,rd);rd=1},err);w(Store.watchRes,onRes,err);w(Store.watchNames,onNames,()=>{});w(Store.watchHolds,onHolds,()=>{});
  w(Store.watchRoster,onRoster,()=>{rosterOff=true;drawRos()})}
 function goHome(){at(null);stopSim();undo=null;clearTimeout(tt);$('#toast').classList.remove('on');sesU.forEach(f=>f());sesU=[];cur=null;nw=null;view={n:'home'};render();scrollTo(0,0)}
 async function delSes(id){const s=sessions[id];if(!s||!hd()||!await ask(`Delete "${s.name}" (${fmtDate(s.date)}) for everyone? Its seat marks, reserved names and team are deleted too. This cannot be undone.`,'Delete')||!hd())return;
@@ -1168,12 +1197,12 @@ document.addEventListener('click',async e=>{if(e.target.tagName==='DIALOG'){cons
   case 'seat':tap(d.s,+d.r,+d.i);break;
   case 'rsvmode':rmode=!rmode;bar();break;
   case 'undo':if(undo){const u=undo;undo=null;let n=0;
-   if(canTap())for(const {i,v,prev} of u.list){const k=key(u.sid,u.ri,i);if(!res.has(k)&&st[u.sid][u.ri]?.[i]===v&&meta[k]&&meta[k].by===me){put(u.sid,u.ri,i,prev);n++}}
+   if(canTap())for(const {i,v,prev} of u.list){const k=key(u.sid,u.ri,i);if(st[u.sid][u.ri]?.[i]===v&&meta[k]&&meta[k].by===me){put(u.sid,u.ri,i,prev);n++}}
    toast(n===u.list.length?'Undone':n?'Partly undone: someone changed some of those seats':'Can’t undo: someone changed that seat since')}break;
   case 'inc':find.n=Math.min(8,find.n+1);find.k=0;find.cur=null;find.gone=false;render();break;
   case 'dec':find.n=Math.max(1,find.n-1);find.k=0;find.cur=null;find.gone=false;render();break;
   case 'next':find.k++;find.cur=null;find.gone=false;render();break;
-  case 'show':{hl=new Set();const m=find.cur;for(let j=0;j<find.n;j++)hl.add(key(m.id,m.ri,m.i+j));view={n:'ses'};render();break}
+  case 'show':{const m=find.cur;hl=new Set(seatKeys(m));keepHold(m);view={n:'ses'};render();break}
   case 'clear':hl=new Set();render();break;
   case 'sim':sim();break;
   case 'pos':showPos(d.k);break;

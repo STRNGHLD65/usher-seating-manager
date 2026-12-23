@@ -62,8 +62,8 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:var(--t-cap);color:
 .side{order:-1;border-right:1px solid var(--line);padding:16px;display:flex;flex-direction:column;gap:12px;min-width:0}
 .side h2{font-size:var(--t-cap);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-top:6px}
 .side .setbtn{margin-top:auto;justify-content:flex-start}.slist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
-.sitem b,.lay b{font-size:1.25rem}.sitem{width:100%;text-align:left;display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px var(--bp);line-height:1.3}
-.sitem span{font-size:var(--t-cap);color:var(--muted)}
+.sitem b,.elnav b,.lay b{font-size:1.25rem}.sitem,.elnav{width:100%;text-align:left;display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px var(--bp);line-height:1.3}
+.sitem span,.elnav span{font-size:var(--t-cap);color:var(--muted)}
 .walls{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;list-style:none;margin:0 0 12px;padding:0}.walls:empty{display:none}.walls img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:10px;margin-bottom:6px}.walls .btn{width:100%}
 .hero{position:relative;overflow:hidden;display:flex;align-items:flex-end;min-height:420px;background:radial-gradient(120% 90% at 20% 10%,#1d2b45,#0e1218 70%)}
 .wp{position:absolute;inset:0;background:center/cover no-repeat;opacity:0;transition:opacity 1.2s ease}
@@ -122,6 +122,24 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:var(--t-cap);color:
 .flr h2{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;justify-content:center;margin:0;padding:16px 16px 0}.flr h2 span{font-size:1rem;color:var(--muted);font-weight:400}.flr+.flr{border-top:1px solid var(--line);margin-top:16px}
 .flr{scroll-margin-top:150px}.left caption{font-size:1.5rem;padding:16px 0 8px;text-align:center}.left+.left{margin-top:24px}
 .flhd{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin:20px 0 12px}.flname{flex:1 1 220px;max-width:420px}.fladd{margin:16px 0}
+/* electives */
+.els{list-style:none;margin:0 0 16px;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px}
+.elc{width:100%;height:100%;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 16px;text-align:left;padding:14px var(--bp);align-items:start}.elh b{display:block;font-size:1.375rem;line-height:1.2}.elc small{display:block;font-size:var(--t-cap);color:var(--muted)}
+.eln{text-align:right;color:var(--muted);font-variant-numeric:lining-nums tabular-nums}.eln b{font-size:1.875rem;line-height:1;color:var(--text)}.elc .meter{grid-column:1/-1;margin:0;width:100%}
+.near .meter i{background:var(--amber)}.full .meter i{background:var(--amber)}.elc.full{border-color:var(--amber)}.full .eln small,.near .eln small{color:var(--amber)}
+.acts.el{justify-content:flex-start;padding:0 0 16px}.wfoot .acts.el,.card .acts.el{padding-bottom:0}
+.elv{text-align:center}.elv>.acts.el{justify-content:center;padding-top:16px}.elv .step{margin:20px 0 6px}.elv .step .btn{width:84px;height:84px;font-size:40px;border-radius:16px}.elv .step output{min-width:130px;font-size:6rem;font-variant-numeric:lining-nums tabular-nums}.elv.full .step output{color:var(--amber)}
+.elof{font-size:1.375rem;margin:0 0 10px}.elv .meter{margin:0 auto;max-width:420px}
+.maxl{margin-top:16px}.maxs{display:flex;gap:8px;margin-top:4px;max-width:420px}.maxs .btn{min-width:52px;padding:7px 8px}.maxs input{flex:1 1 80px;min-width:0;text-align:center;font-size:1.5rem}
+.call.time{background:var(--amber);border-color:var(--amber);animation:tin .5s ease-out 3}.call.time b{color:#1a1306;font-size:1.625rem}.call.time small{color:#1a1306}@keyframes tin{50%{opacity:.45}}
+.dir{margin-top:28px;text-align:left}.dir h2{text-align:center}.dir>.muted{text-align:center}
+.plan{position:relative;width:100%;max-width:900px;margin:10px auto 16px;max-height:none;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#0a0d13}.plan.tap{cursor:crosshair;touch-action:manipulation}
+.plan img{display:block;width:100%;height:100%;user-select:none;-webkit-user-select:none;opacity:.75}.plan.inv img{filter:invert(1) hue-rotate(180deg)}.plan svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:hidden}
+.plan path{fill:none;stroke-linecap:round;stroke-linejoin:round}.g1{stroke:#ffb521;stroke-width:calc(var(--u)*2.6);opacity:.55;filter:blur(calc(var(--u)*.8));animation:glow 1.8s ease-in-out infinite}.g2{stroke:#ffc84d;stroke-width:var(--u)}.g3{stroke:#fff;stroke-width:calc(var(--u)*.6);stroke-dasharray:3 17;animation:flow 1.6s linear infinite}
+.gs{fill:#4f8cff;stroke:#fff;stroke-width:calc(var(--u)*.35)}.ge{fill:var(--green);stroke:#fff;stroke-width:calc(var(--u)*.35)}.gp{fill:var(--green);transform-box:fill-box;transform-origin:center;animation:ping 1.8s ease-out infinite}.gn{fill:#1a1306;stroke:#ffc84d;stroke-width:calc(var(--u)*.3)}.plan text{fill:#ffe2a3}
+@keyframes glow{50%{opacity:.95}}@keyframes flow{to{stroke-dashoffset:-20}}@keyframes ping{to{transform:scale(3);opacity:0}}
+.dirs{max-width:560px;margin:0 auto;padding-left:28px;font-size:1.25rem;line-height:1.35}.dirs li{padding:5px 0 5px 4px}
+@media(prefers-reduced-motion:reduce){.g1,.g3,.gp,.call.time{animation:none}}
 /* section */
 .summary{display:flex;align-items:baseline;gap:10px;padding:14px 16px 4px}
 .summary b{font-size:2.5rem;line-height:1;letter-spacing:-.01em}
@@ -588,6 +606,7 @@ function fakes(){const m=new Map(),subs=new Set(),urls=new Map(),tick=()=>sleep(
  const sample={limits:async()=>({images:5}),json:async p=>{await sleep(1500);if(p!==PROMPT)return{people:[{name:'Demo Quinn',section:'C',row:16,seats:'1-3',count:null},{name:'Demo Rae',section:'',row:null,seats:'',count:4}]};const R=rng(Date.now()),j=s=>s.map(r=>Math.max(1,cnt(r)+Math.round(R()*2-1)));return{L:j(DEF.L),C:j(DEF.C),R:j(DEF.R)}}};
  const seed=async()=>{put('settings/auth',await mkAuth('demo'));const N=['Ada','Ben','Cal','Dee','Eve','Fay','Gus','Hal','Ivy','Jo','Kai','Lou','Max','Nia'].map(n=>'Demo '+n);
   put('lists/all',{names:N});put('lists/supervisor',{names:[N[0]]});put('lists/leader',{names:[N[1],N[2]]});put('lists/asst',{names:[N[3],N[4]]});
+  [['Demo elective: prayer','Room 1',30,18],['Demo elective: music','Room 2',24,24],['Demo elective: marriage','Room 3',40,36],['Demo elective: youth','Hall B',60,12]].forEach(([name,room,max,n],i)=>{put('electives/d'+i,{name,room,max,gen:0,plan:'',route:'',createdAt:i});put('elcounts/d'+i+'-demo',{e:'d'+i,g:0,n,at:1})});
   put('layouts/chapel',{name:'Chapel (small)',L:'8,8,8,8,8,8',C:'10,10,10,10,10,10',R:'8,8,8,8,8,8',createdAt:1});
   const d=new Date();d.setDate(d.getDate()-d.getDay());const iso=isoLocal,lay={L:secStr(DEF.L),C:secStr(DEF.C),R:secStr(DEF.R)};
   [['demo1','Sunday gathering',0],['demo0','Youth Sunday',7]].forEach(([id,name,back],k)=>{const x=new Date(d);x.setDate(x.getDate()-back);put('sessions/'+id,{name,date:iso(x),...lay,createdAt:2-k,by:'demo-me'});
@@ -634,6 +653,8 @@ const Store=(()=>{const ops={};let nq=Promise.resolve(),db,user,assets,sample,id
   all:p=>new Promise((res,rej)=>{let un,done=false;const stop=()=>{done=true;un&&un()};
    un=db.collection(p).onSnapshot(q=>{if(done||q.metadata.fromCache)return;stop();res(q.docs.map(d=>({id:d.id,...d.data()})))},e=>{stop();rej(e)});if(done)un()}),
   del:p=>retry(()=>db.doc(p).delete()),
+  put:(p,d)=>retry(()=>db.doc(p).set(d)),upd:(p,o)=>retry(()=>db.doc(p).update(o)),
+  upload:async b=>(await assets.upload(b)).id,delAsset:a=>{try{assets.delete(a).catch(()=>{})}catch(e){}},
   async sheet(tool,input){const m=await use('mcp');if(!m)throw{code:'no_mcp'};const r=await m.callTool('Google Sheets',tool,input),v=r&&r.payload;return typeof v==='string'?JSON.parse(v):v},
   getAuth:()=>retry(async()=>{const s=await db.doc('settings/auth').get();return s.exists?cleanAuth(s.data()):null}),
   setAuth:a=>retry(()=>db.doc('settings/auth').set(a)),
@@ -713,7 +734,7 @@ function homeHTML(){
  return `<section class="hero" aria-label="Welcome"><div class="wp" id="wpA"></div><div class="wp" id="wpB"></div><div class="hin">
   <h1>Welcome, <span>${meName?esc(short(meName)):'ushers'}</span></h1><p>Pick this week's session to see the seats and today's team.</p>
   <div class="hrow">${namesOff?'':`<button class="btn" data-act="me">${meName?'You: '+esc(short(meName))+' · Change':'Choose your name'}</button>`}</div></div></section>
-  <aside class="side" aria-label="Sessions">${hd()?'<button class="btn pri" data-act="new">+ New session</button>':`<p class="muted">${needLogin()?'Log in to start a new session.':'Only the usher leader can start a new session.'}</p>`}<h2>Sessions</h2><ul class="slist" id="slist">${slistHTML()}</ul><button class="btn setbtn" data-act="settings">${GEAR}Settings</button></aside>`}
+  <aside class="side" aria-label="Sessions">${hd()?'<button class="btn pri" data-act="new">+ New session</button>':`<p class="muted">${needLogin()?'Log in to start a new session.':'Only the usher leader can start a new session.'}</p>`}<h2>Sessions</h2><ul class="slist" id="slist">${slistHTML()}</ul><h2>Electives</h2><button class="btn elnav" data-act="els"><b>Electives</b><span id="elsum">${elSum()}</span></button><button class="btn setbtn" data-act="settings">${GEAR}Settings</button></aside>`}
 function slistHTML(){const L=sesList();return L.length?L.map(s=>`<li><button class="btn sitem" data-act="ses" data-id="${esc(s.id)}"><b>${esc(s.name)}</b><span>${s.date===isoLocal(new Date())?'Today':esc(fmtDate(s.date))} · ${seatsIn(s)} seats${s.cleared?` · ${s.taken} were taken`:''}</span></button></li>`).join(''):`<li class="muted">${confirmed?'No sessions yet.':'Loading…'}</li>`}
 function paintWall(adv,want){const W=wallList(),a=$('#wpA'),b=$('#wpB');if(!a)return;
  if(!W.length){shownW=null;a.classList.remove('on');b.classList.remove('on');return}
@@ -804,7 +825,7 @@ function setSpec(s,r,i){const k=key(s,r,i),t=spec(k)===smode?'':smode,id=sid();
 const place=k=>k==='F'?'Foyer':byId[k]?.name,CALLMIN=30;
 const callText=c=>c.kind==='run'?'Runner needed: '+place(c.at):place(c.at)+' is full';
 function drawCalls(){const e=$('#calls');if(!e)return;const L=cur?Object.entries(calls).filter(([,c])=>place(c.at)&&Date.now()-c.t<CALLMIN*6e4).sort((a,b)=>b[1].t-a[1].t):[];
- const h=L.map(([id,c])=>`<div class="call"><div><b>${esc(callText(c))}</b><small>${c.pos?esc(POS_BY[c.pos].label)+' · ':''}${esc(who(c.by))} · ${ago(c.t)}${c.go?` · ${c.go===me?'you are':esc(who(c.go))+' is'} going`:''}</small></div>${canTap()?`${c.kind==='run'&&!c.go?`<button class="btn gold" data-act="callgo" data-id="${id}">I’ll go</button>`:''}<button class="btn" data-act="calldone" data-id="${id}">${c.kind==='run'?'Done':'Clear'}</button>`:''}</div>`).join('');
+ const h=noticeHTML()+L.map(([id,c])=>`<div class="call"><div><b>${esc(callText(c))}</b><small>${c.pos?esc(POS_BY[c.pos].label)+' · ':''}${esc(who(c.by))} · ${ago(c.t)}${c.go?` · ${c.go===me?'you are':esc(who(c.go))+' is'} going`:''}</small></div>${canTap()?`${c.kind==='run'&&!c.go?`<button class="btn gold" data-act="callgo" data-id="${id}">I’ll go</button>`:''}<button class="btn" data-act="calldone" data-id="${id}">${c.kind==='run'?'Done':'Clear'}</button>`:''}</div>`).join('');
  if(e.dataset.h!==h){e.dataset.h=h;calm('calls',()=>keep(()=>{e.innerHTML=e.dataset.h}))}}
 let callsOn=false;
 function onCalls(ch,fc){ch.forEach(({id,data:d})=>{const old=calls[id],m=/^(run|full)_([LCR]2?|F)$/.exec(id);if(!d||!m){delete calls[id];return}const [,kind,at]=m;
@@ -1140,6 +1161,7 @@ function bar(){const b=$('#bar'),pl='<span class="live" id="live"></span>',v=vie
  else if(v==='lay')b.innerHTML=`<button class="btn" data-act="laycancel">‹ Cancel</button><div class="t"><b>Edit layout</b><span>${esc(cur.name)}</span></div>${pl}${gr}`;
  else if(v==='team')b.innerHTML=`<button class="btn" data-act="unteam">‹ Back</button><div class="t"><b>${view.k?LISTS.find(x=>x[0]===view.k)[1]:'All ushers'}</b><span>${view.k?'Names':'Names and permissions'}</span></div>${pl}`;
  else if(v==='set')b.innerHTML=`${view.from?'<button class="btn" data-act="unset">‹ Back</button>':'<button class="btn" data-act="home">‹ Home</button>'}<div class="t"><b>Settings</b><span>Names and wallpaper</span></div>${pl}`;
+ else if(ELV.includes(v))b.innerHTML=`${v==='els'?'<button class="btn" data-act="home">‹ Home</button>':v==='el'||v==='epl'?'<button class="btn" data-act="els">‹ Electives</button>':`<button class="btn" data-act="${v==='pln'?'epl':'elback'}">‹ Back</button>`}<div class="t"><b>Electives</b><span>${v==='els'||v==='epl'||v==='pln'||!els[view.id]?'People in each room':esc(els[view.id].name)}</span></div>${pl}${gr}`;
  else if(v==='ses')b.innerHTML=`<button class="btn" data-act="home" aria-label="Exit to home">‹ Home</button><div class="t"><b>${esc(cur.name)}</b><span>${esc(fmtDate(cur.date))} · ${cur.cleared?`${cur.taken} were taken (seat marks cleared)`:seatsOK?`<span id="allfree">${allFree()}</span> free of ${ALL()}`:'Loading seats…'}</span></div>${pl}${cur.cleared?'':'<button class="btn pri" data-act="find">Find seats</button>'}${gr}`;
  else if(v==='sec')b.innerHTML=`<button class="btn" data-act="back" aria-label="Back to overview">‹ Overview</button><div class="t"><b>${esc(byId[view.sec].name)}</b><span>${esc(cur.name)} · ${cur.cleared?'seat marks cleared':!seatsOK?'Loading seats…':`<span id="allfree">${allFree()}</span> free in all`}</span></div>${pl}${hd()&&!cur.cleared?`<button class="btn${rmode?' on':''}" data-act="rsvmode" aria-pressed="${rmode}">Reserve</button>`:''}${gr}`;
  else if(v==='left')b.innerHTML=`<button class="btn" data-act="back">‹ Overview</button><div class="t"><b>Seats left by row</b><span>${esc(cur.name)}</span></div>${pl}${gr}`;
@@ -1152,6 +1174,7 @@ function render(){keep(draw)}
 function draw(){if((view.n==='lay'||view.n==='new')&&(!hd()||!nw)){nw=null;view={n:cur?'ses':'home'}}hideTip();bar();note();foot();drawCalls();$('#legend').hidden=!INSES.includes(view.n)||view.n==='left';document.querySelectorAll('.lsp').forEach(e=>e.hidden=!(cur&&(cur.spec.size||spPend.size)));const v=$('#view');v.className='view v-'+view.n;
  if(view.n==='home'){v.innerHTML=homeHTML();shownW=null;paintWall()}
  else if(view.n==='new'||view.n==='lay')v.innerHTML=newHTML();
+ else if(ELV.includes(view.n))elPage();
  else if(view.n==='set')v.innerHTML=setHTML();
  else if(view.n==='team')v.innerHTML=teamHTML();
  else if(view.n==='ses')v.innerHTML=`<div class="ov" id="ov">${ovHTML()}</div><p class="tip">Tap a section to open it.${hl.size?' <button class="btn" data-act="clear">Clear suggested seats</button>':''}</p><div class="acts" id="acts">${actsHTML()}</div><div id="ros">${rosterHTML()}</div>`;
@@ -1259,16 +1282,155 @@ function startHome(){homeU.forEach(f=>f());homeU=[];
  w('sessions',sessions,cleanSes,(ch,fc)=>{net(fc);const first=!confirmed;if(ch.length||!fc){confirmed=true;if(first)setTimeout(flush);clearTimeout(bt);if(mode!=='demo')$('#banner').hidden=true}calm('sl',()=>{if(view.n==='home')$('#slist').innerHTML=slistHTML()});if(cur&&sessions[cur.id]&&sessions[cur.id]!==cur)relayout(sessions[cur.id]);else if(cur&&ch.some(c=>c.id===cur.id&&!c.data)){document.querySelectorAll('dialog[open]').forEach(d=>closeDlg(d,null));goHome();toast('That session was deleted')}if(first&&confirmed&&!cur&&view.n==='home'&&at())openSes(at());maybeArchive()},e=>{sesDead=true;onErr(e);note()});
  login=Store.getLogin();authReady=!head;if(head)w('settings',conf,(d,id)=>id==='auth'?cleanAuth(d):id==='sheet'&&/^[\w-]{20,100}$/.test(d.id)?d.id:null,()=>{const was=hd();auth=conf.auth||null;authReady=true;roleSync();maybeArchive();if(was&&!hd())toast('The password was changed. Log in again.')},()=>{authReady=true;roleSync()});
  w('wallpapers',walls,cleanWall,()=>{if(view.n==='home')paintWall();else if(view.n==='set')soft()},()=>{});
+ elsOK=ecOK=false;w('electives',els,cleanEl,onEls,()=>{});w('elcounts',ecs,cleanEc,(ch,fc)=>{if(!fc||ch.length)ecOK=true;elLive()},()=>{});w('plans',plans,cleanPlan,()=>{if(['el','epl'].includes(view.n))calm('elv',soft)},()=>{});try{homeU.push(Store.watch('notices',onNotice,()=>{}))}catch(e){}
  w('layouts',layouts,cleanLay,()=>{const e=view.n==='new'&&$('#lays');if(e)e.innerHTML=laysHTML()},()=>{});
- w('lists',lists,(d,id)=>LISTS.some(x=>x[0]===id)?cleanNames(d.names):null,()=>{namesOff=false;for(const [k] of LISTS)if(!Array.isArray(lists[k]))lists[k]=[];if(['set','team','home','ses'].includes(view.n))soft();roleSync()},()=>{namesOff=true;if(['set','team','home','ses'].includes(view.n))soft()});
+ w('lists',lists,(d,id)=>LISTS.some(x=>x[0]===id)?cleanNames(d.names):null,()=>{namesOff=false;for(const [k] of LISTS)if(!Array.isArray(lists[k]))lists[k]=[];if(['set','team','home','ses','els','el'].includes(view.n))soft();roleSync()},()=>{namesOff=true;if(['set','team','home','ses','els','el'].includes(view.n))soft()});
  Store.getMe().then(n=>{meName=n;if(view.n==='home'||view.n==='set')soft();roleSync()});
  Store.photoOK().then(v=>{photoOK=v;if(view.n==='new'&&nw.step===1)soft()})}
 async function toDemo(){if(mode==='demo'||confirmed)return;clearTimeout(bt);
  // only a copy opened outside Claude may show made-up data
  if(window.claude){const b=$('#banner');b.innerHTML='Can’t connect, so nothing can be saved. Check the wifi and that you are signed in to Claude. <button class="btn" data-act="reload">Reload</button>';b.hidden=false;return}
  mode='demo';cs='off';dead=0;me='demo-me';head=true;ro=false;$('#banner').hidden=false;
- for(const o of [sessions,layouts,walls,conf])for(const k in o)delete o[k];
+ for(const o of [sessions,layouts,walls,conf,els,ecs,plans])for(const k in o)delete o[k];
  await Store.demo();startHome();render()}
+
+/* ---------- electives: people per room, nothing to do with seats ---------- */
+const els=Object.create(null),ecs=Object.create(null),plans=Object.create(null),ELV=['els','el','eed','epl','pln','edi'];
+let elsOK=false,ecOK=false,ed=null;
+const parsePts=t=>(typeof t==='string'?t.slice(0,4e3):'').split(' ').map(x=>/^(\d{1,4}),(\d{1,4})$/.exec(x)).filter(Boolean).slice(0,200).map(m=>[clamp(+m[1],0,1000),clamp(+m[2],0,1000)]),ptsStr=a=>a.map(p=>p.map(Math.round).join(',')).join(' ');
+const cleanEl=(d,id)=>({id,name:txt(d.name)||'Elective',room:txt(d.room),max:clamp(Math.round(+d.max)||1,1,9999),gen:+d.gen||0,plan:ASSET.test(d.plan)?d.plan:'',route:parsePts(d.route),createdAt:+d.createdAt||0});
+const cleanEc=d=>typeof d.e==='string'&&Number.isFinite(d.n)?{e:d.e,g:+d.g||0,n:clamp(Math.round(d.n),-9999,9999)}:null;
+const cleanPlan=(d,id)=>ASSET.test(d.asset)&&+d.w>0&&+d.h>0&&d.gw>0&&d.gw<=200&&d.gh>0&&d.gh<=200&&typeof d.grid==='string'?{id,asset:d.asset,name:txt(d.name)||'Floor plan',w:+d.w,h:+d.h,start:parsePts(d.start)[0]||null,sname:txt(d.sname)||'the start',light:d.light===true,gw:+d.gw,gh:+d.gh,grid:d.grid,createdAt:+d.createdAt||0}:null;
+/* every open page keeps a number of its own and the count is their sum, so ushers at two doors of one room never overwrite each other.
+   A reset gives the elective a new gen, and numbers from before it no longer count, however late they arrive */
+const dev=(()=>{let v='';try{v=sessionStorage.getItem('usher.dev')||''}catch(e){}if(!/^\w{8,40}$/.test(v)){v=uid();try{sessionStorage.setItem('usher.dev',v)}catch(e){}}return v})();
+const mine={},ELP='usher.elp.',elQ=new Map();let elT;
+const elCount=e=>{let n=0;for(const k in ecs){const c=ecs[k];if(c.e===e.id&&c.g===e.gen&&!(mine[e.id]&&k===e.id+'-'+dev))n+=c.n}const m=mine[e.id];return n+(m&&m.g===e.gen?m.n:0)};
+const elList=()=>Object.values(els).sort((a,b)=>a.name.localeCompare(b.name)),canCount=()=>mode!=='boot'&&!ro&&elsOK&&ecOK;
+function elTap(id,by){const e=els[id];if(!e||!canCount())return;const t=elCount(e),k=id+'-'+dev;
+ if(by>0&&t>=e.max)return toast(e.name+' is full');if(by<0&&t<=0)return;
+ let m=mine[id];if(!m||m.g!==e.gen){const c=ecs[k];m=mine[id]={g:e.gen,n:c&&c.g===e.gen?c.n:0}}
+ m.n+=by>0?1+Math.max(0,-t):-1;elSend(k,{e:id,g:m.g,n:m.n});elLive()}
+// kept on this device until it is saved; always sends the newest number
+function elSend(k,d){elQ.set(k,d);if(!Store.isDemo())try{localStorage.setItem(ELP+k,JSON.stringify({...d,u:me,at:Date.now()}))}catch(e){}
+ elGo(k)}
+const elRun=new Set();
+async function elGo(k){if(elRun.has(k))return;elRun.add(k);
+ try{for(;elQ.has(k);){const d=elQ.get(k);await Store.put('elcounts/'+k,{e:d.e,g:d.g,n:d.n,at:Date.now()});ecs[k]={e:d.e,g:d.g,n:d.n};if(elQ.get(k)===d){elQ.delete(k);try{localStorage.removeItem(ELP+k)}catch(e){}}}}
+ catch(e){if(e&&e.code==='invalid_argument'){elQ.delete(k);try{localStorage.removeItem(ELP+k)}catch(x){}for(const id in mine)if(k===id+'-'+dev)delete mine[id];wfail(e)}
+  else{clearTimeout(elT);elT=setTimeout(elFlush,4000)}}
+ elRun.delete(k);elLive()}
+const elFlush=()=>[...elQ.keys()].forEach(elGo);addEventListener('online',elFlush);
+function elLoad(){try{for(const n of Object.keys(localStorage)){if(!n.startsWith(ELP))continue;let d=null;try{d=JSON.parse(localStorage.getItem(n))}catch(e){}
+  const k=n.slice(ELP.length);if(!d||!cleanEc(d)||!/^[\w-]{3,90}$/.test(k)||!(Math.abs(Date.now()-d.at)<BOXAGE)){localStorage.removeItem(n);continue}
+  if(d.u!==me)continue;if(k===d.e+'-'+dev)mine[d.e]={g:d.g,n:d.n};elQ.set(k,{e:d.e,g:d.g,n:d.n})}}catch(e){}elFlush()}
+const elState=e=>{const n=Math.max(0,elCount(e));return{n,left:Math.max(0,e.max-n),pc:Math.min(100,100*n/e.max),cls:n>=e.max?' full':n>=e.max*.85?' near':''}};
+const elLeft=(e,s)=>s.n>e.max?plural(s.n-e.max,'person').replace('persons','people')+' over':s.left?plural(s.left,'place')+' left':'Full';
+function elCards(){const L=elList();if(!elsOK)return'<p class="muted">Loading electives…</p>';if(!L.length)return`<p class="muted">No electives yet.${hd()?'':' The usher core adds them.'}</p>`;
+ const N=L.map(elState);return `<p class="tot"><b>${N.reduce((a,s)=>a+s.n,0)}</b> people in ${plural(L.length,'elective')}, <b>${N.reduce((a,s)=>a+s.left,0)}</b> places left</p><ul class="els">${L.map((e,i)=>{const s=N[i];return `<li><button class="btn elc${s.cls}" data-act="el" data-id="${esc(e.id)}"><span class="elh"><b>${esc(e.name)}</b><small>${esc(e.room)}</small></span><span class="eln"><b>${s.n}</b> of ${e.max}<small>${elLeft(e,s)}</small></span><span class="meter"><i style="width:${s.pc}%"></i></span></button></li>`}).join('')}</ul>`}
+const elSum=()=>{const L=elList();return L.length?`${plural(L.length,'elective')} · ${L.reduce((a,e)=>a+elState(e).n,0)} people`:'Rooms and occupancy'};
+const MINS=[30,15,10,5,2,0],minT=m=>m?plural(m,'minute')+' left':'Time’s up';
+function elsHTML(){return `<div class="wiz"><h1>Electives</h1><div id="elist">${elCards()}</div>${hd()?`<div class="acts el"><button class="btn pri" data-act="elnew">+ New elective</button><button class="btn" data-act="epl">Floor plans</button>${elList().length?'<button class="btn" data-act="elreset">Set all counts to 0</button>':''}</div>
+ <section class="card"><h2>Tell all ushers the time left</h2><p class="muted">Shows at the top of the screen of every usher who has this app open.</p><div class="acts el">${MINS.map(m=>`<button class="btn" data-act="notice" data-m="${m}">${minT(m)}</button>`).join('')}</div></section>`:''}</div>`}
+function elHTML(){const e=els[view.id],s=elState(e),p=plans[e.plan];
+ return `<div class="wiz elv"><h1>${esc(e.name)}</h1><p class="muted">${esc(e.room)}</p><div class="step" id="elstep"><button class="btn" data-act="elm" aria-label="One person fewer">−</button><output id="eln" aria-live="polite"></output><button class="btn" data-act="elp" aria-label="One person more">+</button></div>
+ <p class="elof"><span id="elof"></span></p><div class="meter"><i id="elmt"></i></div><p class="muted" id="elw" role="status"></p>
+ ${hd()?`<div class="acts el"><button class="btn" data-act="eled">Edit</button><button class="btn" data-act="edi">${p&&e.route.length>1?'Change':'Add'} directions</button><button class="btn" data-act="elzero">Set count to 0</button></div>`:''}
+ ${p&&e.route.length>1?`<section class="dir"><h2>How to get to ${esc(e.room||e.name)}</h2>${dirHTML(p,e.route,e.room||e.name)}</section>`:''}</div>`}
+function elPatch(){const e=els[view.id];if(!e||!$('#eln'))return;const s=elState(e),b=document.querySelectorAll('#elstep .btn');$('#eln').textContent=ecOK?s.n:'…';$('#elof').textContent=`of ${e.max} · ${elLeft(e,s)}`;$('#elmt').style.width=s.pc+'%';$('.elv').className='wiz elv'+s.cls;
+ b[0].disabled=!canCount()||s.n<=0;b[1].disabled=!canCount()||s.n>=e.max;$('#elw').textContent=ro?'View only. Ask the usher core for access to count.':[...elQ.values()].some(d=>d.e===e.id)&&cs==='off'?'Not sent yet. It goes by itself when the connection is back.':''}
+// counts changed: numbers only, so a finger on + never loses its button
+function elLive(){calm('el',()=>{if(view.n==='els')keep(()=>{$('#elist').innerHTML=elCards()});else if(view.n==='el')elPatch();else if(view.n==='home'){const x=$('#elsum');if(x)x.textContent=elSum()}})}
+function onEls(ch,fc){if(!fc||ch.length)elsOK=true;for(const id in mine)if(!els[id])delete mine[id];
+ if(ELV.includes(view.n)&&view.id&&view.n!=='pln'&&!els[view.id]){ed=null;view={n:'els'};render();toast('That elective was deleted')}else if(view.n==='el')calm('elv',soft);else if(view.n==='els'&&ch.length)calm('elv',soft);else elLive()}
+function eedHTML(){return `<div class="wiz"><h1>${ed.id?'Edit elective':'New elective'}</h1><form data-form="elective" class="card"><div class="fgrid"><label class="f">Elective name<input id="in-en" name="name" maxlength="60" required autocomplete="off" value="${esc(ed.name)}"></label><label class="f">Room<input id="in-er" name="room" maxlength="60" required autocomplete="off" value="${esc(ed.room)}"></label></div>
+ <div class="f maxl" role="group" aria-label="Maximum people"><span class="muted">Maximum people</span><div class="maxs"><button type="button" class="btn" data-act="emax" data-d="-5" aria-label="5 fewer">−5</button><button type="button" class="btn" data-act="emax" data-d="-1" aria-label="1 fewer">−</button><input id="in-em" name="max" type="number" inputmode="numeric" min="1" max="9999" required aria-label="Maximum people" value="${esc(ed.max)}"><button type="button" class="btn" data-act="emax" data-d="1" aria-label="1 more">+</button><button type="button" class="btn" data-act="emax" data-d="5" aria-label="5 more">+5</button></div></div>
+ <div class="wfoot"><div class="acts el"><button type="button" class="btn" data-act="elback">Cancel</button>${ed.id?'<button type="button" class="btn danger" data-act="eldel">Delete</button>':''}</div><button class="btn pri"${ed.busy?' disabled':''}>${ed.busy?'Saving…':'Save'}</button></div></form></div>`}
+const elFail=e=>{if(ed)ed.busy=false;wfail(e);if(ed)soft()};
+async function elSave(f){const n=ed;if(!n||n.busy||!hd())return;const o={name:txt(f.name.value),room:txt(f.room.value),max:clamp(Math.round(+f.max.value)||0,0,9999)};Object.assign(n,o);if(!o.name||!o.room||!o.max)return toast('Give the elective a name, a room and a maximum.');
+ n.busy=true;soft();const id=n.id||n.nid;try{if(n.id)await Store.upd('electives/'+id,o);else await Store.put('electives/'+id,{...o,gen:0,plan:'',route:'',by:me,createdAt:Date.now()});els[id]={...(els[id]||cleanEl({createdAt:Date.now()},id)),...o};if(ed!==n)return;ed=null;view=n.id?{n:'el',id}:{n:'els'};render();scrollTo(0,0);toast('Elective saved')}catch(e){elFail(e)}}
+async function elZero(L){if(!L.length||!hd()||!await ask(L.length>1?`Set the count of all ${L.length} electives to 0?`:`Set the count of ${L[0].name} to 0?`,'Set to 0')||!hd())return;
+ try{const g=Date.now();for(const e of L)await Store.upd('electives/'+e.id,{gen:g});toast(L.length>1?'All counts are 0':'The count is 0')}catch(e){return wfail(e)}
+ for(const k of Object.keys(ecs))if(L.some(e=>e.id===ecs[k].e&&ecs[k].g<e.gen||e.id===ecs[k].e&&!els[e.id]))Store.del('elcounts/'+k).catch(()=>{})}
+async function elDel(){const e=els[ed&&ed.id];if(!e||!hd()||!await ask(`Delete ${e.name} for everyone? This cannot be undone.`,'Delete')||!hd())return;
+ try{const c=Object.keys(ecs).filter(k=>ecs[k].e===e.id);await Store.del('electives/'+e.id);ed=null;view={n:'els'};render();toast(e.name+' deleted');for(const k of c)Store.del('elcounts/'+k).catch(()=>{})}catch(x){elFail(x)}}
+
+/* ---------- time left, told to every usher ---------- */
+let notice=null,noticeOff=0;
+function onNotice(ch,fc){ch.forEach(({id,data:d})=>{if(id!=='now')return;const old=notice;if(!d||!Number.isInteger(d.min)||d.min<0||d.min>240||!(+d.at>0)){notice=null;return}
+  // phone clocks differ, so a notice that is under 90 seconds old counts as sent just now
+  let age=Date.now()-d.at;if(age<9e4)age=0;notice={min:d.min,at:+d.at,by:txt(d.by,80),end:Date.now()-age+d.min*6e4};
+  if(!age&&notice.by!==me&&(!old||old.at!==notice.at)){try{navigator.vibrate&&navigator.vibrate([300,150,300])}catch(e){}}});drawCalls()}
+function noticeHTML(){const n=notice;if(!n||n.at===noticeOff)return'';const left=n.end-Date.now();if(left<-18e4)return'';const m=Math.ceil(left/6e4);
+ return `<div class="call time${m<=0?' up':''}"><div><b>${minT(Math.max(0,m))}</b><small>From ${esc(who(n.by))}</small></div>${hd()?'<button class="btn" data-act="notback">Take back</button>':''}<button class="btn" data-act="notok">OK</button></div>`}
+setInterval(()=>{if(notice&&!document.hidden)drawCalls()},5000);
+
+/* ---------- floor plans and the way to a room ---------- */
+const planList=()=>Object.values(plans).sort((a,b)=>a.name.localeCompare(b.name));
+// the picture for the screen, and a small map of where its lines (walls) are, made here because an uploaded picture cannot always be read back
+async function planRead(file){const u=URL.createObjectURL(file);try{const im=new Image();im.src=u;try{await im.decode()}catch(e){throw{code:'decode'}}
+  const W=im.naturalWidth,H=im.naturalHeight;if(!W||!H)throw{code:'decode'};const k=Math.min(1,1920/Math.max(W,H)),pic=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,w,h);x.imageSmoothingQuality='high';x.drawImage(im,0,0,w,h);return c};
+  const w=Math.max(1,Math.round(W*k)),h=Math.max(1,Math.round(H*k)),blob=await new Promise((r,j)=>pic(w,h).toBlob(b=>b?r(b):j(new Error('encode')),'image/jpeg',.88));
+  const q=200/Math.max(W,H),gw=clamp(Math.round(W*q),1,200),gh=clamp(Math.round(H*q),1,200),X=gw*4,d=pic(X,gh*4).getContext('2d').getImageData(0,0,X,gh*4).data,lum=new Uint8Array(X*gh*4),hist=new Uint32Array(256);
+  for(let i=0;i<lum.length;i++)hist[lum[i]=(d[i*4]*3+d[i*4+1]*6+d[i*4+2])/10]++;
+  let bg=0,sum=0;while((sum+=hist[bg])<lum.length/2)bg++;
+  const n=new Uint8Array(gw*gh),bits=new Uint8Array(Math.ceil(gw*gh/8));lum.forEach((v,i)=>{if(Math.abs(v-bg)>60)n[(i/X>>2)*gw+(i%X>>2)]++});n.forEach((v,i)=>{if(v>1)bits[i>>3]|=1<<(i&7)});
+  return{blob,w,h,gw,gh,light:bg>127,grid:b64(bits)}}finally{URL.revokeObjectURL(u)}}
+/* cheapest way over the map: open floor is cheap, next to a wall costs more, a turn costs more, and going through a line costs a lot but is possible, because doors are often drawn as lines */
+function autoRoute(p,to){const W=p.gw,H=p.gh,N=W*H;let g;try{g=Uint8Array.from(atob(p.grid),c=>c.charCodeAt(0))}catch(e){g=new Uint8Array(0)}
+ const wall=(x,y)=>{const i=y*W+x;return g[i>>3]>>(i&7)&1},cost=new Uint16Array(N),cell=q=>clamp(Math.floor(q[1]*H/1000),0,H-1)*W+clamp(Math.floor(q[0]*W/1000),0,W-1),A=cell(p.start),B=cell(to),by=(c,x,y)=>Math.max(Math.abs(c%W-x),Math.abs((c/W|0)-y))<4;
+ // steps to the nearest line, up to 9: the way keeps to the middle of a corridor
+ const near=new Uint8Array(N).fill(9);let F=[];for(let c=0;c<N;c++)if(wall(c%W,c/W|0)){near[c]=0;F.push(c)}
+ for(let n=1;n<9;n++){const T=[];for(const c of F){const x=c%W,y=c/W|0;for(const [X,Y] of [[x+1,y],[x-1,y],[x,y+1],[x,y-1]])if(X>=0&&Y>=0&&X<W&&Y<H&&near[Y*W+X]>n){near[Y*W+X]=n;T.push(Y*W+X)}}F=T}
+ for(let c=0;c<N;c++)cost[c]=near[c]?10-near[c]:by(A,c%W,c/W|0)||by(B,c%W,c/W|0)?20:5000; // right at the taps a line is mostly the lettering of the room name
+ const D=[[1,0],[0,1],[-1,0],[0,-1]],dist=new Int32Array(N*4).fill(1e9),prev=new Int32Array(N*4).fill(-1),Q=[[]];
+ for(let k=0;k<4;k++){dist[A*4+k]=0;Q[0].push(A*4+k)}let end=-1;
+ for(let d=0;d<Q.length&&end<0;d++)for(const s of Q[d]||[]){if(dist[s]!==d)continue;const c=s>>2,k=s&3;if(c===B){end=s;break}
+  const x=c%W,y=(c/W)|0;for(let j=0;j<4;j++){if((j+2)%4===k&&c!==A)continue;const X=x+D[j][0],Y=y+D[j][1];if(X<0||Y<0||X>=W||Y>=H)continue;const t=(Y*W+X)*4+j,v=d+cost[Y*W+X]+(j===k?0:20);if(v<dist[t]){dist[t]=v;prev[t]=s;(Q[v]=Q[v]||[]).push(t)}}}
+ const path=[];for(let s=end;s>=0;s=prev[s])if(path[path.length-1]!==s>>2)path.push(s>>2);path.reverse();
+ const turn=(i)=>(path[i]-path[i-1])!==(path[i+1]-path[i]),C=path.map((_,i)=>i).filter(i=>!i||i===path.length-1||turn(i)),z=C.length;
+ // a last little step aside inside the room is not worth an instruction
+ if(z>2&&C[z-1]-C[z-2]<14&&path.slice(C[z-2]).every(c=>cost[c]<5000))C.pop();
+ return C.map(i=>[(path[i]%W+.5)*1000/W,((path[i]/W|0)+.5)*1000/H])}
+// what to say at each corner; at = the number of the corner on the plan
+function dirSteps(p,pts,to){const P=pts.map(([x,y])=>[x*p.w,y*p.h]),v=P.slice(1).map((q,i)=>[q[0]-P[i][0],q[1]-P[i][1]]).filter(([a,b])=>a||b),f=v[0]||[0,-1];
+ const out=[{t:`Start at ${p.sname}. Walk towards the ${Math.abs(f[0])>Math.abs(f[1])?(f[0]>0?'right':'left'):(f[1]>0?'bottom':'top')} of the plan.`}];let x=pts[0];
+ pts=pts.filter((q,i)=>!i||q[0]!==pts[i-1][0]||q[1]!==pts[i-1][1]);
+ for(let i=1;i<v.length;i++){const a=v[i-1],b=v[i],g=Math.atan2(a[0]*b[1]-a[1]*b[0],a[0]*b[0]+a[1]*b[1])*180/Math.PI,m=Math.abs(g);if(m<25)continue;out.push({t:m>150?'Turn around.':`${m<60?'Bear':'Turn'} ${g>0?'right':'left'}.`,at:pts[i]})}
+ out.push({t:`Go straight on to ${to}.`,end:true});return out}
+function planPic(p,pts,steps,tap){const u=Math.max(p.w,p.h)/100,X=([x,y])=>(x*p.w/1000).toFixed(1)+' '+(y*p.h/1000).toFixed(1),d='M'+pts.map(X).join('L'),dot=(q,c,r)=>`<circle class="${c}" cx="${q[0]*p.w/1000}" cy="${q[1]*p.h/1000}" r="${r*u}"/>`;
+ return `<div class="plan${p.light?' inv':''}${tap?' tap':''}" style="aspect-ratio:${p.w}/${p.h};--u:${u}px"${tap?' data-act="plantap"':''}><img src="${esc(Store.url(p.asset))}" alt="Floor plan: ${esc(p.name)}" draggable="false"><svg viewBox="0 0 ${p.w} ${p.h}" aria-hidden="true">${pts.length>1?`<path class="g1" d="${d}"/><path class="g2" d="${d}"/><path class="g3" d="${d}" pathLength="100"/>`:''}${pts.length?dot(pts[0],'gs',1.3):''}${pts.length>1?dot(pts[pts.length-1],'gp',1.6)+dot(pts[pts.length-1],'ge',1.6):''}${steps.map((s,i)=>s.at?`${dot(s.at,'gn',1.7)}<text x="${s.at[0]*p.w/1000}" y="${s.at[1]*p.h/1000}" font-size="${2.4*u}" dy=".34em" text-anchor="middle">${i+1}</text>`:'').join('')}</svg></div>`}
+const dirHTML=(p,pts,to)=>{const s=dirSteps(p,pts,to);return `<p class="muted">${esc(p.name)}</p>${planPic(p,pts,s)}<ol class="dirs">${s.map(x=>`<li>${esc(x.t)}</li>`).join('')}</ol>`};
+function eplHTML(){const L=planList();return `<div class="wiz"><h1>Floor plans</h1><p class="muted">Add one picture per floor. Simple line drawings work best.</p>${L.length?`<ul class="els">${L.map(p=>`<li><button class="btn elc" data-act="pln" data-id="${esc(p.id)}"><span class="elh"><b>${esc(p.name)}</b><small>${p.start?'Starts at '+esc(p.sname):'Needs a starting point'}</small></span></button></li>`).join('')}</ul>`:''}
+ ${Store.canUpload()?`<input type="file" accept="image/*" id="plpic" class="sr" data-in="plan"${ed&&ed.busy?' disabled':''}><label class="btn pri" for="plpic">${ed&&ed.busy?'Uploading…':'Add a floor plan'}</label>`:'<p class="warn">Uploading is not available here.</p>'}</div>`}
+async function planAdd(file){if(!hd()||ed&&ed.busy)return;const n=ed={busy:true};soft();try{const{blob,...o}=await planRead(file),asset=await Store.upload(blob),id=uid(),d={...o,asset,name:txt(file.name.replace(/\.\w+$/,'').replace(/[_-]+/g,' '))||'Floor plan',sname:'',start:'',by:me,createdAt:Date.now()};
+  await Store.put('plans/'+id,d);plans[id]=cleanPlan(d,id);if(ed!==n)return;plnOpen(id)}catch(e){if(ed===n)ed=null;wfail(e);if(view.n==='epl')soft()}}
+function plnOpen(id){const p=plans[id];if(!p||!hd())return;ed={id,name:p.name,sname:p.sname==='the start'?'':p.sname,start:p.start};view={n:'pln',id};render();scrollTo(0,0)}
+function plnHTML(){const p=plans[view.id];return `<div class="wiz"><h1>Floor plan</h1><form data-form="plan"><div class="fgrid"><label class="f">Name of this plan<input id="in-pn" name="name" maxlength="60" required autocomplete="off" value="${esc(ed.name)}"></label><label class="f">Where people start<input id="in-ps" name="sname" maxlength="60" required autocomplete="off" placeholder="Main hall doors" value="${esc(ed.sname)}"></label></div>
+ <p class="${ed.start?'muted':'warn'}">${ed.start?'The dot is the starting point. Tap the plan to move it.':'Tap the plan where people start walking.'}</p>${planPic(p,ed.start?[ed.start]:[],[],true)}
+ <div class="wfoot"><div class="acts el"><button type="button" class="btn" data-act="epl">Cancel</button><button type="button" class="btn danger" data-act="plndel">Delete plan</button></div><button class="btn pri"${ed.busy?' disabled':''}>${ed.busy?'Saving…':'Save plan'}</button></div></form></div>`}
+async function plnSave(f){const n=ed,p=plans[n&&n.id];if(!p||n.busy||!hd())return;Object.assign(n,{name:txt(f.name.value),sname:txt(f.sname.value)});if(!n.start)return toast('Tap the plan where people start walking');if(!n.name||!n.sname)return toast('Give the plan a name and say where people start');
+ const moved=!p.start||ptsStr([p.start])!==ptsStr([n.start]),o={name:n.name,sname:n.sname,start:ptsStr([n.start])};n.busy=true;soft();
+ try{await Store.upd('plans/'+n.id,o);const q=plans[n.id]={...p,...o,start:n.start},E=moved?elList().filter(e=>e.plan===n.id&&e.route.length>1):[];
+  for(const e of E)await Store.upd('electives/'+e.id,{route:ptsStr(autoRoute(q,e.route[e.route.length-1]))}); // the old ways began somewhere else
+  if(ed!==n)return;ed=null;view={n:'epl'};render();toast(E.length?`Plan saved. The directions for ${plural(E.length,'elective')} were redrawn: check them.`:'Plan saved')}catch(e){elFail(e)}}
+async function plnDel(){const p=plans[ed&&ed.id];if(!p||!hd())return;const n=elList().filter(e=>e.plan===p.id).length;if(!await ask(`Delete the plan ${p.name}?${n?` ${plural(n,'elective')} will lose their directions.`:''}`,'Delete')||!hd())return;
+ try{await Store.del('plans/'+p.id);Store.delAsset(p.asset);ed=null;view={n:'epl'};render();toast('Plan deleted')}catch(e){elFail(e)}}
+function ediOpen(id){const e=els[id];if(!e||!hd())return;const L=planList().filter(p=>p.start),p=plans[e.plan]&&plans[e.plan].start?plans[e.plan]:L[0];if(!p)return toast('First add a floor plan with a starting point: Electives, Floor plans');
+ ed={id,plan:p.id,pts:e.plan===p.id?e.route:[],hand:false};view={n:'edi',id};render();scrollTo(0,0)}
+function ediHTML(){const e=els[ed.id],p=plans[ed.plan],to=e.room||e.name,ok=ed.pts.length>1,L=planList().filter(p=>p.start),s=ok?dirSteps(p,ed.pts,to):[];
+ return `<div class="wiz"><h1>Directions to ${esc(to)}</h1>${L.length>1?`<div class="acts el">${L.map(x=>`<button class="btn${x.id===p.id?' on':''}" data-act="ediplan" data-id="${esc(x.id)}" aria-pressed="${x.id===p.id}">${esc(x.name)}</button>`).join('')}</div>`:''}
+ <p>${ed.hand?'Tap each corner of the way in order, and the room last.':ok?'Check that the glowing way is right. Tap again to move the room.':`Tap ${esc(to)} on the plan. The app finds the way from ${esc(p.sname)}.`}</p>${planPic(p,ok?ed.pts:[p.start],s,true)}
+ <div class="acts el"><button class="btn" data-act="edihand">${ed.hand?'Let the app find the way':'Draw the way by hand'}</button>${ed.hand&&ok?'<button class="btn" data-act="ediundo">Undo last corner</button>':''}</div>${ok?`<ol class="dirs">${s.map(x=>`<li>${esc(x.t)}</li>`).join('')}</ol>`:''}
+ <div class="wfoot"><div class="acts el"><button class="btn" data-act="elback">Cancel</button>${e.route.length>1?'<button class="btn danger" data-act="edidel">Remove directions</button>':''}</div><button class="btn pri" data-act="edisave"${!ok||ed.busy?' disabled':''}>${ed.busy?'Saving…':'Save directions'}</button></div></div>`}
+function planTap(e,el){if(!ed||ed.busy)return;const q=el.getBoundingClientRect(),pt=[clamp((e.clientX-q.left)/q.width*1000,0,1000),clamp((e.clientY-q.top)/q.height*1000,0,1000)].map(Math.round);
+ if(view.n==='pln'){const f=document.querySelector('form[data-form=plan]');ed.name=f.name.value;ed.sname=f.sname.value;ed.start=pt}else if(ed.hand)ed.pts=[...(ed.pts.length?ed.pts:[plans[ed.plan].start]),pt].slice(0,60);
+ else{const r=autoRoute(plans[ed.plan],pt);if(r.length<2)return toast('That is the starting point. Tap the room.');ed.pts=r}render()}
+async function ediSave(clear){const n=ed;if(!n||n.busy||!hd())return;n.busy=true;const o=clear?{plan:'',route:''}:{plan:n.plan,route:ptsStr(n.pts)};soft();try{await Store.upd('electives/'+n.id,o);if(els[n.id])Object.assign(els[n.id],{plan:o.plan,route:parsePts(o.route)});if(ed!==n)return;ed=null;view={n:'el',id:n.id};render();scrollTo(0,0);toast(clear?'Directions removed':'Directions saved')}catch(e){elFail(e)}}
+const ELPAGE={els:elsHTML,el:elHTML,eed:eedHTML,epl:eplHTML,pln:plnHTML,edi:ediHTML};
+function elPage(){const need=['eed','pln','edi'].includes(view.n),core=need||view.n==='epl';
+ if(core&&!hd()||need&&!ed||view.n==='el'&&!els[view.id]||view.n==='pln'&&!plans[view.id]||view.n==='edi'&&!(els[view.id]&&plans[ed.plan])){ed=null;view={n:'els'};bar()}
+ $('#view').innerHTML=ELPAGE[view.n]();if(view.n==='el')elPatch()}
 
 /* ---------- dialogs: one shared resolver, one modal at a time ---------- */
 let dres=null;
@@ -1293,7 +1455,31 @@ document.addEventListener('click',async e=>{if(e.target.tagName==='DIALOG'){cons
  const a=e.target.closest('[data-act]');if(!a)return;const d=a.dataset;
  switch(d.act){
   case 'ses':openSes(d.id);break;
-  case 'home':goHome();break;
+  case 'home':ed=null;goHome();break;
+  case 'els':ed=null;view={n:'els'};render();scrollTo(0,0);break;
+  case 'el':view={n:'el',id:d.id};render();scrollTo(0,0);break;
+  case 'elp':elTap(view.id,1);break;
+  case 'elm':elTap(view.id,-1);break;
+  case 'elnew':if(hd()){ed={nid:uid(),name:'',room:'',max:30};view={n:'eed'};render();scrollTo(0,0);$('#in-en').focus()}break;
+  case 'eled':if(hd()&&els[view.id]){const x=els[view.id];ed={id:x.id,name:x.name,room:x.room,max:x.max};view={n:'eed',id:x.id};render();scrollTo(0,0)}break;
+  case 'emax':{const x=$('#in-em');x.value=ed.max=clamp((Math.round(+x.value)||0)+ +d.d,1,9999);break}
+  case 'elback':{const id=ed&&ed.id;ed=null;view=id?{n:'el',id}:{n:'els'};render();scrollTo(0,0);break}
+  case 'eldel':elDel();break;
+  case 'elreset':elZero(elList());break;
+  case 'elzero':if(els[view.id])elZero([els[view.id]]);break;
+  case 'epl':if(hd()){ed=null;view={n:'epl'};render();scrollTo(0,0)}break;
+  case 'pln':plnOpen(d.id);break;
+  case 'plndel':plnDel();break;
+  case 'plantap':planTap(e,e.target.closest('.plan'));break;
+  case 'edi':ediOpen(view.id);break;
+  case 'ediplan':if(plans[d.id]&&!ed.busy){ed.plan=d.id;ed.pts=[];render()}break;
+  case 'edihand':ed.hand=!ed.hand;ed.pts=[];render();break;
+  case 'ediundo':ed.pts=ed.pts.length>2?ed.pts.slice(0,-1):[];render();break;
+  case 'edisave':ediSave();break;
+  case 'edidel':ediSave(true);break;
+  case 'notice':if(hd())Store.put('notices/now',{min:+d.m,at:Date.now(),by:me}).then(()=>toast('Sent to every usher: '+minT(+d.m).toLowerCase()),callFail);break;
+  case 'notback':if(hd())Store.del('notices/now').then(()=>toast('Taken back'),callFail);break;
+  case 'notok':if(notice)noticeOff=notice.at;drawCalls();break;
   case 'settings':if(view.n==='set')break;view={n:'set',from:view.n==='home'?null:view};render();scrollTo(0,0);break;
   case 'team':renaming=null;view={n:'team',k:d.k,from:view};render();scrollTo(0,0);break;
   case 'unteam':view=view.from;render();scrollTo(0,0);break;
@@ -1375,6 +1561,8 @@ document.addEventListener('submit',e=>{e.preventDefault();const f=e.target,k=f.d
  if(f.dataset.form==='counts'){const o={};['L','C','R'].forEach(s=>{o[s]=rep(clamp(parseInt(f[s+'n'].value,10)||1,1,40),clamp(parseInt(f[s+'c'].value,10)||0,0,40))});wizRows(o,'counts',false)}
  else if(f.dataset.form==='finish')finish(f);
  else if(f.dataset.form==='floor2'){const o={};UPS.forEach(s=>o[s]=rep(clamp(parseInt(f[s+'n'].value,10)||0,0,40),clamp(parseInt(f[s+'c'].value,10)||0,0,40)));if(!seatsIn(o)){$('#fl2e').hidden=false;return}Object.assign(nw,o);nw.add2=false;render();document.querySelectorAll('.flhd')[1].scrollIntoView()}
+ else if(f.dataset.form==='elective')elSave(f);
+ else if(f.dataset.form==='plan')plnSave(f);
  else if(f.dataset.form==='lay')saveLay();
  else if(f.dataset.form==='pwd')pwSubmit(f);
  else if(f.dataset.form==='renses'){const n=txt(f.n.value);if(!n||!hd())return;closeDlg($('#rens'),null);Store.updSes(f.dataset.sid,{name:n}).then(()=>toast('Renamed'),wfail)}
@@ -1384,9 +1572,10 @@ document.addEventListener('submit',e=>{e.preventDefault();const f=e.target,k=f.d
   if(lists[k].includes(n))return toast(n+' is already in the list');
   Store.editList(k,addN(n)).then(()=>{toast(n+' added');const i=$('#in-'+k);if(i&&i.value===raw){i.value='';i.focus()}},wfail)}});
 // keep what is typed in the wizard so any re-render puts it back
-document.addEventListener('input',e=>{const t=e.target,pf=t.dataset.pf;if(pf){const it=ppl&&!ppl.busy&&ppl.items&&ppl.items[+t.dataset.x];if(it){it[pf]=pf==='row'?parseInt(t.value,10)||0:t.value;if(pf!=='name')it.sug=it.dated=false;pplSync()}return}const f=t.form&&t.form.dataset.form;if(nw&&t.dataset.fl){nw[t.dataset.fl]=t.value;return}if(!nw||!t.name)return;if(f==='counts'||f==='floor2')nw.cnt[t.name]=t.value;else if(f==='finish'||f==='lay')nw[t.name]=t.type==='checkbox'?t.checked:t.value});
+document.addEventListener('input',e=>{const t=e.target,pf=t.dataset.pf;if(pf){const it=ppl&&!ppl.busy&&ppl.items&&ppl.items[+t.dataset.x];if(it){it[pf]=pf==='row'?parseInt(t.value,10)||0:t.value;if(pf!=='name')it.sug=it.dated=false;pplSync()}return}const f=t.form&&t.form.dataset.form;if(ed&&(f==='elective'||f==='plan')){ed[t.name]=t.value;return}if(nw&&t.dataset.fl){nw[t.dataset.fl]=t.value;return}if(!nw||!t.name)return;if(f==='counts'||f==='floor2')nw.cnt[t.name]=t.value;else if(f==='finish'||f==='lay')nw[t.name]=t.type==='checkbox'?t.checked:t.value});
 document.addEventListener('change',async e=>{const t=e.target,f=t.files&&t.files[0];if(t.dataset.perm!==undefined)return setPerm(t.dataset.perm,t.value==='core');if(!f)return;
  if(t.dataset.in==='photo')onPhoto(f);
+ else if(t.dataset.in==='plan')planAdd(f);
  else if(t.dataset.in==='people')pplFile(f);
  else if(t.dataset.in==='wall'){toast('Uploading wallpaper…');try{await Store.addWall(await shrink(f));toast('Wallpaper added')}catch(er){wfail(er)}t.value=''}});
 document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.classList&&e.target.classList.contains('blk')){e.preventDefault();e.target.dispatchEvent(new MouseEvent('click',{bubbles:true}))}});
@@ -1415,7 +1604,7 @@ function sim(){const b=$('#simbtn');if(simT){stopSim();b.textContent='Simulate o
 render();
 bt=setTimeout(toDemo,10000);
 (async()=>{if(!await Store.init())return toDemo();if(mode==='demo')return;mode='live';
- me=Store.me();boxLoad();const r=await Store.roles();if(mode==='demo')return;head=r.head;ro=r.write===false;startHome();render()})().catch(()=>toDemo());
+ me=Store.me();boxLoad();elLoad();const r=await Store.roles();if(mode==='demo')return;head=r.head;ro=r.write===false;startHome();render()})().catch(()=>toDemo());
 </script>
 </body>
 </html>

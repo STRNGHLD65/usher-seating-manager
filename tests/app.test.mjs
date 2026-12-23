@@ -89,7 +89,7 @@ class World {
   async op(page, op, path, data) {
     const { role, uid } = page.who;
     const mine = path.startsWith(`data/users/${uid}/`);
-    if (page.noWifi && op !== 'list' && path.startsWith('seats/')) return { err: 'unavailable' }; // no wifi for this usher
+    if (page.noWifi && op !== 'list' && /^(seats|elcounts)\//.test(path)) return { err: 'unavailable' }; // no wifi for this usher
     if (op === 'get' || op === 'list') {
       if (hidden(role, path)) return { err: 'invalid_argument' };
       if (op === 'get') return { v: this.get(path) };
@@ -99,7 +99,7 @@ class World {
     if (page.delay) await sleep(page.delay);
     const f = this.fails.find(f => f.times > 0 && path.startsWith(f.prefix));
     if (f) { f.times--; return { err: f.code }; }
-    const allowed = role === 'leader' ? !path.startsWith('data/') || mine : role === 'usher' && (/^(seats|wallpapers)\//.test(path) || mine);
+    const allowed = role === 'leader' ? !path.startsWith('data/') || mine : role === 'usher' && (/^(seats|wallpapers|elcounts)\//.test(path) || mine);
     if (!allowed) return { err: 'invalid_argument' };
     const old = this.get(path);
     const next = op === 'delete' ? null : op === 'update' ? { ...old, ...data } : data;
@@ -560,6 +560,57 @@ test('second floor: saved layouts, new sessions, special seats, release and Peop
   const n = w.get(w.paths('sessions/').find(k => k !== 'sessions/s1')); assert.deepEqual([n.C2, n.f2, n.spec], ['4,4', 'Gallery', 'C2_0_0:w']);
 }));
 
+const EL = { 'electives/e1': { name: 'Test Prayer', room: 'Room 1', max: 5, gen: 0, plan: '', route: '', createdAt: 1 }, 'electives/e2': { name: 'Test Music', room: 'Room 2', max: 50, gen: 0, plan: '', route: '', createdAt: 2 } };
+const num = async p => +(await p.textContent('#eln')), numIs = (p, n) => p.waitForFunction(n => document.querySelector('#eln')?.textContent === '' + n, n);
+const openEl = async (p, id = 'e1') => { await act(p, 'els'); await act(p, 'el', `[data-id="${id}"]`); await p.waitForFunction(() => document.querySelector('#eln')?.textContent !== '…'); };
+test('electives: core makes one; ushers at two doors count together; it stops at the maximum and at 0', () => w$({}, async w => {
+  const l = await w.open('leader'), a = await w.open('usher'), b = await w.open('usher'); await act(a, 'els'); assert.equal(await count(a, '[data-act=elnew],[data-act=notice],[data-act=epl]'), 0);
+  await act(l, 'els'); await act(l, 'elnew'); await l.fill('#in-en', 'Test Prayer'); await l.fill('#in-er', EVIL); await l.fill('#in-em', '5'); await act(l, 'emax', '[data-d="1"]'); await l.click('form[data-form=elective] .pri');
+  await until(() => w.paths('electives/').length === 1, 'made'); const path = w.paths('electives/')[0], id = path.split('/')[1]; assert.equal(w.get(path).max, 6);
+  await a.waitForSelector('.elc'); assert.equal(await count(a, 'img[src=x]'), 0); await act(a, 'el'); await openEl(b, id); a.delay = b.delay = 60;
+  await Promise.all([a, b].map(async p => { for (let i = 0; i < 3; i++) await act(p, 'elp'); })); await numIs(a, 6); await numIs(b, 6); assert.equal(await a.isDisabled('[data-act=elp]'), true);
+  await l.waitForFunction(() => /6 of 6/.test(document.querySelector('.elc')?.textContent)); assert.match(await l.textContent('.elc'), /Full/);
+  for (let i = 0; i < 6; i++) await act(b, 'elm'); await numIs(b, 0); await numIs(a, 0); assert.equal(await b.isDisabled('[data-act=elm]'), true); // b also takes off the people a counted in
+  await until(() => w.paths('elcounts/').length === 2 && w.paths('elcounts/').reduce((s, k) => s + w.get(k).n, 0) === 0, 'saved'); assert.ok(!JSON.stringify(w.paths('elcounts/').map(k => [k, w.get(k)])).includes(a.who.uid));
+}));
+
+test('electives: a count made offline survives a reload; a reset wins over older counts', () => w$(EL, async w => {
+  const p = await w.open('usher'), l = await w.open('leader'); await openEl(p); p.noWifi = true; await act(p, 'elp'); await act(p, 'elp'); await numIs(p, 2); await sleep(1300); assert.equal(w.paths('elcounts/').length, 0);
+  await p.reload(); await openEl(p); await numIs(p, 2); p.noWifi = false; await online(p); await until(() => w.paths('elcounts/').length === 1 && w.get(w.paths('elcounts/')[0]).n === 2, 'sent'); await act(p, 'elp'); await numIs(p, 3); await until(() => w.get(w.paths('elcounts/')[0])?.n === 3, 'third');
+  p.noWifi = true; await act(p, 'elp'); await numIs(p, 4); await act(l, 'els'); await act(l, 'elreset'); await act(l, 'ayes'); await numIs(p, 0); p.noWifi = false; await online(p); await sleep(300); await numIs(p, 0);
+  await act(p, 'elp'); await numIs(p, 1); await l.waitForFunction(() => /1 of 5/.test(document.querySelector('[data-id=e1]')?.textContent));
+}));
+
+test('electives: edit, delete, view only, odd data', () => w$({ ...EL, 'elcounts/x-1': { e: 'e1', g: 0, n: 'evil' }, 'elcounts/x-2': { e: 'e1', g: 0, n: -3 }, 'elcounts/x-3': { e: 'e2', g: 0, n: 60 }, 'plans/bad': { asset: '../x', w: 'q' } }, async w => {
+  const l = await w.open('leader'), v = await w.open('viewer'), u = await w.open('usher'); await openEl(v); assert.equal(await num(v), 0); assert.equal(await v.isDisabled('[data-act=elp]'), true);
+  await openEl(u, 'e2'); assert.match(await u.textContent('#elof'), /10 people over/); await act(u, 'els'); await act(u, 'el', '[data-id=e1]'); await act(u, 'elp'); await numIs(u, 1);
+  await openEl(l); await act(l, 'eled'); await l.fill('#in-em', '1'); await l.click('form[data-form=elective] .pri'); await until(() => w.get('electives/e1').max === 1, 'saved'); await u.waitForFunction(() => /of 1 · Full/.test(document.querySelector('#elof').textContent));
+  await act(l, 'eled'); await act(l, 'eldel'); await act(l, 'ayes'); await until(() => !w.get('electives/e1'), 'deleted'); await u.waitForSelector('#elist'); await until(() => !w.paths('elcounts/').some(k => w.get(k).e === 'e1' && Number.isFinite(w.get(k).n)), 'counts go too');
+}));
+
+test('time left: every usher sees it on any page and it counts down; only core can send or take back', () => w$({ ...SES, ...EL }, async w => {
+  const l = await w.open('leader'), u = await w.open('usher'), v = await w.open('viewer'); await openSes(u); await act(l, 'els'); await act(l, 'notice', '[data-m="10"]');
+  for (const p of [u, v]) await p.waitForFunction(() => /10 minutes left/.test(document.querySelector('.call.time')?.textContent)); assert.equal(await count(u, '[data-act=notback]'), 0);
+  await u.evaluate(() => { notice.end -= 5 * 6e4; drawCalls(); }); assert.match(await u.textContent('.call.time'), /5 minutes left/); await u.evaluate(() => { notice.end -= 5 * 6e4; drawCalls(); }); assert.match(await u.textContent('.call.time'), /Time’s up/);
+  await act(u, 'notok'); await until(async () => await count(u, '.call.time') === 0, 'dismissed'); await act(l, 'notice', '[data-m="5"]'); await u.waitForFunction(() => /5 minutes left/.test(document.querySelector('.call.time')?.textContent));
+  await act(l, 'notback'); await until(async () => await count(u, '.call.time') === 0, 'taken back'); assert.equal(w.get('notices/now'), undefined);
+  w.data.set('notices/now', { min: 5, at: Date.now() - 36e5, by: 'x' }); const n = await w.open('usher'); await n.waitForSelector('#slist'); await sleep(150); assert.equal(await count(n, '.call.time'), 0); // an hour old
+}));
+
+const planPng = async p => Buffer.from((await p.evaluate(() => { const c = document.createElement('canvas'); c.width = 800; c.height = 600; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 800, 600); x.lineWidth = 4; x.strokeRect(10, 10, 780, 580); x.beginPath(); x.moveTo(400, 10); x.lineTo(400, 450); x.stroke(); x.fillStyle = '#000'; x.font = '24px sans-serif'; x.fillText('Room 1', 560, 90); return c.toDataURL(); })).split(',')[1], 'base64');
+test('floor plan: upload, start point, the way goes round the wall, ushers see glowing steps; by hand; moving the start redraws', () => w$(EL, async w => {
+  const l = await w.open('leader'), u = await w.open('usher'), at = async (x, y) => { const b = await l.locator('.plan').boundingBox(); await l.locator('.plan').click({ position: { x: b.width * x, y: b.height * y } }); };
+  await openEl(l); await act(l, 'edi'); await toastIs(l, 'First add a floor plan'); await act(l, 'els'); await act(l, 'epl'); await upload(l, 'level_1.png', await planPng(l), '#plpic'); await l.waitForSelector('form[data-form=plan]'); assert.equal(await l.inputValue('#in-pn'), 'level 1');
+  await l.fill('#in-ps', 'Test doors'); await at(.25, .2); assert.equal(await l.inputValue('#in-ps'), 'Test doors'); await l.click('form[data-form=plan] .pri'); const plan = w.paths('plans/')[0]; await until(() => w.get(plan)?.start, 'plan'); await l.waitForSelector('[data-act=pln]');
+  await openEl(l); await act(l, 'edi'); await at(.75, .3); await l.waitForSelector('.g1'); await act(l, 'edisave'); await until(() => w.get('electives/e1').route, 'route');
+  const route = () => w.get('electives/e1').route.split(' ').map(x => x.split(',').map(Number)), ok = P => P.slice(1).every(([x, y], i) => { const [a, b] = P[i]; return (a - 500) * (x - 500) > 0 || Math.min(b, y) > 750; });
+  assert.ok(ok(route()), 'goes round the wall: ' + route()); assert.equal(route().length, 4);
+  await openEl(u); await u.waitForSelector('.dir .g1'); assert.deepEqual(await u.locator('.dirs li').allTextContents(), ['Start at Test doors. Walk towards the bottom of the plan.', 'Turn left.', 'Turn left.', 'Go straight on to Room 1.']);
+  await act(l, 'els'); await act(l, 'epl'); await act(l, 'pln'); await at(.1, .5); await l.click('form[data-form=plan] .pri'); await until(() => route()[0][0] < 120, 'redrawn'); assert.ok(ok(route())); await l.waitForSelector('[data-act=pln]');
+  await openEl(l); await act(l, 'edi'); await act(l, 'edihand'); await at(.1, .9); await at(.9, .9); await at(.9, .2); await act(l, 'ediundo'); await act(l, 'edisave'); await until(() => route().length === 3, 'by hand'); await u.waitForFunction(() => document.querySelectorAll('.dirs li').length === 3);
+  await act(l, 'els'); await act(l, 'epl'); await act(l, 'pln'); await act(l, 'plndel'); assert.match(await l.textContent('#askm'), /1 elective will lose their|will lose/); await act(l, 'ayes'); await until(() => !w.get(plan), 'gone'); await until(async () => await count(u, '.dir') === 0, 'no directions');
+}));
+
 test('two core adding names or team members at once: both are kept; a rename follows into the team', () => w$({ ...SES, 'rosters/s1/p/A1': { names: ['Test Alpha'] } }, async w => {
   const p = await w.open('leader'), o = await w.open('leader', { core: 'Test Sup' }); for (const x of [p, o]) x.delay = 400;
   const all = () => w.get('lists/all').names, add = async (x, n) => { await act(x, 'settings'); await x.click('[data-act=team]:not([data-k])'); await x.fill('#in-all', n); await x.press('#in-all', 'Enter'); };
@@ -719,7 +770,7 @@ test('demo (file://, no window.claude): banner, seeded sessions, seat marking wo
 }));
 
 /* ---------- login, People Work, Edit layout ---------- */
-const upload = (p, name, body) => p.setInputFiles('#plfile', { name, mimeType: /png$/.test(name) ? 'image/png' : 'application/octet-stream', buffer: Buffer.from(body) });
+const upload = (p, name, body, sel = '#plfile') => p.setInputFiles(sel, { name, mimeType: /png$/.test(name) ? 'image/png' : 'application/octet-stream', buffer: Buffer.from(body) });
 const pwText = (p, re) => p.waitForFunction(s => new RegExp(s).test(document.querySelector('#pwde').textContent), re.source);
 const pick = async (p, n) => { await act(p, 'me'); await p.fill('#pickq', n); await act(p, 'pname', `[data-n="${n}"]`); };
 const logIn = async (p, pw = PW) => { await p.fill('#pwd input[name=pw]', pw); await p.click('#pwdok'); };
@@ -954,6 +1005,8 @@ for (const size of [[375, 812], [820, 1180], [1440, 900]]) for (const role of ['
       await act(p, 'settings'); await act(p, 'chpw'); await look('change password'); await act(p, 'pwdx'); await act(p, 'unset');
     }
     await p.click('.ph[data-k="F1"]'); await look('position dialog'); await act(p, 'pclose');
+    { const back = await p.evaluate(() => { els.t1 = cleanEl({ name: 'Test elective with an extraordinarily long fake name', room: 'A long room name on the second floor', max: 9999 }, 't1'); elsOK = ecOK = true; return cur.id; }); for (const [v, n] of [['els', 'electives'], ['el', 'elective'], ...(role === 'leader' ? [['epl', 'plans']] : [])]) { await p.evaluate(v => { view = { n: v, id: 't1' }; render(); }, v); await look(n); }
+      if (role === 'leader') { await act(p, 'els'); await act(p, 'elnew'); await look('new elective'); } await p.evaluate(() => { notice = { min: 10, at: 1, by: 'x', end: Date.now() + 6e5 }; ed = null; view = { n: 'ses' }; render(); }); await look('time notice'); await act(p, 'notok'); await p.waitForSelector('#ov svg'); assert.equal(back, 's1'); }
     await openSec(p, 'R');
     if (await count(p, '#pick[open]')) { await look('picker'); await act(p, 'pskip'); }
     await look('section');

@@ -525,6 +525,41 @@ test('special seats follow the layout, and go to the next session with the same 
   await act(p, 'editlay'); await act(p, 'adj', '[data-k="L"][data-r="0"][data-d="-1"]'); await p.click('form[data-form=lay] .pri'); await until(() => w.get('sessions/s1').L === '3,4', 'saved'); assert.equal(w.get('sessions/s1').spec, 'C_0_0:w');
 }));
 
+const TWO = { ...SES, 'sessions/s1': { ...SES['sessions/s1'], L2: '3', C2: '4,4', R2: '', f1: 'Main hall', f2: 'Gallery' } };
+test('second floor: add it with names and rows, rename it later, remove it with a warning', () => w$(SES, async w => {
+  const p = await w.open('leader'), u = await w.open('usher'); await openSes(p); await openSes(u); assert.equal(await count(u, '.flr'), 0);
+  const doc = () => w.get('sessions/s1'), save = () => p.click('form[data-form=lay] .pri');
+  await act(p, 'editlay'); await act(p, 'add2'); await p.fill('#in-f1', 'Main hall'); await p.fill('#in-f2', EVIL.slice(0, 30));
+  for (const [k, v] of Object.entries({ L2n: 1, L2c: 3, C2n: 2, C2c: 4, R2n: 0, R2c: 9 })) await p.fill(`input[name=${k}]`, String(v));
+  await p.click('form[data-form=floor2] .pri'); assert.equal(await p.textContent('#ntot'), '36'); await act(p, 'adj', '[data-k="C2"][data-r="1"][data-d="1"]'); await save();
+  await until(() => doc().C2 === '4,5', 'saved'); assert.deepEqual([doc().L, doc().L2, doc().R2, doc().f1], ['4,4', '3', '', 'Main hall']);
+  await u.waitForFunction(() => document.querySelectorAll('.flr').length === 2); assert.match(await u.textContent('.flr[data-up="1"] h2'), /12 free/); assert.equal(await count(u, 'img[src=x]'), 0); assert.equal(await count(u, '.blk[data-sec="R2"]'), 0);
+  await act(p, 'editlay'); await p.fill('#in-f2', 'Gallery'); await save(); await until(() => doc().f2 === 'Gallery', 'renamed'); await u.waitForFunction(() => /Gallery/.test(document.querySelector('.flr[data-up="1"] h2').textContent));
+  await openSec(u, 'L2'); await skipWho(u); assert.match(await u.textContent('#bar'), /Gallery · Left/); await u.click(seat('L2', 0, 2)); await until(() => w.get('seats/s1/s/L2_0_2')?.st === 1, 'marked upstairs'); assert.equal(w.get('seats/s1/s/L_0_2'), undefined);
+  await p.waitForSelector('#ov svg'); await act(p, 'editlay'); await act(p, 'del2'); await act(p, 'ayes'); await save(); assert.match(await p.textContent('#askm'), /1 taken or reserved seat would/); await act(p, 'ayes');
+  await until(() => doc().L2 === '' && doc().f2 === '' && !w.paths('seats/s1/s').length, 'removed with its marks'); await u.waitForFunction(() => document.querySelector('#ov svg') && !document.querySelector('.flr')); // the usher inside that section goes back to the overview
+}));
+
+test('second floor: find seats fills the first floor first and can search one floor; rows, calls and offline marks work', () => w$(TWO, async w => {
+  const p = await w.open('usher'), o = await w.open('usher'); await openSes(p); await openSes(o); await act(p, 'find'); assert.match(await p.textContent('.result'), /Main hall · Centre/);
+  await act(p, 'ffl', '[data-t="2"]'); assert.match(await p.textContent('.result'), /Gallery · Centre/); await act(p, 'show'); assert.equal(await count(p, '.flr[data-up="1"] .s-hl'), 3); assert.equal(await count(p, '.flr[data-up="0"] .s-hl'), 0);
+  const c = await p.evaluate(() => cands(1).map(m => m.id)); assert.ok(c.lastIndexOf('L') < c.indexOf('C2'));
+  await act(p, 'left'); assert.equal(await count(p, '.left'), 2); assert.equal(await p.locator('.left').nth(1).locator('tbody td').count(), 4); await act(p, 'back');
+  await act(p, 'call'); await act(p, 'callat', '[data-k="C2"]'); await act(p, 'callsend', '[data-k="run"]'); await o.waitForFunction(() => /Runner needed: Gallery · Centre/.test(document.querySelector('#calls').textContent));
+  await openSec(p, 'C2'); await skipWho(p); p.noWifi = true; await p.click(seat('C2', 1, 0)); await until(async () => await boxed(p) === 1, 'kept'); await p.reload(); await p.waitForSelector('#ov svg'); p.noWifi = false; await online(p); await until(() => w.get('seats/s1/s/C2_1_0')?.st === 1, 'sent');
+}));
+
+test('second floor: saved layouts, new sessions, special seats, release and People Work', () => w$({ ...TWO, ...RSV('L2', 0, 0, 'Test Guest') }, async w => {
+  const p = await w.open('leader'); await openSes(p); await openSec(p, 'C2'); await skipWho(p).catch(() => {}); await act(p, 'spmode'); await p.click(seat('C2', 0, 0)); await until(() => w.get('sessions/s1').spec === 'C2_0_0:w', 'special'); await act(p, 'back');
+  await act(p, 'release'); await act(p, 'ayes'); await until(() => w.get('sessions/s1').released === 'L2_0_0', 'released');
+  await act(p, 'people'); await upload(p, 'x.csv', 'Name,Floor,Section,Row,Seats\nTest One,Gallery,Centre,2,1-2\nTest Two,,Upstairs left,1,2\nTest Three,1,Left,1,1\nTest Four,Second floor,Right,1,1'); await p.waitForSelector('.prow');
+  assert.deepEqual(await p.evaluate(() => ppl.items.map(i => i.sec)), ['C2', 'L2', 'L', 'R2']); assert.match(await status(p, 3), /Choose a section/);
+  await act(p, 'pplsave'); await until(() => w.paths('reservations/').length === 5, 'reserved'); assert.ok(w.get('reservations/s1/s/C2_1_1')); await act(p, 'pplx');
+  await act(p, 'editlay'); await p.check('input[name=save]'); await p.click('form[data-form=lay] .pri'); await until(() => w.paths('layouts/').length === 1, 'layout'); await p.waitForSelector('#ov svg'); await act(p, 'home');
+  await act(p, 'new'); await act(p, 'uselay', `[data-id="${w.paths('layouts/')[0].split('/')[1]}"]`); assert.equal(await p.inputValue('#in-f2'), 'Gallery'); await act(p, 'wnext'); await p.click('form[data-form=finish] .btn.pri'); await p.waitForSelector('.flr');
+  const n = w.get(w.paths('sessions/').find(k => k !== 'sessions/s1')); assert.deepEqual([n.C2, n.f2, n.spec], ['4,4', 'Gallery', 'C2_0_0:w']);
+}));
+
 test('two core adding names or team members at once: both are kept; a rename follows into the team', () => w$({ ...SES, 'rosters/s1/p/A1': { names: ['Test Alpha'] } }, async w => {
   const p = await w.open('leader'), o = await w.open('leader', { core: 'Test Sup' }); for (const x of [p, o]) x.delay = 400;
   const all = () => w.get('lists/all').names, add = async (x, n) => { await act(x, 'settings'); await x.click('[data-act=team]:not([data-k])'); await x.fill('#in-all', n); await x.press('#in-all', 'Enter'); };
@@ -923,7 +958,9 @@ for (const size of [[375, 812], [820, 1180], [1440, 900]]) for (const role of ['
     if (await count(p, '#pick[open]')) { await look('picker'); await act(p, 'pskip'); }
     await look('section');
     await p.click(seat('R', 0, 0)); await look('section with toast');
-    await act(p, 'back'); await act(p, 'left'); await look('seats left'); await act(p, 'back');
+    await act(p, 'back');
+    if (role === 'leader') { await act(p, 'editlay'); await act(p, 'add2'); await look('add floor'); await p.click('form[data-form=floor2] .pri'); await look('two-floor editor'); await p.click('form[data-form=lay] .pri'); await p.waitForSelector('.flr'); await look('two floors'); }
+    await act(p, 'left'); await look('seats left'); await act(p, 'back');
     if (await count(p, '[data-act=call]')) { await act(p, 'call'); await look('call dialog'); await act(p, 'callsend', '[data-k="run"]'); await p.waitForSelector('.call'); await look('call shown'); }
     await act(p, 'find'); await look('find');
     assert.equal(bad.length, 0, '\n    ' + bad.join('\n    '));

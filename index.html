@@ -84,7 +84,7 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:var(--t-cap);color:
 .ov svg{display:block;width:100%;height:auto;max-height:max(320px,calc(100vh - 240px));max-height:max(320px,calc(100dvh - 240px))}
 .blk{cursor:pointer;outline:none;-webkit-tap-highlight-color:transparent}.blk .hit{fill:transparent;stroke:transparent;transition:.15s}
 .blk:focus-visible .hit{fill:rgba(79,140,255,.07);stroke:rgba(79,140,255,.55)}
-.s-rsv{fill:var(--amber)}.s-free{fill:var(--blue)}.s-taken{fill:var(--taken)}.s-hl{stroke:var(--green);stroke-width:1.6;fill:var(--green)}
+.s-sp{fill:#a9c7ff}.s-blk{fill:none;stroke:#5a667a;stroke-width:1}.s-rsv{fill:var(--amber)}.s-free{fill:var(--blue)}.s-taken{fill:var(--taken)}.s-hl{stroke:var(--green);stroke-width:1.6;fill:var(--green)}
 .tip{text-align:center;font-size:var(--t-cap);color:var(--muted);margin:2px 0 14px}
 /* roster */
 .ros{border-top:1px solid var(--line);padding-top:16px}
@@ -105,6 +105,19 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:var(--t-cap);color:
 .cx{min-width:44px;color:var(--muted);margin-left:-8px}
 .btn.add{width:100%;border-style:dashed;background:none}
 .chips li.none{min-height:28px}
+/* actions under the map and above a section's seats */
+.acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:0 0 16px}.acts:empty{display:none}
+.acts.sec{justify-content:flex-start;padding:12px 16px 0}.acts p{flex-basis:100%;margin:0;font-size:var(--t-cap);color:var(--muted)}
+/* calls for help: in the sticky top, so they are seen wherever the usher is */
+.call{display:flex;flex-wrap:wrap;align-items:center;gap:8px;max-width:1100px;margin:0 auto 8px;padding:8px 16px;background:rgba(245,184,61,.14);border-top:1px solid rgba(245,184,61,.4);border-bottom:1px solid rgba(245,184,61,.4)}
+.call div{flex:1 1 170px;min-width:0}.call b{color:var(--amber);font-size:1.25rem;line-height:1.2;display:block}.call small{font-size:var(--t-cap);color:var(--text)}
+#calld .acts{justify-content:flex-start;padding:6px 0 14px}
+/* seats left by row */
+.left{width:100%;max-width:620px;margin:8px auto 0;border-collapse:collapse;table-layout:fixed;font-variant-numeric:lining-nums tabular-nums}
+.left th,.left td{padding:8px 4px;text-align:center;border-bottom:1px solid var(--line);vertical-align:middle;font-weight:400}
+.left th:first-child{width:52px;color:var(--muted);font-size:var(--t-cap)}
+.left thead .btn{width:100%;flex-direction:column;gap:0}.left small{display:block;font-size:var(--t-cap);line-height:1.2;color:var(--muted)}
+.left td b{font-size:1.4375rem;line-height:1.1}.left td.full{color:var(--muted)}
 /* section */
 .summary{display:flex;align-items:baseline;gap:10px;padding:14px 16px 4px}
 .summary b{font-size:2.5rem;line-height:1;letter-spacing:-.01em}
@@ -120,6 +133,8 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:var(--t-cap);color:
 .seat b{position:absolute;inset:0 0 22% 0;display:flex;align-items:center;justify-content:center;font-size:1.0625rem;letter-spacing:0;color:#06101f;pointer-events:none}
 .seat:active{transform:scale(.92)}.seat:disabled{cursor:default}
 .seat.rsv{color:var(--amber)}.seat.rsv b{color:#06101f}
+.seat.sp{color:#a9c7ff}.seat[data-sp]::after{position:absolute;left:0;right:0;bottom:6%;text-align:center;font-size:.8125rem;line-height:1;color:#06101f;pointer-events:none}.seat[data-sp=w]::after{content:'W'}.seat[data-sp=f]::after{content:'F'}
+.seat.t[data-sp]::after{color:#a3adbd}.seat.blkd{color:#1a212d}.seat.blkd svg{stroke:#5a667a;stroke-width:1.2}.seat.blkd b{color:var(--muted)}
 .seat.t{color:var(--taken)}.seat.t b{color:#7a8599;font-size:var(--t-cap)}
 .seat.p{opacity:.55;outline:2px dashed #fff;outline-offset:-2px}
 .seat.o{outline:2px solid var(--amber);outline-offset:1px}
@@ -230,8 +245,9 @@ dialog h2{font-size:1.625rem}
   <div class="banner" id="banner" hidden>Demo mode: nothing is saved</div>
   <div class="bar" id="bar"></div>
   <div class="tools" id="tools"></div>
+  <div id="calls" aria-live="polite"></div>
   </div>
-  <div class="legend" id="legend" hidden><span><i style="background:var(--blue)"></i>Free</span><span><i style="background:var(--taken)"></i>Taken</span><span><i style="background:transparent;border:2px dashed #fff;opacity:.7"></i>Sending</span><span><i style="background:transparent;border:2px solid var(--amber)"></i>Changed by another usher</span><span><i style="background:var(--amber)"></i>Reserved</span><span><i style="background:var(--green)"></i>Suggested seats</span></div>
+  <div class="legend" id="legend" hidden><span><i style="background:var(--blue)"></i>Free</span><span><i style="background:var(--taken)"></i>Taken</span><span><i style="background:transparent;border:2px dashed #fff;opacity:.7"></i>Sending</span><span><i style="background:transparent;border:2px solid var(--amber)"></i>Changed by another usher</span><span><i style="background:var(--amber)"></i>Reserved</span><span><i style="background:var(--green)"></i>Suggested seats</span><span class="lsp" hidden><i style="background:#a9c7ff"></i>Wheelchair (W) or family (F)</span><span class="lsp" hidden><i style="border:1px solid #5a667a"></i>Blocked</span></div>
   <div class="note" id="note"></div>
   <main class="view" id="view"></main>
   <div class="toast" id="toast" role="status"><span id="tmsg"></span><button id="tundo" data-act="undo">Undo</button></div>
@@ -239,6 +255,7 @@ dialog h2{font-size:1.625rem}
 </div>
 <dialog id="pick" aria-labelledby="pickt"><h2 id="pickt"></h2><p id="picks" class="muted"></p><label class="f" for="pickq">Type a few letters to filter</label><input id="pickq" type="search" autocomplete="off" spellcheck="false"><div id="pickl" class="plist"></div><div class="dfoot"><button class="btn" data-act="pskip" id="pskip">Skip for now</button><button class="btn" data-act="pcancel">Cancel</button></div></dialog>
 <dialog id="ask" aria-labelledby="askm"><p id="askm"></p><div class="dfoot"><button class="btn" data-act="ano">Cancel</button><button class="btn danger" data-act="ayes" id="askok">Remove</button></div></dialog>
+<dialog id="calld" aria-labelledby="calldt"><button class="btn dx" data-act="callx" aria-label="Close">✕</button><h2 id="calldt">Call for help</h2><p class="muted">Every usher with this gathering open on their screen sees it.</p><div id="calldb"></div></dialog>
 <dialog id="posd" aria-label="Position duties"><button class="btn dx" data-act="pclose" aria-label="Close">✕</button><div id="posb"></div></dialog>
 <dialog id="pwd" aria-labelledby="pwdt"><form data-form="pwd"><h2 id="pwdt"></h2><p id="pwdm" class="muted"></p><div id="pwdf"></div><p class="warn" id="pwde" role="alert" hidden></p><div class="dfoot"><button type="button" class="btn" data-act="pwdx">Cancel</button><button class="btn pri" id="pwdok"></button></div></form></dialog>
 <dialog id="rens" aria-labelledby="renst"><form data-form="renses"><h2 id="renst">Rename session</h2><label class="f">Session name<input name="n" maxlength="60" autocomplete="off" required></label><div class="dfoot"><button type="button" class="btn" data-act="delses" style="margin-right:auto">Delete session</button><button type="button" class="btn" data-act="rensx">Cancel</button><button class="btn pri">Save</button></div></form></dialog>
@@ -362,7 +379,12 @@ function parseSec(s){const t=typeof s==='string'?s.slice(0,400):'',rows=t.split(
 const secStr=rows=>rows.map(r=>Array.isArray(r)?r.join('+'):r).join(',');
 const DATE=/^\d{4}-\d\d-\d\d$/,ASSET=/^[\w-]{1,200}$/;
 const cleanLay=(d,id)=>({id,name:txt(d.name)||'Untitled layout',L:parseSec(d.L),C:parseSec(d.C),R:parseSec(d.R),createdAt:+d.createdAt||0});
-const cleanSes=(d,id)=>Object.assign(cleanLay(d,id),{name:txt(d.name)||'Untitled session',date:DATE.test(d.date)?d.date:'',cleared:d.cleared===true,taken:+d.taken||0});
+// kept as text on the session, so one save changes every seat at once. released: "C_0_4,L_1_2"; spec: "C_0_4:w,L_1_2:b"
+const SPN={w:'Wheelchair space',f:'Family seat',b:'Blocked'};
+const parseRel=t=>new Set((typeof t==='string'?t.slice(0,2e4):'').split(',').filter(x=>/^[LCR]_\d{1,2}_\d{1,2}$/.test(x)).map(x=>x.replace(/_/g,':')));
+const parseSpec=t=>new Map((typeof t==='string'?t.slice(0,2e4):'').split(',').map(x=>/^([LCR]_\d{1,2}_\d{1,2}):([wfb])$/.exec(x)).filter(Boolean).map(m=>[m[1].replace(/_/g,':'),m[2]]));
+const relStr=a=>[...a].map(k=>k.replace(/:/g,'_')).join(','),specStr=m=>[...m].map(([k,t])=>k.replace(/:/g,'_')+':'+t).join(',');
+const cleanSes=(d,id)=>Object.assign(cleanLay(d,id),{released:parseRel(d.released),spec:parseSpec(d.spec),name:txt(d.name)||'Untitled session',date:DATE.test(d.date)?d.date:'',cleared:d.cleared===true,taken:+d.taken||0});
 const cleanWall=(d,id)=>ASSET.test(d.asset)?{id,asset:d.asset,by:d.by,at:+d.at||0}:null;
 const DEF=cleanLay({name:'Main hall (default)',L:'8,9,10,11,12,12,12,13,13,14,15,16,16,17,17,18,18,18,7,7',C:'12,12,12,12,12,12,12,12,12,12,12,12,12,12,12,5+4',R:'7,9,10,11,11,12,14,12,13,14,15,15,16,16,14,13,13,13'},'default');
 const cnt=r=>Array.isArray(r)?r[0]+r[1]:r;
@@ -580,6 +602,9 @@ const Store=(()=>{const ops={};let nq=Promise.resolve(),db,user,assets,sample,id
   // under seats/ so that every usher who can mark a seat can also hold one
   watchHolds:(sid,n,e)=>sub('seats/'+sid+'/h',n,e),
   setHold:(sid,hid,d)=>{const x=db.doc('seats/'+sid+'/h/'+hid);return d?x.set({...d,by:id}):x.delete()},
+  watchCalls:(sid,n,e)=>sub('seats/'+sid+'/c',n,e),
+  setCall:(sid,cid,d)=>retry(()=>{const x=db.doc('seats/'+sid+'/c/'+cid);return d?x.set(d):x.delete()}),
+  async getSeat(sid,s,r,i){const x=await Promise.race([db.doc('seats/'+sid+'/s/'+did(s,r,i)).get(),sleep(10000).then(()=>{throw{code:'unavailable'}})]);if(x.metadata&&x.metadata.fromCache)throw{code:'unavailable'};return x.exists?x.data():null},
   watchRes:(sid,n,e)=>sub('reservations/'+sid+'/s',n,e),
   watchNames:(sid,n,e)=>sub('resnames/'+sid+'/s',n,e),
   watchRoster:(sid,n,e)=>sub('rosters/'+sid+'/p',n,e),
@@ -588,6 +613,8 @@ const Store=(()=>{const ops={};let nq=Promise.resolve(),db,user,assets,sample,id
   async reserve(sid,s,r,i,on,named){const x=sid+'/s/'+did(s,r,i);const wipe=()=>retry(()=>db.doc('resnames/'+x).delete());if(named)await wipe();else if(!on)await wipe().catch(()=>{});
    await retry(()=>{const d=db.doc('reservations/'+x);return on?d.set({sec:s,r,i,by:id,at:Date.now()}):d.delete()})},
   setResName:(sid,s,r,i,name)=>retry(()=>db.doc('resnames/'+sid+'/s/'+did(s,r,i)).set({name})),
+  // changes the newest copy of the session, one change after another
+  editSes(sid,f){const run=nq.then(()=>retry(async()=>{const d=db.doc('sessions/'+sid),x=await d.get();if(x.exists)await d.update(f(x.data()))}));nq=run.catch(()=>{});return run},
   updSes:(sid,o)=>retry(()=>db.doc('sessions/'+sid).update(o)),
   // one complete read from the server, then stop listening
   all:p=>new Promise((res,rej)=>{let un,done=false;const stop=()=>{done=true;un&&un()};
@@ -627,15 +654,19 @@ let mode='boot',cs='w',me=null,head=false,ro=false,rmode=false,lastW=null,bt,con
 let cur=null,sesU=[],homeU=[],meName='',skipWho=false,namesOff=false,rosterOff=false,photoOK=false,shownW=null,nw=null;
 const sessions=Object.create(null),layouts=Object.create(null),walls=Object.create(null),roster=Object.create(null);
 const lists={all:[],supervisor:[],leader:[],asst:[],core:[]},LISTS=[['all','All ushers'],['supervisor','Usher Supervisor'],['leader','Usher Leader'],['asst','Asst Usher Leader'],['core','Usher Core']];
-let renaming=null;
+let renaming=null,smode='',spPend=new Map(),calls={},callAt='L';
+const INSES=['ses','sec','find','left'];
+// wheelchair, family or blocked; a change still being saved counts already
+const spec=k=>spPend.has(k)?spPend.get(k):cur&&cur.spec.get(k)||'',blk=k=>spec(k)==='b';
 const SECN={L:'Left',C:'Centre',R:'Right'};
 const nm={},np={};
 const slots=r=>{const o=[];if(Array.isArray(r)){for(let i=0;i<r[0];i++)o.push(i);o.push(-1);for(let i=0;i<r[1];i++)o.push(r[0]+i)}else for(let i=0;i<r;i++)o.push(i);return o};
-function blank(){st={};SEC.forEach(s=>{st[s.id]=s.rows.map(r=>Array(cnt(r)).fill(0))});meta={};res=new Set();pend={};undo=null;hl=new Set();recent={};lastW=null;rname={};namesReady=false;raw={s:{},r:{}};seatsOK=false;holds={}}
+function blank(){st={};SEC.forEach(s=>{st[s.id]=s.rows.map(r=>Array(cnt(r)).fill(0))});meta={};res=new Set();pend={};undo=null;hl=new Set();recent={};lastW=null;rname={};namesReady=false;raw={s:{},r:{}};seatsOK=false;holds={};calls={};smode='';spPend=new Map()}
 const key=(s,r,i)=>s+':'+r+':'+i;
-const free=id=>st[id].reduce((a,row,r)=>a+row.reduce((b,v,i)=>b+(!v&&!res.has(key(id,r,i))?1:0),0),0);
+const free=id=>st[id].reduce((a,row,r)=>a+row.reduce((b,v,i)=>b+(!v&&!res.has(key(id,r,i))&&!blk(key(id,r,i))?1:0),0),0);
 // a reserved seat that is also marked taken is a guest who has arrived: it shows as taken, and as reserved again when freed
 const nres=id=>{let n=0;res.forEach(k=>{const [s,r,i]=k.split(':');if(s===id&&!st[s][r]?.[i])n++});return n};
+const nblk=id=>st[id].reduce((a,row,r)=>a+row.filter((v,i)=>!v&&blk(key(id,r,i))).length,0);
 const rv=id=>{const n=nres(id);return n?' · '+n+' reserved':''};
 const total=id=>byId[id].rows.reduce((a,r)=>a+cnt(r),0);
 const allFree=()=>SEC.reduce((a,s)=>a+free(s.id),0),ALL=()=>SEC.reduce((a,s)=>a+total(s.id),0);
@@ -654,11 +685,11 @@ const isoLocal=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'
 const nextSunday=()=>{const d=new Date();d.setDate(d.getDate()+(7-d.getDay())%7);return isoLocal(d)};
 /* names are looked up on demand and never stored in seat docs */
 const nameP=id=>np[id]||(np[id]=Store.names([id]).then(m=>nm[id]=two(m[id]||'Someone'),()=>nm[id]='Someone').then(n=>(relabel(),n)));
-let rl;const relabel=()=>{clearTimeout(rl);rl=setTimeout(()=>{document.querySelectorAll('.seat').forEach(b=>paint(b.dataset.s,+b.dataset.r,+b.dataset.i));whoLine()},60)};
+let rl;const relabel=()=>{clearTimeout(rl);rl=setTimeout(()=>{document.querySelectorAll('.seat').forEach(b=>paint(b.dataset.s,+b.dataset.r,+b.dataset.i));whoLine();drawCalls()},60)};
 const who=id=>id===me?'you':!id?'someone':np[id]?nm[id]||'someone':(nameP(id).then(relabel),'someone');
 const ago=t=>{const s=(Date.now()-t)/1e3;return s<45?'just now':s<3600?Math.round(s/60)+' min ago':Math.round(s/3600)+' h ago'};
 function lab(s,r,i){const k=key(s,r,i),v=st[s][r][i],m=meta[k],R=res.has(k);
- return `Row ${r+1}, seat ${i+1}, ${v?'taken':R?'reserved':'free'}${R&&rname[k]?(v?', reserved':'')+' for '+rname[k]:''}`+(v&&m?`, taken by ${who(m.by)}, ${ago(m.at)}`:'')}
+ return `Row ${r+1}, seat ${i+1}, ${v?'taken':R?'reserved':blk(k)?'blocked':'free'}${spec(k)&&!blk(k)?', '+SPN[spec(k)].toLowerCase():''}${R&&rname[k]?(v?', reserved':'')+' for '+rname[k]:''}`+(v&&m?`, taken by ${who(m.by)}, ${ago(m.at)}`:'')}
 
 /* ---------- home ---------- */
 const GEAR='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
@@ -688,7 +719,7 @@ function ovSVG(){
   const s=b.s,n=s.rows.length;let g=`<g transform="rotate(${b.rot} ${b.cx} 260)">`;
   g+=`<text class="nm" x="${b.mid}" y="121" text-anchor="middle" fill="#e7ebf1">${s.name.toUpperCase()}</text><text class="ct" x="${b.mid}" y="150" text-anchor="middle" fill="#a9b3c3">${cur.cleared?'':seatsOK?free(s.id)+' free'+rv(s.id):'Loading…'}</text>`;
   s.rows.forEach((r,ri)=>{const len=slots(r).length,y=166+ri*PY,sx=b.m==='R'?b.x-len*P:b.m==='L'?b.x:b.x-len*P/2;
-   slots(r).forEach((it,j)=>{if(it<0)return;const kk=key(s.id,ri,it),c=hl.has(kk)?'s-hl':st[s.id][ri][it]?'s-taken':res.has(kk)?'s-rsv':'s-free';g+=`<rect class="${c}" x="${(sx+j*P).toFixed(1)}" y="${y}" width="${(10*k).toFixed(1)}" height="9" rx="${(2.6*k).toFixed(1)}"/>`});
+   slots(r).forEach((it,j)=>{if(it<0)return;const kk=key(s.id,ri,it),c=hl.has(kk)?'s-hl':st[s.id][ri][it]?'s-taken':res.has(kk)?'s-rsv':blk(kk)?'s-blk':spec(kk)?'s-sp':'s-free';g+=`<rect class="${c}" x="${(sx+j*P).toFixed(1)}" y="${y}" width="${(10*k).toFixed(1)}" height="9" rx="${(2.6*k).toFixed(1)}"/>`});
    g+=`<text x="${b.m==='L'?sx+len*P+1:sx-4}" class="rn" y="${y+8.5}" fill="#8d98aa" text-anchor="${b.m==='L'?'start':'end'}">${ri+1}</text>`});
   g+='</g>';
   o+=`<g class="blk" tabindex="0" role="button" aria-label="Open ${s.name} section${cur.cleared||!seatsOK?'':`, ${free(s.id)} free`}" data-act="open" data-sec="${s.id}"><rect class="hit" x="${b.hx}" y="88" width="${b.hw}" height="${n*PY+92}" rx="10"/>${g}</g>`});
@@ -710,11 +741,14 @@ function rosterHTML(){
 
 /* ---------- section ---------- */
 const SEATSVG='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v9H4z"/><rect x="1.5" y="12" width="21" height="9" rx="3"/></svg>';
-function seatBtn(id,ri,i){const v=st[id][ri][i],k=key(id,ri,i),R=res.has(k)&&!v;
- return `<button class="seat ${v?'t':''} ${R?'rsv':''} ${hl.has(k)?'h':''} ${recent[k]?'o':''} ${pend[k]?'p':''}" data-act="seat" data-s="${id}" data-r="${ri}" data-i="${i}" aria-pressed="${!!v}" aria-label="${esc(lab(id,ri,i))}"${canTap()?'':' disabled'}>${SEATSVG}<b>${R?'R':v?'✕':i+1}</b></button>`}
+const face=(k,v,i)=>v?'✕':res.has(k)?'R':blk(k)?'–':i+1;
+function seatBtn(id,ri,i){const v=st[id][ri][i],k=key(id,ri,i),R=res.has(k)&&!v,x=spec(k),B=!v&&!R&&x==='b';
+ return `<button class="seat ${v?'t':''} ${R?'rsv':''} ${hl.has(k)?'h':''} ${recent[k]?'o':''} ${pend[k]?'p':''} ${B?'blkd':x&&!v&&!R?'sp':''}"${x?` data-sp="${x}"`:''} data-act="seat" data-s="${id}" data-r="${ri}" data-i="${i}" aria-pressed="${!!v}" aria-label="${esc(lab(id,ri,i))}"${canTap()?'':' disabled'}>${SEATSVG}<b>${face(k,v,i)}</b></button>`}
+const CALLBTN='<button class="btn" data-act="call">Call for help</button>';
+function stoolsHTML(){return(canTap()?CALLBTN:'')+(hd()?`<button class="btn${smode?' on':''}" data-act="spmode" aria-pressed="${!!smode}">${smode?'Finish special seats':'Special seats'}</button>`:'')+(smode?`<p>Choose a type, then tap seats. Tap a seat again to make it ordinary.</p>${['w','f','b'].map(t=>`<button class="btn${smode===t?' pri':''}" data-act="sptype" data-t="${t}" aria-pressed="${smode===t}">${SPN[t]}</button>`).join('')}`:'')}
 function secHTML(s){const T=total(s.id)||1;
  const max=Math.max(1,...s.rows.map(r=>slots(r).length)),just=s.id==='L'?'end':s.id==='C'?'center':'start';
- let h=cur.cleared?'':!seatsOK?'<p class="muted">Loading seats…</p>':`<div class="summary"><b id="sfree">${free(s.id)}</b><span class="muted">free of ${total(s.id)}<span id="sres">${rv(s.id)}</span></span></div><div class="meter"><i id="smeter" style="width:${100*(total(s.id)-free(s.id))/T}%"></i></div><div class="who" id="who" aria-live="polite"></div>`;
+ let h=cur.cleared?'':!seatsOK?'<p class="muted">Loading seats…</p>':`<div class="summary"><b id="sfree">${free(s.id)}</b><span class="muted">free of ${total(s.id)}<span id="sres">${rv(s.id)}</span></span></div><div class="meter"><i id="smeter" style="width:${100*(total(s.id)-free(s.id))/T}%"></i></div><div class="who" id="who" aria-live="polite"></div><div class="acts sec" id="stools">${stoolsHTML()}</div>`;
  h+=`<svg class="stage" viewBox="0 0 520 50" aria-hidden="true"><defs><linearGradient id="stg2" x1="0" x2="1"><stop offset="0" stop-color="#4f8cff" stop-opacity="0"/><stop offset=".5" stop-color="#9dc0ff"/><stop offset="1" stop-color="#4f8cff" stop-opacity="0"/></linearGradient></defs><path d="M20 30 Q260 0 500 30" fill="none" stroke="url(#stg2)" stroke-width="3" stroke-linecap="round"/><text x="260" y="45" text-anchor="middle" fill="#8d98aa" font-size="17" letter-spacing="2.5">STAGE</text></svg><div class="rows" style="--n:${max}"><div class="track">`;
  // same alignment as the overview: left block hugs the right aisle, right hugs the left, centre stays centred
  s.rows.forEach((r,ri)=>{
@@ -722,10 +756,53 @@ function secHTML(s){const T=total(s.id)||1;
   h+=`<div class="row">${rl}<div class="seats" style="grid-template-columns:repeat(${items.length},var(--s));width:calc(${max} * (var(--s) + 4px) - 4px);justify-content:${just}">${items.map(i=>i<0?'<span class="gap" aria-hidden="true">cam</span>':seatBtn(s.id,ri,i)).join('')}</div>${rl}</div>`});
  return h+'</div></div>'}
 
+/* ---------- seats left by row ---------- */
+function rowLeft(id,ri){const r=byId[id].rows[ri],cut=Array.isArray(r)?r[0]:-1;let n=0,run=0,best=0,held=0;
+ for(let i=0;i<cnt(r);i++){const k=key(id,ri,i),v=st[id][ri][i];if(i===cut)run=0;if(!v&&res.has(k))held++;if(v||res.has(k)||blk(k))run=0;else{n++;best=Math.max(best,++run)}}return{n,best,held}}
+function leftHTML(){if(!seatsOK||cur.cleared)return`<p class="muted">${cur.cleared?'The seat marks of this session were cleared.':'Loading seats…'}</p>`;
+ const cell=(s,ri)=>{const r=s.rows[ri];if(r===undefined||!cnt(r))return'<td></td>';const{n,best,held}=rowLeft(s.id,ri);
+  return n?`<td><b>${n}</b>${n>1?`<small>${best>1?best+' together':'all apart'}</small>`:''}</td>`:`<td class="full">Full${held?`<small>${held} reserved</small>`:''}</td>`};
+ return `<table class="left"><thead><tr><th scope="col">Row</th>${SEC.map(s=>`<th scope="col"><button class="btn" data-act="open" data-sec="${s.id}">${s.name}<small>${free(s.id)} free</small></button></th>`).join('')}</tr></thead><tbody>${Array.from({length:Math.max(...SEC.map(s=>s.rows.length))},(_,ri)=>`<tr><th scope="row">${ri+1}</th>${SEC.map(s=>cell(s,ri)).join('')}</tr>`).join('')}</tbody></table>`}
+
+/* ---------- actions under the map ---------- */
+const waiting=()=>[...res].filter(k=>{const [s,r,i]=k.split(':');return st[s]?.[r]?.[i]===0});
+const isTaken=k=>{const [s,r,i]=k.split(':');return!!st[s]?.[r]?.[i]},backable=()=>[...cur.released].filter(k=>{const [s,r,i]=k.split(':');return raw.r[s+'_'+r+'_'+i]&&st[s]?.[r]?.[i]===0});
+function actsHTML(){if(!seatsOK||cur.cleared)return'';const n=waiting().length,b=hd()?backable().length:0;
+ return '<button class="btn" data-act="left">Seats left by row</button>'+(canTap()?CALLBTN:'')+(hd()&&n?`<button class="btn" data-act="release">Release ${plural(n,'reserved seat')}</button>`:'')+(b?`<button class="btn" data-act="unrelease">Bring back ${plural(b,'released seat')}</button>`:'')}
+// a release is one save on the session: the reservations and their names stay, so it can be taken back
+async function release(){const id=sid(),n=waiting().length;if(!hd()||!n||!await ask(`Release ${n===1?'the 1 reserved seat':`all ${n} reserved seats`} so anyone can sit there? Seats where the guest has arrived stay taken. You can bring the reservations back later.`,'Release')||sid()!==id||!hd())return;
+ const ks=waiting();if(!ks.length)return;Store.editSes(id,d=>({released:relStr(new Set([...parseRel(d.released),...ks]))})).then(()=>{if(sid()!==id)return;undo={rel:id};toast(plural(ks.length,'reserved seat')+' released',true)},wfail)}
+// seats that someone else has sat in meanwhile stay theirs
+function unrelease(){const id=sid(),n=backable().length;if(!hd())return;Store.editSes(id,d=>({released:relStr([...parseRel(d.released)].filter(isTaken))})).then(()=>toast(plural(n,'seat')+' reserved again'),wfail)}
+const unrel=(id,ks)=>ks.length?Store.editSes(id,d=>({released:relStr([...parseRel(d.released)].filter(k=>!ks.includes(k)))})):Promise.resolve();
+const syncRes=()=>{res=new Set();for(const id in raw.r)if(raw.r[id]){const [s,r,i]=id.split('_'),k=key(s,r,i);if(st[s]?.[r]?.[i]!==undefined&&!cur.released.has(k))res.add(k)}};
+function setSpec(s,r,i){const k=key(s,r,i),t=spec(k)===smode?'':smode,id=sid();
+ if(t==='b'&&(st[s][r][i]||res.has(k)))return toast(`That seat is ${st[s][r][i]?'taken':'reserved'}. Free it before you block it.`);
+ spPend.set(k,t);const mine=spPend;paint(s,r,i);counts();toast(`Row ${r+1} · seat ${i+1}: ${t?SPN[t].toLowerCase():'ordinary seat'}`);
+ const end=()=>{if(mine.get(k)===t)mine.delete(k);if(sid()===id&&st[s][r]?.[i]!==undefined){paint(s,r,i);counts()}};
+ Store.editSes(id,d=>{const m=parseSpec(d.spec);t?m.set(k,t):m.delete(k);return{spec:specStr(m)}}).then(()=>{if(sid()===id)t?cur.spec.set(k,t):cur.spec.delete(k);end()},e=>{end();wfail(e)})}
+
+/* ---------- calls for help: one per kind and place, so a second press never makes a second call ---------- */
+const PLACE={L:'Left',C:'Centre',R:'Right',F:'Foyer'},CALLMIN=30;
+const callText=c=>c.kind==='run'?'Runner needed: '+PLACE[c.at]:PLACE[c.at]+' is full';
+function drawCalls(){const e=$('#calls');if(!e)return;const L=cur?Object.entries(calls).filter(([,c])=>Date.now()-c.t<CALLMIN*6e4).sort((a,b)=>b[1].t-a[1].t):[];
+ const h=L.map(([id,c])=>`<div class="call"><div><b>${callText(c)}</b><small>${c.pos?esc(POS_BY[c.pos].label)+' · ':''}${esc(who(c.by))} · ${ago(c.t)}${c.go?` · ${c.go===me?'you are':esc(who(c.go))+' is'} going`:''}</small></div>${canTap()?`${c.kind==='run'&&!c.go?`<button class="btn gold" data-act="callgo" data-id="${id}">I’ll go</button>`:''}<button class="btn" data-act="calldone" data-id="${id}">${c.kind==='run'?'Done':'Clear'}</button>`:''}</div>`).join('');
+ if(e.dataset.h!==h){e.dataset.h=h;calm('calls',()=>keep(()=>{e.innerHTML=e.dataset.h}))}}
+let callsOn=false;
+function onCalls(ch,fc){ch.forEach(({id,data:d})=>{const old=calls[id],m=/^(run|full)_([LCRF])$/.exec(id);if(!d||!m){delete calls[id];return}const [,kind,at]=m;
+  const c=calls[id]={kind,at,by:txt(d.by,80),t:+d.at||0,go:txt(d.go,80),pos:typeof d.pos==='string'&&Object.hasOwn(POS_BY,d.pos)?d.pos:''};
+  if(!callsOn)return;if(!old&&c.by!==me){toast(callText(c));try{navigator.vibrate&&navigator.vibrate(200)}catch(e){}}
+  else if(old&&!old.go&&c.go&&c.go!==me&&c.by===me)nameP(c.go).then(n=>toast(n+' is on the way'))});if(!fc)callsOn=true;drawCalls()}
+const callFail=e=>toast(e&&e.code==='invalid_argument'?'Not allowed with your access':'Not sent: check your connection');
+function callDraw(){$('#calldb').innerHTML=`<p>Where?</p><div class="acts">${Object.keys(PLACE).map(k=>`<button class="btn${callAt===k?' on':''}" data-act="callat" data-k="${k}" aria-pressed="${callAt===k}">${PLACE[k]}</button>`).join('')}</div><p>What do you need?</p><div class="acts"><button class="btn pri" data-act="callsend" data-k="run">Need a runner</button><button class="btn" data-act="callsend" data-k="full">${callAt==='F'?'Foyer':'Section'} full</button></div>`}
+function sendCall(kind){const id=kind+'_'+callAt,c=calls[id];closeDlg($('#calld'),null);if(!canTap())return;if(c&&Date.now()-c.t<CALLMIN*6e4)return toast('Already called: '+callText(c));
+ const p=meName&&POS.find(p=>(roster[p.k]||[]).includes(meName));Store.setCall(sid(),id,{by:me,at:Date.now(),pos:p?p.k:'',go:''}).then(()=>toast('Sent to every usher'),callFail)}
+
 /* ---------- find ---------- */
-function cands(n,used){const out=[];['C','L','R'].forEach(id=>{byId[id].rows.forEach((r,ri)=>{
+function cands(n,used,need='*'){const out=[];['C','L','R'].forEach(id=>{byId[id].rows.forEach((r,ri)=>{
   const segs=Array.isArray(r)?[[0,r[0]],[r[0],r[0]+r[1]]]:[[0,r]];let best=null;
-  segs.forEach(([a,b])=>{for(let i=a;i+n<=b;i++){let ok=true;for(let j=i;j<i+n;j++)if(st[id][ri][j]||res.has(key(id,ri,j))||used&&used.has(key(id,ri,j))){ok=false;break}
+  segs.forEach(([a,b])=>{for(let i=a;i+n<=b;i++){let ok=true;for(let j=i;j<i+n;j++){const k=key(id,ri,j),x=spec(k);if(st[id][ri][j]||res.has(k)||x==='b'||!need&&x||used&&used.has(k)){ok=false;break}}
+    if(ok&&(need==='w'||need==='f'))ok=Array.from({length:n},(_,j)=>spec(key(id,ri,i+j))).includes(need);
     if(ok){const mid=(a+b)/2,off=Math.abs(i+n/2-mid);const sc=ri*1+(id==='C'?0:2.5)+off*.05;if(!best||sc<best.sc)best={id,ri,i,sc}}}});
   if(best)out.push(best)})});return out.sort((a,b)=>a.sc-b.sc)}
 /* suggested seats are held for a minute, so the next usher who searches is sent somewhere else. Only Find seats looks at holds: anyone can still mark the seat */
@@ -750,14 +827,15 @@ function onHolds(ch,fc){const now=Date.now();ch.forEach(({id,data:d})=>{const m=
   // timed from when it arrives here, because phone clocks differ; only holds older than this page rely on the sender's clock
   holds[id]={ks:seatKeys(m),at:+d.at||0,go:d.go===true,exp:now+(holdsOn?HOLD:clamp(HOLD-now+(+d.up||0),0,HOLD))}});
  if(!fc)holdsOn=true;if(view.n==='find')calm('map',soft)}
-function findHTML(){if(!seatsOK)return'<div class="find"><p class="muted">Loading seats…</p></div>';const U=held();let c=cands(find.n,new Set([...hl,...U]));if(!c.length)c=cands(find.n,U);if(!c.length)c=cands(find.n);
- const o=find.cur;if(o){const ks=seatKeys(o),open=ks.every(k=>{const [s,r,i]=k.split(':');return st[s]?.[r]?.[i]===0&&!res.has(k)});
+function findHTML(){if(!seatsOK)return'<div class="find"><p class="muted">Loading seats…</p></div>';const U=held(),kinds=['w','f'].filter(t=>SEC.some(s=>s.rows.some((r,ri)=>st[s.id][ri].some((_,i)=>spec(key(s.id,ri,i))===t))));if(!kinds.includes(find.need))find.need='';
+ const nd=find.need;let c=[];for(const [u,q] of [[new Set([...hl,...U]),nd],[U,nd],[U,nd||'*'],[null,nd],[null,nd||'*']]){c=cands(find.n,u,q);if(c.length)break}
+ const o=find.cur;if(o){const ks=seatKeys(o),open=ks.every(k=>{const [s,r,i]=k.split(':');return st[s]?.[r]?.[i]===0&&!res.has(k)&&!blk(k)});
   if(open&&(o.share||!ks.some(k=>U.has(k)))){let at=c.findIndex(x=>x.id===o.id&&x.ri===o.ri);at<0?c.unshift(o):c[at]=o;find.k=Math.max(at,0)}
   else find.gone=open?'Another usher was just sent to those seats.':'Those seats were just taken.'}
  if(find.k>=c.length)find.k=0;const m=find.cur=c[find.k]||null;if(m){m.n=find.n;m.share=seatKeys(m).some(k=>U.has(k))}
- let h=`<div class="find"><div class="muted">How many people in the group?</div><div class="step"><button class="btn" data-act="dec" aria-label="Fewer"${find.n<2?' disabled':''}>−</button><output>${find.n}</output><button class="btn" data-act="inc" aria-label="More"${find.n>7?' disabled':''}>+</button></div>${find.n>7?'<p class="muted">More than 8? Split the group and search twice.</p>':''}<p class="gone" role="status">${find.gone||''}</p>`;
- if(!m)return h+`<div class="result"><div class="v">${allFree()?`No ${find.n} seats together`:'No free seats'}</div><p class="muted">${allFree()?'Try a smaller group, or split across rows.':'Every seat is taken or reserved.'}</p></div></div>`;
- h+=`<div class="result"><div class="k">${find.k?'NEXT BEST':'BEST MATCH'}</div><div class="v">${byId[m.id].name} · Row ${m.ri+1}</div><div>${find.n>1?`Seats ${m.i+1} – ${m.i+find.n}`:`Seat ${m.i+1}`}</div><p class="muted">${find.n>1?find.n+' together · ':''}${m.ri?m.ri+1+' rows from the front':'Front row'}</p>${m.share?'<p class="warn">Another usher was just sent here. No other seats fit this group.</p>':canTap()&&!noHold?`<p class="muted">${H&&H.exp<=Date.now()&&H.ks.join()===seatKeys(m).join()?'No longer held for you':'Held for you for one minute'}</p>`:''}<div class="row2"><button class="btn pri" data-act="show">Show on overview</button><button class="btn" data-act="next">Next ›</button></div></div></div>`;
+ let h=`<div class="find"><div class="muted">How many people in the group?</div><div class="step"><button class="btn" data-act="dec" aria-label="Fewer"${find.n<2?' disabled':''}>−</button><output>${find.n}</output><button class="btn" data-act="inc" aria-label="More"${find.n>7?' disabled':''}>+</button></div>${find.n>7?'<p class="muted">More than 8? Split the group and search twice.</p>':''}${kinds.length?`<div class="acts">${['',...kinds].map(t=>`<button class="btn${nd===t?' on':''}" data-act="need" data-t="${t}" aria-pressed="${nd===t}">${t==='w'?'Wheelchair':t==='f'?'Family':'Any seats'}</button>`).join('')}</div>`:''}<p class="gone" role="status">${find.gone||''}</p>`;
+ if(!m)return h+`<div class="result"><div class="v">${allFree()?`No ${find.n} seats together`:'No free seats'}</div><p class="muted">${allFree()?nd?`No free run of ${find.n} includes a ${SPN[nd].toLowerCase()}. Try a smaller group, or Any seats.`:'Try a smaller group, or split across rows.':'Every seat is taken or reserved.'}</p></div></div>`;
+ h+=`<div class="result"><div class="k">${find.k?'NEXT BEST':'BEST MATCH'}</div><div class="v">${byId[m.id].name} · Row ${m.ri+1}</div><div>${find.n>1?`Seats ${m.i+1} – ${m.i+find.n}`:`Seat ${m.i+1}`}</div><p class="muted">${find.n>1?find.n+' together · ':''}${m.ri?m.ri+1+' rows from the front':'Front row'}</p>${!nd&&seatKeys(m).some(k=>spec(k))?'<p class="warn">These include wheelchair or family seats. No other seats fit this group.</p>':''}${m.share?'<p class="warn">Another usher was just sent here. No other seats fit this group.</p>':canTap()&&!noHold?`<p class="muted">${H&&H.exp<=Date.now()&&H.ks.join()===seatKeys(m).join()?'No longer held for you':'Held for you for one minute'}</p>`:''}<div class="row2"><button class="btn pri" data-act="show">Show on overview</button><button class="btn" data-act="next">Next ›</button></div></div></div>`;
  return h}
 
 /* ---------- new session (requirement 2) ---------- */
@@ -783,6 +861,7 @@ function newHTML(){const n=nw;
    <div class="rowbtns"><button class="btn" data-act="addrow" data-k="${k}"${n[k].length>=40?' disabled':''}>+ Add row</button><button class="btn" data-act="delrow" data-k="${k}"${n[k].length<=1?' disabled':''}>Remove last row</button></div></section>`).join('')}</div>
   ${n.edit?`${n.msg?`<p class="warn" role="alert">${esc(n.msg)}</p>`:''}<form data-form="lay"><label class="chk"><input type="checkbox" name="save"${n.save?' checked':''}> Also save as a layout for new sessions</label><div class="wfoot"><button type="button" class="btn" data-act="laycancel">Cancel</button><button class="btn pri"${n.busy?' disabled':''}>${n.busy?'Saving…':'Save layout'}</button></div></form>`:'<div class="wfoot"><button class="btn" data-act="wback">‹ Back</button><button class="btn pri" data-act="wnext">Next: name and date</button></div>'}</div>`;
  return `<div class="wiz"><h1>Name and date</h1><form data-form="finish" class="card"><div class="fgrid"><label class="f">Session name<input name="name" maxlength="60" required value="${esc(n.name)}"></label><label class="f">Date<input type="date" name="date" required value="${esc(n.date)}"></label></div>
+  ${specFrom(n)?`<label class="chk"><input type="checkbox" name="spc"${n.spc===false?'':' checked'}> Copy the wheelchair, family and blocked seats from ${esc(specFrom(n).name)}, ${esc(fmtDate(specFrom(n).date))}</label>`:''}
   ${n.from==='default'||layouts[n.from]?'':`<label class="chk"><input type="checkbox" name="save"${n.save?' checked':''}> Save this layout for next time</label><label class="f">Layout name<input name="lname" maxlength="60" value="${esc(n.lname)}"></label>`}
   <p class="muted">${seatsIn(n)} seats in this layout.</p>${n.msg?`<p class="warn" role="alert">${esc(n.msg)}</p>`:''}
   <div class="wfoot"><button type="button" class="btn" data-act="wback">‹ Back</button><button class="btn pri"${n.busy?' disabled':''}>Done</button></div></form></div>`}
@@ -797,14 +876,16 @@ async function onPhoto(file){if(!file)return;const n=nw;nw.busy=true;nw.msg='';r
 async function shrink(file){const u=URL.createObjectURL(file);try{const im=new Image();im.src=u;try{await im.decode()}catch(e){throw{code:'decode'}}const k=Math.min(1,1920/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');
  c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);
  return await new Promise((r,j)=>c.toBlob(b=>b?r(b):j(new Error('encode')),'image/jpeg',.85))}finally{URL.revokeObjectURL(u)}}
+// the newest session with exactly the same chairs that has special seats
+const specFrom=o=>Object.values(sessions).filter(s=>s.spec.size&&layKey(s)===layKey(o)).sort((a,b)=>b.date.localeCompare(a.date)||b.createdAt-a.createdAt)[0];
 async function finish(f){const n=nw,name=txt(f.name.value),date=f.date.value,save=!!(f.save&&f.save.checked),lname=txt(f.lname?f.lname.value:'')||name+' layout';
  nw.name=f.name.value;nw.date=date;nw.save=save;if(f.lname)nw.lname=f.lname.value;
  if(!name||!DATE.test(date)){nw.msg='Give the session a name and a date.';return render()}
  if(date<'2020-01-01'){nw.msg='Check the year in the date.';return render()}
  if(!seatsIn(nw)){nw.msg='This layout has no seats. Go back and add some chairs.';return render()}
  if(Object.values(sessions).some(s=>s.date===date&&s.name.toLowerCase()===name.toLowerCase())&&!await ask(`There is already a session called "${name}" on that date. Create another one?`,'Create another')||nw!==n||n.busy)return;
- const lay={L:secStr(nw.L),C:secStr(nw.C),R:secStr(nw.R)};nw.busy=true;nw.msg='';render();
- try{if(save)await Store.addLayout({name:lname,...lay},nw.lid);const id=await Store.addSession({name,date,...lay},nw.sid);sessions[id]=sessions[id]||cleanSes({name,date,...lay,createdAt:Date.now()},id);if(nw!==n)return;nw=null;openSes(id)}
+ const lay={L:secStr(nw.L),C:secStr(nw.C),R:secStr(nw.R)},sf=specFrom(nw),more=sf&&nw.spc!==false?{spec:specStr(sf.spec)}:{};nw.busy=true;nw.msg='';render();
+ try{if(save)await Store.addLayout({name:lname,...lay},nw.lid);const id=await Store.addSession({name,date,...lay,...more},nw.sid);sessions[id]=sessions[id]||cleanSes({name,date,...lay,...more,createdAt:Date.now()},id);if(nw!==n)return;nw=null;openSes(id)}
  catch(e){if(nw!==n)return;nw.busy=false;nw.msg=e&&e.code==='invalid_argument'?'Only the usher leader (Editor access) can create sessions.':'Not saved: check your connection and try again.';render()}}
 
 /* ---------- edit layout of the open session ---------- */
@@ -817,17 +898,18 @@ async function saveLay(){const n=nw,id=sid();if(!n||n.busy||!id||!hd()||cur.clea
  if(lost)q.push(`${lost} taken or reserved seat${lost>1?'s':''} would disappear or move to another number.`);
  if(q.length&&!await ask(q.join(' ')+' Save anyway?','Save anyway'))return;
  if(nw!==n||sid()!==id||!hd())return;n.busy=true;n.msg='';render();
- try{await Store.updSes(id,lay)}catch(e){n.busy=false;n.msg=e&&e.code==='invalid_argument'?'Not allowed with your access.':'Not saved: check your connection and try again.';if(nw===n)render();return}
- let m='Layout saved';if(sid()===id)relayout(cleanSes({name:cur.name,date:cur.date,createdAt:cur.createdAt,cleared:cur.cleared,taken:cur.taken,...lay},id));
+ const has=k=>{const [q,r,i]=k.split(':');return n[q][r]!==undefined&&i<cnt(n[q][r])};
+ try{await Store.editSes(id,d=>({...lay,released:relStr([...parseRel(d.released)].filter(has)),spec:specStr([...parseSpec(d.spec)].filter(([k])=>has(k)))}))}catch(e){n.busy=false;n.msg=e&&e.code==='invalid_argument'?'Not allowed with your access.':'Not saved: check your connection and try again.';if(nw===n)render();return}
+ let m='Layout saved';if(sid()===id)relayout(cleanSes({name:cur.name,date:cur.date,createdAt:cur.createdAt,cleared:cur.cleared,taken:cur.taken,released:relStr(cur.released),spec:specStr(cur.spec),...lay},id));
  // a removed chair takes its mark with it, or the mark would return if the chair is added back
  try{await wipeMarks(id,x=>{const [k,r,i]=x.split('_'),has=a=>a[r]!==undefined&&i<cnt(a[r]);return has(parseSec(lay[k]))||sid()===id&&has(cur[k])})}catch(e){m='Layout saved, but some marks on removed seats could not be cleared'}
  if(n.save)try{await Store.addLayout({name:txt(cur&&sid()===id?cur.name+' layout':'New layout'),...lay})}catch(e){m='Layout saved for this session, but not to the saved layouts'}
  if(nw===n){nw=null;if(view.n==='lay')view={n:'ses'};render();scrollTo(0,0)}toast(m)}
 function setSec(s){SEC=LCR.map(k=>({id:k,name:SECN[k],rows:s[k]}));byId=Object.fromEntries(SEC.map(x=>[x.id,x]))}
 // the open session changed, here or on another device: keep every mark that still has a seat
-function relayout(s){const same=layKey(s)===layKey(cur);cur=s;if(same)return bar();const o=st;setSec(s);st={};res=new Set();undo=null;lastW=null;
- SEC.forEach(x=>{st[x.id]=x.rows.map((r,ri)=>Array.from({length:cnt(r)},(_,i)=>{const id=x.id+'_'+ri+'_'+i;if(raw.r[id])res.add(key(x.id,ri,i));return o[x.id][ri]?.[i]??(raw.s[id]?1:0)}))});
- if(['ses','sec','find'].includes(view.n))soft();pplSync()}
+function relayout(s){const same=layKey(s)===layKey(cur),x=relStr(s.released)+specStr(s.spec)!==relStr(cur.released)+specStr(cur.spec);cur=s;if(same){bar();if(x){syncRes();calm('sesx',()=>{if(INSES.includes(view.n))soft()});pplSync()}return}const o=st;setSec(s);st={};res=new Set();undo=null;lastW=null;
+ SEC.forEach(x=>{st[x.id]=x.rows.map((r,ri)=>Array.from({length:cnt(r)},(_,i)=>{const id=x.id+'_'+ri+'_'+i;if(raw.r[id]&&!cur.released.has(key(x.id,ri,i)))res.add(key(x.id,ri,i));return o[x.id][ri]?.[i]??(raw.s[id]?1:0)}))});
+ if(INSES.includes(view.n))soft();pplSync()}
 
 /* ---------- login ---------- */
 let pwRun=null,pwBusy=false,pwFails=0,pwNext=0;
@@ -853,7 +935,7 @@ async function changePw(){await pwDlg({title:'Change password',sub:'Everyone who
    const m=await checkPw(v.cur);if(m)return m;const a=await mkAuth(v.n1),oa=auth,ol=login;if(!$('#pwd').open||!authed())return'Log in again first.';auth=a;setLogin({name:meName,uid:me,salt:a.salt});
    try{await Store.setAuth(a)}catch(e){auth=oa;setLogin(ol);throw e}toast('Password changed');return''}})}
 // call after anything that can change who is logged in
-function roleSync(){maybeArchive();const k=hd()+'|'+needLogin();if(k===roleKey)return;if(roleKey.startsWith('true')&&!hd()&&login)toast('Your usher core access changed, so the core controls are off');roleKey=k;if(!hd()){rmode=false;if($('#ppl').open)closeDlg($('#ppl'),null);if($('#rens').open)closeDlg($('#rens'),null)}if(mode!=='boot')soft()}
+function roleSync(){maybeArchive();const k=hd()+'|'+needLogin();if(k===roleKey)return;if(roleKey.startsWith('true')&&!hd()&&login)toast('Your usher core access changed, so the core controls are off');roleKey=k;if(!hd()){rmode=false;smode='';if($('#ppl').open)closeDlg($('#ppl'),null);if($('#rens').open)closeDlg($('#rens'),null)}if(mode!=='boot')soft()}
 
 /* ---------- People Work: names for reserved seats ---------- */
 const plural=(n,w)=>n+' '+w+(n===1?'':'s');
@@ -866,13 +948,14 @@ function pplEval(){const uses={},out=ppl.items.map(it=>{const o={keys:[],err:'',
   else if(ns[ns.length-1]>cnt(rows[it.row-1]))o.err=`That row has ${plural(cnt(rows[it.row-1]),'seat')}`;
   else{o.keys=ns.map(n=>key(it.sec,it.row-1,n-1));const at=f=>ns.filter((n,j)=>f(o.keys[j],n)).join(', '),taken=at((k,n)=>st[it.sec][it.row-1][n-1]&&!res.has(k)),other=at(k=>res.has(k)&&rname[k]&&rname[k]!==txt(it.name)),held=o.keys.some(k=>res.has(k));
    o.keys.forEach(k=>uses[k]=(uses[k]||0)+1);o.done=o.keys.every(k=>res.has(k)&&rname[k]===txt(it.name));
-   if(taken)o.err=`Seat ${taken} is taken`;else if(held&&!namesReady)o.err='Cannot check who has these reserved seats yet';else if(other)o.err=`Seat ${other} is reserved for someone else`;
+   const shut=at(k=>blk(k));
+   if(taken)o.err=`Seat ${taken} is taken`;else if(shut)o.err=`Seat ${shut} is blocked`;else if(held&&!namesReady)o.err='Cannot check who has these reserved seats yet';else if(other)o.err=`Seat ${other} is reserved for someone else`;
    else o.info=o.done?'Already saved':it.sug?`Suggested by the app: check ${ns.length>1?'these seats':'this seat'}`:it.said&&it.said!==ns.length?`${plural(ns.length,'seat')} for ${it.said} people: check this line`:it.dated?`Excel had turned these seats into a date: check ${ns.join(', ')}`:held?'Reserved already: the name will be added':plural(ns.length,'seat')+' ready';o.chk=it.sug||it.dated||it.said&&it.said!==ns.length}
   if(!o.err&&!txt(it.name))o.err='Add a name';
   if(it.raw&&!it.seats)o.err=`Could not read "${it.raw}". `+o.err;else if(it.none&&!it.seats)o.err=`No ${it.n} free seats together. `+o.err;return o});
  out.forEach((o,x)=>{const d=o.keys.filter(k=>uses[k]>1);if(d.length&&!o.err)o.err=`Seat ${d.map(k=>+k.split(':')[2]+1).join(', ')} is on another line too`});return out}
 function pplSuggest(it){const used=new Set();pplEval().forEach((o,x)=>{if(ppl.items[x]!==it)o.keys.forEach(k=>used.add(k))});
- const c=cands(it.n,used).find(c=>(!it.sec||c.id===it.sec)&&(!it.row||c.ri===it.row-1));it.none=!c;if(c)Object.assign(it,{sec:c.id,row:c.ri+1,seats:it.n>1?`${c.i+1}-${c.i+it.n}`:''+(c.i+1),sug:true,raw:''})}
+ const c=[...cands(it.n,used,''),...cands(it.n,used)].find(c=>(!it.sec||c.id===it.sec)&&(!it.row||c.ri===it.row-1));it.none=!c;if(c)Object.assign(it,{sec:c.id,row:c.ri+1,seats:it.n>1?`${c.i+1}-${c.i+it.n}`:''+(c.i+1),sug:true,raw:''})}
 function pplHTML(){const p=ppl,msg=p.msg?`<p class="warn" role="alert">${esc(p.msg)}</p>`:'';
  if(!p.items)return `<p class="muted">Upload the list of people who need reserved seats. You check every line before anything is saved.</p>${msg}
   <div class="pfile"><input type="file" id="plfile" class="sr" data-in="people" accept="${photoOK?'image/*,':''}.xlsx,.csv,.tsv"${p.busy?' disabled':''}><label class="btn pri" for="plfile">${p.busy?'Reading…':photoOK?'Choose photo or sheet':'Choose sheet'}</label><button class="btn" data-act="pplhand"${p.busy?' disabled':''}>Type names instead</button></div>
@@ -903,7 +986,7 @@ async function pplFile(f){const p=ppl;if(!p||p.busy)return;p.busy=true;p.msg='';
  if(p.sid===sid())pplDraw()}
 async function pplSave(){const p=ppl;if(!p||p.busy||!p.items||p.sid!==sid()||!hd()||cur.cleared)return;const E=pplEval(),jobs=[],left=new Set();
  p.items.forEach((it,x)=>{if(E[x].err)left.add(it);else E[x].keys.forEach(k=>{if(!(res.has(k)&&rname[k]===txt(it.name)))jobs.push({k,it,name:txt(it.name)})})});if(!jobs.length)return;
- p.busy=true;p.msg='';pplDraw();let ok=0,row=0,why='';
+ p.busy=true;p.msg='';pplDraw();let ok=0,row=0,why='';const back=jobs.map(j=>j.k).filter(k=>cur.released.has(k));
  // one at a time: writes are rate limited
  const saved=[];for(const j of jobs){const [s,a,b]=j.k.split(':'),r=+a,i=+b,held=res.has(j.k),cell=st[s]&&st[s][r]&&st[s][r][i];
   if(row>2||sid()!==p.sid||!hd()){left.add(j.it);why=why||' Saving stopped early.';continue}
@@ -912,6 +995,7 @@ async function pplSave(){const p=ppl;if(!p||p.busy||!p.items||p.sid!==sid()||!hd
   try{await Store.setResName(p.sid,s,r,i,j.name);if(!held)await Store.reserve(p.sid,s,r,i,true);ok++;row=0;saved.push(j)}
   catch(e){row=e&&e.code==='invalid_argument'?9:row+1;left.add(j.it);why=e&&e.code==='invalid_argument'?' Your access does not allow it.':' Check your connection and try again.';if(row<3)await sleep(1000)}}
  // someone else may have saved the same seats in the same moment: the last name written wins
+ const put2=back.filter(k=>saved.some(j=>j.k===k));if(put2.length)await unrel(p.sid,put2).catch(()=>{why=' Some released seats are still released: check your connection and save again.';saved.filter(j=>put2.includes(j.k)).forEach(j=>{ok--;left.add(j.it)})});
  await sleep(800);if(sid()===p.sid)for(const j of saved)if(rname[j.k]&&rname[j.k]!==j.name){ok--;left.add(j.it);why=why||' Another usher core member just gave some of these seats to someone else.'}
  p.busy=false;const d=$('#ppl'),here=ppl===p&&d.open;
  if(!left.size){if(ppl===p)ppl=null;if(here)closeDlg(d,null);return toast(plural(ok,'seat')+' reserved')}
@@ -919,8 +1003,8 @@ async function pplSave(){const p=ppl;if(!p||p.busy||!p.items||p.sid!==sid()||!hd
 
 /* ---------- who a reserved seat is for: hover, keyboard focus or long press ---------- */
 let tipB=null,lpT,lpOn=false,lpX=0,lpY=0;const hideTip=()=>{$('#rtip').hidden=true};
-function showTip(b){const d=b.dataset,k=key(d.s,d.r,d.i),n=res.has(k)&&rname[k],t=$('#rtip');if(!n||!b.isConnected){t.hidden=true;return false}
- tipB=b;t.textContent='Reserved for '+n;t.hidden=false;const q=b.getBoundingClientRect(),w=t.offsetWidth,h=t.offsetHeight;
+function showTip(b){const d=b.dataset,k=key(d.s,d.r,d.i),n=[res.has(k)&&rname[k]?'Reserved for '+rname[k]:'',SPN[spec(k)]].filter(Boolean).join(' · '),t=$('#rtip');if(!n||!b.isConnected){t.hidden=true;return false}
+ tipB=b;t.textContent=n;t.hidden=false;const q=b.getBoundingClientRect(),w=t.offsetWidth,h=t.offsetHeight;
  t.style.left=clamp(q.left+q.width/2-w/2,8,Math.max(8,innerWidth-w-8))+'px';t.style.top=(q.top-h-8>8?q.top-h-8:q.bottom+8)+'px';return true}
 
 /* ---------- weekly stats to the Google Sheet, then clear month-old seat marks ---------- */
@@ -933,13 +1017,14 @@ const sesAge=s=>Math.min(daysOld(s.date),daysOld(isoLocal(new Date(s.createdAt))
 const cell=t=>/^[=+\-@]/.test(t)?"'"+t:t;
 async function seatStats(s){
  const inside=x=>s[x.sec]&&s[x.sec][x.r]!==undefined&&x.i<cnt(s[x.sec][x.r]),k=x=>key(x.sec,x.r,x.i);
- const taken=(await Store.all('seats/'+s.id+'/s')).filter(x=>x.st&&inside(x)),held=(await Store.all('reservations/'+s.id+'/s')).filter(x=>inside(x)&&!taken.some(t=>k(t)===k(x)));
- return{held:held.length,taken}}
-async function statsRow(s){const{held,taken}=await seatStats(s),n=seatsIn(s),by=c=>taken.filter(x=>x.sec===c).length;
+ const taken=(await Store.all('seats/'+s.id+'/s')).filter(x=>x.st&&inside(x)),held=(await Store.all('reservations/'+s.id+'/s')).filter(x=>inside(x)&&!s.released.has(k(x))&&!taken.some(t=>k(t)===k(x)));
+ const shut=[...s.spec].filter(([y,t])=>{const [sec,r,i]=y.split(':');return t==='b'&&inside({sec,r,i})&&!taken.some(q=>k(q)===y)&&!held.some(q=>k(q)===y)}).length;
+ return{held:held.length,taken,shut}}
+async function statsRow(s){const{held,taken,shut}=await seatStats(s),n=seatsIn(s),by=c=>taken.filter(x=>x.sec===c).length;
  const team=new Set((await Store.all('rosters/'+s.id+'/p')).flatMap(x=>cleanNames(x.names)));
- return[s.id,s.date,cell(s.name),n,taken.length,held,n-taken.length-held,n?Math.round(100*taken.length/n):0,by('L'),by('C'),by('R'),team.size,isoLocal(new Date())]}
+ return[s.id,s.date,cell(s.name),n,taken.length,held,n-taken.length-held-shut,n?Math.round(100*taken.length/n):0,by('L'),by('C'),by('R'),team.size,isoLocal(new Date())]}
 // keep() sees seat ids only; holds are always safe to drop
-async function wipeMarks(sid,keep=()=>false){for(const col of ['resnames/'+sid+'/s','reservations/'+sid+'/s','seats/'+sid+'/s','seats/'+sid+'/h'])for(const x of await Store.all(col))if(col.endsWith('/h')||!keep(x.id))await Store.del(col+'/'+x.id)}
+async function wipeMarks(sid,keep=null){for(const col of ['resnames/'+sid+'/s','reservations/'+sid+'/s','seats/'+sid+'/s','seats/'+sid+'/h',...keep?[]:['seats/'+sid+'/c']])for(const x of await Store.all(col))if(!keep||col.endsWith('/h')||!keep(x.id))await Store.del(col+'/'+x.id)}
 async function clearSes(s){
  if(!s.taken)await Store.updSes(s.id,{taken:(await seatStats(s)).taken.length}); // counted before anything goes
  await wipeMarks(s.id);
@@ -1025,7 +1110,7 @@ const net=fc=>{cs=dead||fc||navigator.onLine===false?'off':cur&&!seatsOK?'w':'on
 addEventListener('offline',()=>net(true));addEventListener('online',()=>{if(cs==='off'&&!dead){cs='w';pill()}});
 const onErr=()=>{dead=1;cs='off';pill();if(!confirmed)toDemo()}; // a listener error is terminal: no resubscribe
 function bar(){const b=$('#bar'),pl='<span class="live" id="live"></span>',v=view.n,gr=`<button class="btn ico" data-act="settings" aria-label="Settings" title="Settings">${GEAR}</button>`,T=$('#tools');b.classList.toggle('wide',v==='home');T.classList.toggle('wide',v==='home');
- T.innerHTML=hd()&&['ses','sec','find'].includes(v)?(cur.cleared?'':'<button class="btn" data-act="people">People Work</button><button class="btn" data-act="editlay">Edit layout</button>')+'<button class="btn" data-act="renses">Rename</button>':needLogin()&&v!=='set'?'<button class="btn pri" data-act="login">Log in as usher core</button>':'';
+ T.innerHTML=hd()&&INSES.includes(v)?(cur.cleared?'':'<button class="btn" data-act="people">People Work</button><button class="btn" data-act="editlay">Edit layout</button>')+'<button class="btn" data-act="renses">Rename</button>':needLogin()&&v!=='set'?'<button class="btn pri" data-act="login">Log in as usher core</button>':'';
  if(v==='home')b.innerHTML=`<div class="t"><b>Usher Seating Manager</b></div>${pl}${gr}`;
  else if(v==='new')b.innerHTML=`<button class="btn" data-act="home">‹ Home</button><div class="t"><b>New session</b><span>Step ${nw.step} of 3</span></div>${pl}${gr}`;
  else if(v==='lay')b.innerHTML=`<button class="btn" data-act="laycancel">‹ Cancel</button><div class="t"><b>Edit layout</b><span>${esc(cur.name)}</span></div>${pl}${gr}`;
@@ -1033,25 +1118,27 @@ function bar(){const b=$('#bar'),pl='<span class="live" id="live"></span>',v=vie
  else if(v==='set')b.innerHTML=`${view.from?'<button class="btn" data-act="unset">‹ Back</button>':'<button class="btn" data-act="home">‹ Home</button>'}<div class="t"><b>Settings</b><span>Names and wallpaper</span></div>${pl}`;
  else if(v==='ses')b.innerHTML=`<button class="btn" data-act="home" aria-label="Exit to home">‹ Home</button><div class="t"><b>${esc(cur.name)}</b><span>${esc(fmtDate(cur.date))} · ${cur.cleared?`${cur.taken} were taken (seat marks cleared)`:seatsOK?`<span id="allfree">${allFree()}</span> free of ${ALL()}`:'Loading seats…'}</span></div>${pl}${cur.cleared?'':'<button class="btn pri" data-act="find">Find seats</button>'}${gr}`;
  else if(v==='sec')b.innerHTML=`<button class="btn" data-act="back" aria-label="Back to overview">‹ Overview</button><div class="t"><b>${byId[view.sec].name}</b><span>${esc(cur.name)} · ${cur.cleared?'seat marks cleared':!seatsOK?'Loading seats…':`<span id="allfree">${allFree()}</span> free in all`}</span></div>${pl}${hd()&&!cur.cleared?`<button class="btn${rmode?' on':''}" data-act="rsvmode" aria-pressed="${rmode}">Reserve</button>`:''}${gr}`;
+ else if(v==='left')b.innerHTML=`<button class="btn" data-act="back">‹ Overview</button><div class="t"><b>Seats left by row</b><span>${esc(cur.name)}</span></div>${pl}${gr}`;
  else b.innerHTML=`<button class="btn" data-act="back">‹ Overview</button><div class="t"><b>Find seats together</b><span>${esc(cur.name)}</span></div>${pl}${gr}`;
  pill()}
-function note(){$('#note').textContent=dead&&cur?'Live updates stopped. Reload the page.':mode!=='demo'&&ro?'View only. Ask the usher leader for Contributor access to mark seats.':''}
+function note(){$('#note').textContent=dead&&cur?'Live updates stopped. Reload the page.':mode!=='demo'&&ro?'View only. Ask the usher leader for Contributor access to mark seats.':stuck()?plural(stuck(),'mark')+' waiting on this device. Sent automatically when the connection is back.':''}
 function foot(){const f=$('#foot'),h=mode==='demo'&&cur&&['ses','sec'].includes(view.n)?`<span>Demo controls</span><button class="btn" id="simbtn" data-act="sim">Simulate other ushers: ${simT?'on':'off'}</button>`:'';f.innerHTML=h;f.hidden=!h}
 const keep=f=>{const a=document.activeElement,s=!a?'':a.id?'#'+CSS.escape(a.id):a.dataset&&a.dataset.act?[...a.attributes].filter(x=>x.name.startsWith('data-')).map(x=>`[${x.name}="${CSS.escape(x.value)}"]`).join(''):'';f();if(s&&!a.isConnected)$(s)?.focus({preventScroll:true})};
 function render(){keep(draw)}
-function draw(){if((view.n==='lay'||view.n==='new')&&(!hd()||!nw)){nw=null;view={n:cur?'ses':'home'}}hideTip();bar();note();foot();$('#legend').hidden=!['ses','sec','find'].includes(view.n);const v=$('#view');v.className='view v-'+view.n;
+function draw(){if((view.n==='lay'||view.n==='new')&&(!hd()||!nw)){nw=null;view={n:cur?'ses':'home'}}hideTip();bar();note();foot();drawCalls();$('#legend').hidden=!INSES.includes(view.n)||view.n==='left';document.querySelectorAll('.lsp').forEach(e=>e.hidden=!(cur&&(cur.spec.size||spPend.size)));const v=$('#view');v.className='view v-'+view.n;
  if(view.n==='home'){v.innerHTML=homeHTML();shownW=null;paintWall()}
  else if(view.n==='new'||view.n==='lay')v.innerHTML=newHTML();
  else if(view.n==='set')v.innerHTML=setHTML();
  else if(view.n==='team')v.innerHTML=teamHTML();
- else if(view.n==='ses')v.innerHTML=`<div class="ov" id="ov">${ovSVG()}</div><p class="tip">Tap a section to open it.${hl.size?' <button class="btn" data-act="clear">Clear suggested seats</button>':''}</p><div id="ros">${rosterHTML()}</div>`;
+ else if(view.n==='ses')v.innerHTML=`<div class="ov" id="ov">${ovSVG()}</div><p class="tip">Tap a section to open it.${hl.size?' <button class="btn" data-act="clear">Clear suggested seats</button>':''}</p><div class="acts" id="acts">${actsHTML()}</div><div id="ros">${rosterHTML()}</div>`;
  else if(view.n==='sec'){const old=v.querySelector('.rows'),keep=old&&old.dataset.sec===view.sec?old.scrollLeft:null;v.innerHTML=secHTML(byId[view.sec]);
   const el=v.querySelector('.rows'),over=el.scrollWidth-el.clientWidth;el.dataset.sec=view.sec;el.scrollLeft=keep??(view.sec==='L'?over:view.sec==='C'?over/2:0);whoLine()}
+ else if(view.n==='left')v.innerHTML=leftHTML();
  else v.innerHTML=findHTML();
  hold(view.n==='find'?find.cur:null)}
 // re-render without losing what someone is typing
 function soft(){const a=document.activeElement,id=a&&a.id,val=a&&a.value;render();const e=id&&document.getElementById(id);if(e){if(val!=null&&'value' in e&&e.type!=='file')e.value=val;e.focus()}}
-setInterval(()=>{if(!document.hidden)whoLine()},30000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)whoLine()});
+setInterval(()=>{if(!document.hidden){whoLine();drawCalls()}},30000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)whoLine()});
 function counts(){const a=$('#allfree');if(a)a.textContent=allFree();
  if(view.n==='sec'){const id=view.sec,f=$('#sfree');if(f){f.textContent=free(id);$('#sres').textContent=rv(id);$('#smeter').style.width=100*(total(id)-free(id))/(total(id)||1)+'%'}}}
 function whoLine(){const e=$('#who');if(!e)return;const w=lastW,k=w&&key(w.s,w.r,w.i),m=w&&meta[k];
@@ -1063,50 +1150,79 @@ const lift=()=>{clearTimeout(down);down=setTimeout(()=>{down=0;const l=[...late.
 document.addEventListener('pointerdown',()=>{clearTimeout(down);down=setTimeout(lift,3000)},true);
 ['pointerup','pointercancel'].forEach(t=>document.addEventListener(t,()=>down&&lift(),true));
 const drawRos=()=>calm('ros',()=>{if(view.n==='ses')keep(()=>{$('#ros').innerHTML=rosterHTML()})});
-function refresh(){counts();whoLine();pplSync();calm('map',()=>{if(view.n==='ses')keep(()=>{$('#ov').innerHTML=ovSVG()});else if(view.n==='find')soft()})}
+function refresh(){counts();whoLine();pplSync();calm('map',()=>{if(view.n==='ses')keep(()=>{$('#ov').innerHTML=ovSVG();$('#acts').innerHTML=actsHTML()});else if(view.n==='left')keep(()=>{$('#view').innerHTML=leftHTML()});else if(view.n==='find')soft()})}
 function toast(msg,canUndo){$('#tmsg').textContent=msg;$('#tundo').style.display=canUndo?'':'none';const t=$('#toast');t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>{t.classList.remove('on');undo=null},5000)}
 function paint(s,ri,i){const b=document.querySelector(`.seat[data-s="${s}"][data-r="${ri}"][data-i="${i}"]`);if(!b)return;const k=key(s,ri,i),v=st[s][ri][i],R=res.has(k)&&!v;
- b.classList.toggle('t',!!v);b.classList.toggle('rsv',R);b.classList.toggle('o',!!recent[k]);b.classList.toggle('h',hl.has(k));b.classList.toggle('p',!!pend[k]);
- b.setAttribute('aria-pressed',!!v);b.setAttribute('aria-label',lab(s,ri,i));b.querySelector('b').textContent=R?'R':v?'✕':i+1;if(b===tipB&&!$('#rtip').hidden)showTip(b)}
+ b.classList.toggle('t',!!v);b.classList.toggle('rsv',R);const x=spec(k),B=!v&&!R&&x==='b';b.classList.toggle('blkd',B);b.classList.toggle('sp',!!x&&!v&&!R&&!B);x?b.dataset.sp=x:delete b.dataset.sp;b.classList.toggle('o',!!recent[k]);b.classList.toggle('h',hl.has(k));b.classList.toggle('p',!!pend[k]);
+ b.setAttribute('aria-pressed',!!v);b.setAttribute('aria-label',lab(s,ri,i));b.querySelector('b').textContent=face(k,v,i);if(b===tipB&&!$('#rtip').hidden)showTip(b)}
 
 /* ---------- seat writes (optimistic, reverted on failure) ---------- */
 const wfail=e=>toast(e&&e.code==='decode'?'This photo format isn’t supported. Try a JPEG or PNG.':e&&e.code==='invalid_argument'?'Not allowed with your access':'Not saved: check your connection');
 // seat and reserve writes only: a refusal means this person cannot mark seats
 const fail=e=>{if(e&&e.code==='invalid_argument'){ro=true;render();toast('View only: you do not have permission to mark seats')}else{cs='off';pill();toast('Not saved: check your connection')}};
-// one save at a time per seat, so an older one can never land after a correction
-function put(s,r,i,v){if(!sid())return Promise.resolve();const k=key(s,r,i),sv=sid(),p=pend[k]||(pend[k]={pv:st[s][r][i],pm:meta[k]});
- p.v=v;if(v)hl.delete(k);st[s][r][i]=v;meta[k]={by:me,at:Date.now()};lastW={s,r,i};paint(s,r,i);counts();whoLine();
- if(p.run)return p.run;const name=`Row ${r+1} · seat ${i+1}`,slow=setTimeout(()=>toast(name+' is still not saved. Check your connection.'),10000);
- const end=()=>{clearTimeout(slow);if(pend[k]===p)delete pend[k]};
- const send=async()=>{let x;do{await Store.setSeat(sv,s,r,i,()=>x=p.v);p.pv=x;p.pm={by:me,at:Date.now()}}while(x!==p.v)};
- return p.run=send().then(()=>{end();if(sv===sid()){net(false);paint(s,r,i)}},e=>{end();if(sv!==sid())return toast(name+' was not saved in the last gathering. Open it and check.');
-  if(st[s][r]?.[i]!==undefined){st[s][r][i]=p.pv;p.pm?meta[k]=p.pm:delete meta[k]}undo=null;paint(s,r,i);counts();whoLine();fail(e)})}
+/* every mark is kept on this device until the database has it, so bad wifi or a reload cannot lose it.
+   One save at a time per seat, so an older one can never land after a correction */
+const box=new Map(),BOX='usher.out.',BOXAGE=432e5; // 12 hours: an older mark belongs to a gathering that is over
+const stuck=()=>[...box.values()].filter(b=>b.stuck).length;
+const boxPut=b=>{if(!Store.isDemo())try{localStorage.setItem(BOX+b.path,JSON.stringify({u:me,v:b.v,at:b.at,base:b.base}))}catch(e){}};
+function boxEnd(b){box.delete(b.path);clearTimeout(b.slow);if(!Store.isDemo())try{localStorage.removeItem(BOX+b.path)}catch(e){}if(sid()===b.sid&&pend[b.k]===b)delete pend[b.k];note()}
+function boxLoad(){try{for(const n of Object.keys(localStorage)){if(!n.startsWith(BOX))continue;const path=n.slice(BOX.length),m=/^([\w-]+)\/([LCR])_(\d+)_(\d+)$/.exec(path);let d=null;try{d=JSON.parse(localStorage.getItem(n))}catch(e){}
+  if(!m||!d||!(Math.abs(Date.now()-d.at)<BOXAGE)){localStorage.removeItem(n);continue}if(d.u!==me)continue;
+  box.set(path,{path,sid:m[1],s:m[2],r:+m[3],i:+m[4],k:key(m[2],m[3],m[4]),v:d.v?1:0,at:d.at,base:d.base||null,stuck:true,check:true})}}catch(e){}}
+// marks still waiting for the open session show again after a reload
+function boxShow(){for(const b of box.values())if(b.sid===sid()&&st[b.s][b.r]?.[b.i]!==undefined){pend[b.k]=b;b.pv=b.pv||0;st[b.s][b.r][b.i]=b.v;meta[b.k]={by:me,at:b.at}}}
+// did the seat change after the usher tapped it? Compared with what was on screen then, not with another phone's clock
+const theirs=(b,d)=>!d?!!b.base:d.by===me?d.at>b.at:!(b.base&&b.base.by===d.by&&b.base.at===(+d.at||0));
+function put(s,r,i,v){if(!sid())return Promise.resolve();const k=key(s,r,i),path=sid()+'/'+s+'_'+r+'_'+i;let b=box.get(path);
+ if(!b){const m=meta[k];b={path,sid:sid(),s,r,i,k,pv:st[s][r][i],pm:m,base:m?{by:m.by,at:m.at}:null};box.set(path,b)}
+ pend[k]=b;b.v=v;b.at=Date.now();boxPut(b);if(v)hl.delete(k);st[s][r][i]=v;meta[k]={by:me,at:b.at};lastW={s,r,i};paint(s,r,i);counts();whoLine();return deliver(b)}
+function deliver(b){if(b.run)return b.run;const name=`Row ${b.r+1} · seat ${b.i+1}`,here=()=>sid()===b.sid&&st[b.s][b.r]?.[b.i]!==undefined;
+ const set=(v,m)=>{if(!here())return;st[b.s][b.r][b.i]=v;m?meta[b.k]=m:delete meta[b.k];undo=null;paint(b.s,b.r,b.i);counts();whoLine()};
+ if(!b.stuck){clearTimeout(b.slow);b.slow=setTimeout(()=>toast(name+' is still being sent. Keep this page open, or come back to it later.'),10000)}
+ const send=async()=>{let x;do{
+   if(b.check){const d=await Store.getSeat(b.sid,b.s,b.r,b.i);if(theirs(b,d)){if((d&&d.st?1:0)===b.v)return;throw{code:'theirs',d}}b.check=false}
+   await Store.setSeat(b.sid,b.s,b.r,b.i,()=>x=b.v);b.pv=x;b.pm={by:me,at:Date.now()}}while(x!==b.v)};
+ return b.run=send().then(()=>{b.run=null;boxEnd(b);if(here()){net(false);paint(b.s,b.r,b.i)}return'sent'},e=>{b.run=null;const c=e&&e.code;
+  if(c==='theirs'){boxEnd(b);set(e.d&&e.d.st?1:0,e.d&&{by:e.d.by,at:+e.d.at||0});if(here())toast(name+': another usher changed this seat while you were offline, so theirs was kept');return c}
+  if(c==='invalid_argument'){boxEnd(b);if(!here())toast(name+' was not saved in the last gathering. Open it and check.');else{set(b.pv,b.pm);fail(e)}return c}
+  // no connection: the mark stays on screen and on this device, and goes when the wifi is back
+  if(!b.stuck&&here())toast('No connection. Your mark is kept on this device and will send by itself.');
+  clearTimeout(b.slow);b.stuck=b.check=true;boxPut(b);cs='off';pill();note();if(!flushing)later();return'stuck'})}
+let ft,fwait=3000,flushing=false;
+const later=()=>{clearTimeout(ft);ft=setTimeout(flush,fwait);fwait=Math.min(fwait*2,20000)};
+async function flush(){if(flushing||!confirmed||!stuck())return;flushing=true;clearTimeout(ft);let sent=0,lost=0;
+ try{for(const b of [...box.values()]){if(!b.stuck||box.get(b.path)!==b)continue;const s=sessions[b.sid],row=s&&s[b.s][b.r];
+   if(!s||s.cleared||row===undefined||b.i>=cnt(row)){boxEnd(b);continue}
+   const r=await deliver(b);if(r==='stuck')return later();r==='sent'?sent++:lost++}
+  fwait=3000;if(sent&&!lost)toast(plural(sent,'waiting mark')+' sent')}finally{flushing=false;note()}}
+const flushNow=()=>{fwait=3000;flush()};
+addEventListener('online',flushNow);document.addEventListener('visibilitychange',()=>{if(!document.hidden)flushNow()});
 const fresh=k=>Date.now()-(recent[k]||0)<1000; // someone else changed it this very second
 function tap(s,r,i){if(!canTap())return;const k=key(s,r,i);
- if(rmode&&hd())return toggleRes(s,r,i);
+ if(rmode&&hd())return toggleRes(s,r,i);if(smode&&hd())return setSpec(s,r,i);if(blk(k)&&!st[s][r][i])return toast(`Row ${r+1} · seat ${i+1} is blocked. Usher core can change that.`);
  if(fresh(k)){undo=null;return toast(`Row ${r+1} · seat ${i+1} was just ${st[s][r][i]?'taken':'freed'} by another usher`)}
  const prev=st[s][r][i],v=prev?0:1;undo={sid:s,ri:r,list:[{i,v,prev}]};put(s,r,i,v);toast(`Row ${r+1} · seat ${i+1} ${!res.has(k)?v?'taken':'free':(v?'taken, reserved':'reserved again')+(rname[k]?' for '+rname[k]:'')}`,true)}
-function toggleRes(s,r,i){const k=key(s,r,i),on=!res.has(k),sv=sid();if(on&&st[s][r][i])return toast('That seat is taken. Free it before you reserve it.');on?res.add(k):res.delete(k);paint(s,r,i);counts();toast(`Row ${r+1} · seat ${i+1} ${on?'reserved':'no longer reserved'}`);
- Store.reserve(sv,s,r,i,on,!!rname[k]).catch(e=>{if(sv!==sid())return toast(`Row ${r+1} · seat ${i+1} was not ${on?'reserved':'released'} in the last gathering. Open it and check.`);if(st[s][r]?.[i]===undefined)return;raw.r[s+'_'+r+'_'+i]?res.add(k):res.delete(k);paint(s,r,i);counts();fail(e)})}
-function rowMark(s,r){if(!hd()||!canTap())return;if(rmode)return toast('Turn off Reserve to mark a whole row');if(st[s][r].some((_,i)=>fresh(key(s,r,i))))return toast(`Another usher is marking row ${r+1}. Try again in a moment.`);const it=slots(byId[s].rows[r]).filter(i=>i>=0&&(st[s][r][i]||!res.has(key(s,r,i))));
+function toggleRes(s,r,i){const k=key(s,r,i),on=!res.has(k),sv=sid();if(on&&st[s][r][i])return toast('That seat is taken. Free it before you reserve it.');if(on&&blk(k))return toast('That seat is blocked. Make it an ordinary seat first.');const back=on&&cur.released.has(k);on?res.add(k):res.delete(k);paint(s,r,i);counts();toast(`Row ${r+1} · seat ${i+1} ${on?'reserved':'no longer reserved'}`);
+ Store.reserve(sv,s,r,i,on,!!rname[k]).then(()=>back&&unrel(sv,[k])).catch(e=>{if(sv!==sid())return toast(`Row ${r+1} · seat ${i+1} was not ${on?'reserved':'released'} in the last gathering. Open it and check.`);if(st[s][r]?.[i]===undefined)return;raw.r[s+'_'+r+'_'+i]?res.add(k):res.delete(k);paint(s,r,i);counts();fail(e)})}
+function rowMark(s,r){if(!hd()||!canTap())return;if(rmode||smode)return toast(`Turn off ${rmode?'Reserve':'Special seats'} to mark a whole row`);if(st[s][r].some((_,i)=>fresh(key(s,r,i))))return toast(`Another usher is marking row ${r+1}. Try again in a moment.`);const it=slots(byId[s].rows[r]).filter(i=>i>=0&&(st[s][r][i]||!res.has(key(s,r,i))&&!blk(key(s,r,i))));
  const v=it.some(i=>!st[s][r][i])?1:0,todo=it.filter(i=>st[s][r][i]!==v);if(!todo.length)return;
  undo={sid:s,ri:r,list:todo.map(i=>({i,v,prev:st[s][r][i]}))};toast(`Row ${r+1} ${v?'marked full':'cleared'}`,true);todo.forEach(i=>put(s,r,i,v))}
 
 /* ---------- live data in ---------- */
 function onSeats(ch,fc,rd){const got=!seatsOK&&(!fc||ch.length);if(got)seatsOK=true;net(fc);ch.forEach(({id,data})=>{raw.s[id]=!!(data&&data.st);const [s,a,b]=id.split('_'),r=+a,i=+b,row=st[s]&&st[s][r];if(!row||row[i]===undefined)return;
-  const k=key(s,r,i),own=pend[k]&&data?.by===me,v=own?pend[k].v:data&&data.st?1:0,old=row[i];row[i]=v;if(v&&hl.delete(k)&&data.by!==me)toast('A seat you were shown was just taken');if(data)meta[k]={by:data.by,at:+data.at||0};else delete meta[k];if(pend[k]&&data?.by!==me)Object.assign(pend[k],{pv:v,pm:meta[k]});
+  const k=key(s,r,i),p=pend[k],own=p&&(data?.by===me||p.base&&data&&data.by===p.base.by&&(+data.at||0)===p.base.at),v=own?p.v:data&&data.st?1:0,old=row[i];row[i]=v;if(v&&hl.delete(k)&&data.by!==me)toast('A seat you were shown was just taken');const was=data?{by:data.by,at:+data.at||0}:undefined;if(p&&data?.by!==me)Object.assign(p,{pv:data&&data.st?1:0,pm:was});if(!own||data.by===me){if(was)meta[k]=was;else delete meta[k]}
   if(rd&&data&&data.by!==me&&v!==old){const t=recent[k]=Date.now();setTimeout(()=>{if(recent[k]===t){delete recent[k];paint(s,r,i)}},6000);lastW={s,r,i};if(pend[k]||undo&&undo.sid===s&&undo.ri===r&&undo.list.some(x=>x.i===i))nameP(data.by).then(n=>toast(`${n} changed row ${r+1} · seat ${i+1}`))}
   paint(s,r,i)});if(got)bar(),view.n==='sec'?render():0;refresh()}
-function onRes(ch,fc){net(fc);ch.forEach(({id,data})=>{raw.r[id]=!!data;const [s,a,b]=id.split('_'),r=+a,i=+b;if(!st[s]||!st[s][r]||st[s][r][i]===undefined)return;if(data){res.add(key(s,r,i));if(hl.delete(key(s,r,i)))toast('A seat you were shown was just reserved')}else res.delete(key(s,r,i));paint(s,r,i)});refresh()}
+function onRes(ch,fc){net(fc);ch.forEach(({id,data})=>{raw.r[id]=!!data;const [s,a,b]=id.split('_'),r=+a,i=+b;if(!st[s]||!st[s][r]||st[s][r][i]===undefined)return;if(data&&!cur.released.has(key(s,r,i))){res.add(key(s,r,i));if(hl.delete(key(s,r,i)))toast('A seat you were shown was just reserved')}else res.delete(key(s,r,i));paint(s,r,i)});refresh()}
 function onNames(ch,fc){if(!fc)namesReady=true;ch.forEach(({id,data})=>{if(!/^[LCR]_\d+_\d+$/.test(id))return;const [s,r,i]=id.split('_'),k=key(s,r,i),n=data&&txt(data.name);if(n)rname[k]=n;else delete rname[k];if(st[s][r]?.[i]!==undefined)paint(s,+r,+i)});pplSync()}
 function onRoster(ch){rosterOff=false;ch.forEach(({id,data})=>{if(!Object.hasOwn(POS_BY,id))return;data?roster[id]=cleanNames(data.names):delete roster[id]});drawRos()}
 function stopSim(){if(simT){clearInterval(simT);simT=null}}
 const at=v=>{try{if(v===undefined)return sessionStorage.getItem('usher.ses');v?sessionStorage.setItem('usher.ses',v):sessionStorage.removeItem('usher.ses')}catch(e){}};
 function openSes(id){const s=sessions[id];if(!s)return;at(id);stopSim();sesU.forEach(f=>f());sesU=[];cur=s;
- setSec(s);blank();
- for(const k in roster)delete roster[k];rosterOff=false;holdsOn=false;dead=sesDead?1:0;cs=dead?'off':'w';rmode=false;view={n:'ses'};render();scrollTo(0,0);let rd=0;
+ setSec(s);blank();boxShow();
+ for(const k in roster)delete roster[k];rosterOff=false;holdsOn=false;callsOn=false;dead=sesDead?1:0;cs=dead?'off':'w';rmode=false;view={n:'ses'};render();scrollTo(0,0);let rd=0;
  const w=(f,n,e)=>{try{sesU.push(f(id,(x,fc)=>{if(sid()===id)n(x,fc)},e))}catch(er){e(er)}};
- const err=e=>{onErr(e);note()};w(Store.watchSeats,(x,f)=>{onSeats(x,f,rd);rd=1},err);w(Store.watchRes,onRes,err);w(Store.watchNames,onNames,()=>{});w(Store.watchHolds,onHolds,()=>{});
+ const err=e=>{onErr(e);note()};w(Store.watchSeats,(x,f)=>{onSeats(x,f,rd);rd=1},err);w(Store.watchRes,onRes,err);w(Store.watchNames,onNames,()=>{});w(Store.watchHolds,onHolds,()=>{});w(Store.watchCalls,onCalls,()=>{});
  w(Store.watchRoster,onRoster,()=>{rosterOff=true;drawRos()})}
 function goHome(){at(null);stopSim();undo=null;clearTimeout(tt);$('#toast').classList.remove('on');sesU.forEach(f=>f());sesU=[];cur=null;nw=null;view={n:'home'};render();scrollTo(0,0)}
 async function delSes(id){const s=sessions[id];if(!s||!hd()||!await ask(`Delete "${s.name}" (${fmtDate(s.date)}) for everyone? Its seat marks, reserved names and team are deleted too. This cannot be undone.`,'Delete')||!hd())return;
@@ -1116,7 +1232,7 @@ async function delSes(id){const s=sessions[id];if(!s||!hd()||!await ask(`Delete 
  catch(e){toast(e&&e.code==='invalid_argument'?'Not allowed with your access':'Not fully deleted: open the session and delete it again')}}
 function startHome(){homeU.forEach(f=>f());homeU=[];
  const w=(col,obj,clean,after,err=onErr)=>{try{homeU.push(Store.watch(col,(ch,fc)=>{ch.forEach(({id,data})=>{const v=data&&clean(data,id);v?obj[id]=v:delete obj[id]});after(ch,fc)},err))}catch(e){err(e)}};
- w('sessions',sessions,cleanSes,(ch,fc)=>{net(fc);const first=!confirmed;if(ch.length||!fc){confirmed=true;clearTimeout(bt);if(mode!=='demo')$('#banner').hidden=true}calm('sl',()=>{if(view.n==='home')$('#slist').innerHTML=slistHTML()});if(cur&&sessions[cur.id]&&sessions[cur.id]!==cur)relayout(sessions[cur.id]);else if(cur&&ch.some(c=>c.id===cur.id&&!c.data)){document.querySelectorAll('dialog[open]').forEach(d=>closeDlg(d,null));goHome();toast('That session was deleted')}if(first&&confirmed&&!cur&&view.n==='home'&&at())openSes(at());maybeArchive()},e=>{sesDead=true;onErr(e);note()});
+ w('sessions',sessions,cleanSes,(ch,fc)=>{net(fc);const first=!confirmed;if(ch.length||!fc){confirmed=true;if(first)setTimeout(flush);clearTimeout(bt);if(mode!=='demo')$('#banner').hidden=true}calm('sl',()=>{if(view.n==='home')$('#slist').innerHTML=slistHTML()});if(cur&&sessions[cur.id]&&sessions[cur.id]!==cur)relayout(sessions[cur.id]);else if(cur&&ch.some(c=>c.id===cur.id&&!c.data)){document.querySelectorAll('dialog[open]').forEach(d=>closeDlg(d,null));goHome();toast('That session was deleted')}if(first&&confirmed&&!cur&&view.n==='home'&&at())openSes(at());maybeArchive()},e=>{sesDead=true;onErr(e);note()});
  login=Store.getLogin();authReady=!head;if(head)w('settings',conf,(d,id)=>id==='auth'?cleanAuth(d):id==='sheet'&&/^[\w-]{20,100}$/.test(d.id)?d.id:null,()=>{const was=hd();auth=conf.auth||null;authReady=true;roleSync();maybeArchive();if(was&&!hd())toast('The password was changed. Log in again.')},()=>{authReady=true;roleSync()});
  w('wallpapers',walls,cleanWall,()=>{if(view.n==='home')paintWall();else if(view.n==='set')soft()},()=>{});
  w('layouts',layouts,cleanLay,()=>{const e=view.n==='new'&&$('#lays');if(e)e.innerHTML=laysHTML()},()=>{});
@@ -1190,13 +1306,25 @@ document.addEventListener('click',async e=>{if(e.target.tagName==='DIALOG'){cons
   case 'wback':{const n=nw;if(n.step===2&&n.orig!==layKey(n)&&!await ask('Go back to the start? Your changes to the rows will be lost.','Go back')||nw!==n)break}nw.step--;nw.msg='';render();scrollTo(0,0);break;
   case 'wnext':nw.step=3;nw.msg='';if(!nw.lname)nw.lname=nw.from==='photo'?'Hall from photo':'New layout';render();scrollTo(0,0);break;
   case 'wdel':{const w=walls[d.id];if(w&&(hd()||w.by===me)&&await ask('Remove this wallpaper for everyone?'))Store.delWall(w).then(()=>toast('Wallpaper removed'),wfail);break}
-  case 'open':view={n:'sec',sec:d.sec};rmode=false;render();scrollTo(0,0);$('.seat.h')?.scrollIntoView({block:'center',inline:'center'});
+  case 'open':view={n:'sec',sec:d.sec};rmode=false;smode='';render();scrollTo(0,0);$('.seat.h')?.scrollIntoView({block:'center',inline:'center'});
    if(!meName&&!skipWho&&!namesOff&&lists.all.length){skipWho=true;chooseMe('Who are you?',true)}break;
-  case 'back':view={n:'ses'};rmode=false;render();scrollTo(0,0);break;
+  case 'left':view={n:'left'};render();scrollTo(0,0);break;
+  case 'release':release();break;
+  case 'unrelease':unrelease();break;
+  case 'call':if(view.n==='sec')callAt=view.sec;callDraw();openDlg($('#calld'));break;
+  case 'callat':callAt=d.k;keep(callDraw);break;
+  case 'callsend':sendCall(d.k);break;
+  case 'callx':closeDlg($('#calld'),null);break;
+  case 'callgo':{const c=calls[d.id];if(c&&canTap())Store.setCall(sid(),d.id,{by:c.by,at:c.t,pos:c.pos,go:me}).catch(callFail);break}
+  case 'calldone':if(canTap())Store.setCall(sid(),d.id,null).catch(callFail);break;
+  case 'spmode':if(hd()){smode=smode?'':'w';if(smode)rmode=false;bar();keep(()=>{$('#stools').innerHTML=stoolsHTML()})}break;
+  case 'sptype':smode=d.t;keep(()=>{$('#stools').innerHTML=stoolsHTML()});break;
+  case 'need':find.need=d.t;find.k=0;find.cur=null;find.gone=false;render();break;
+  case 'back':view={n:'ses'};rmode=false;smode='';render();scrollTo(0,0);break;
   case 'find':view={n:'find'};find.k=0;find.cur=null;find.gone=false;render();break;
   case 'seat':tap(d.s,+d.r,+d.i);break;
-  case 'rsvmode':rmode=!rmode;bar();break;
-  case 'undo':if(undo){const u=undo;undo=null;let n=0;
+  case 'rsvmode':rmode=!rmode;bar();if(smode){smode='';keep(()=>{$('#stools').innerHTML=stoolsHTML()})}break;
+  case 'undo':if(undo){const u=undo;undo=null;if(u.rel){if(u.rel===sid())unrelease();break}let n=0;
    if(canTap())for(const {i,v,prev} of u.list){const k=key(u.sid,u.ri,i);if(st[u.sid][u.ri]?.[i]===v&&meta[k]&&meta[k].by===me){put(u.sid,u.ri,i,prev);n++}}
    toast(n===u.list.length?'Undone':n?'Partly undone: someone changed some of those seats':'Can’t undo: someone changed that seat since')}break;
   case 'inc':find.n=Math.min(8,find.n+1);find.k=0;find.cur=null;find.gone=false;render();break;
@@ -1258,7 +1386,7 @@ function sim(){const b=$('#simbtn');if(simT){stopSim();b.textContent='Simulate o
 render();
 bt=setTimeout(toDemo,10000);
 (async()=>{if(!await Store.init())return toDemo();if(mode==='demo')return;mode='live';
- me=Store.me();const r=await Store.roles();if(mode==='demo')return;head=r.head;ro=r.write===false;startHome();render()})().catch(()=>toDemo());
+ me=Store.me();boxLoad();const r=await Store.roles();if(mode==='demo')return;head=r.head;ro=r.write===false;startHome();render()})().catch(()=>toDemo());
 </script>
 </body>
 </html>

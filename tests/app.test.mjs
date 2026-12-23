@@ -89,6 +89,7 @@ class World {
   async op(page, op, path, data) {
     const { role, uid } = page.who;
     const mine = path.startsWith(`data/users/${uid}/`);
+    if (page.noWifi && op !== 'list' && path.startsWith('seats/')) return { err: 'unavailable' }; // no wifi for this usher
     if (op === 'get' || op === 'list') {
       if (hidden(role, path)) return { err: 'invalid_argument' };
       if (op === 'get') return { v: this.get(path) };
@@ -253,13 +254,15 @@ test('seat write "unavailable" once: one retry succeeds', () => w$(SES, async w 
   await has(p, seat('L', 0, 0), '!p'); await has(p, seat('L', 0, 0), 't');
 }));
 
-test('seat write "unavailable" twice: reverted with a message, not view only', () => w$(SES, async w => {
+test('no connection: the mark stays, is kept on the device, and sends by itself', () => w$(SES, async w => {
   const p = await w.open('usher'); await openSes(p); await openSec(p); await skipWho(p);
   w.fails.push({ prefix: 'seats/', code: 'unavailable', times: 2 });
   await p.click(seat('L', 0, 0));
-  await p.waitForFunction(() => document.querySelector('#tmsg').textContent.startsWith('Not saved'));
-  await has(p, seat('L', 0, 0), '!t');
-  assert.equal(await p.isDisabled(seat('L', 0, 0)), false);
+  await p.waitForFunction(() => document.querySelector('#tmsg').textContent.startsWith('No connection'));
+  await has(p, seat('L', 0, 0), 't'); await has(p, seat('L', 0, 0), 'p'); assert.match(await p.textContent('#note'), /1 mark waiting/);
+  assert.equal(await p.isDisabled(seat('L', 0, 0)), false); assert.equal(w.get('seats/s1/s/L_0_0'), undefined);
+  await until(() => w.get('seats/s1/s/L_0_0')?.st === 1, 'sent without a tap'); await has(p, seat('L', 0, 0), '!p');
+  assert.equal(await p.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('usher.out.')).length), 0); assert.equal(await p.textContent('#note'), '');
 }));
 
 test('roster add/remove with filtered picker; SUP/UL/AUL use restricted lists', () => w$(SES, async w => {
@@ -424,7 +427,7 @@ test('failed save keeps what another usher marked meanwhile; a correction wins o
   p.delay = 500; w.fails.push({ prefix: 'seats/s1/s/L_0_0', code: 'internal', times: 1 });
   p.who.role = 'usher'; await p.click(s); await sleep(100);
   const f = w.fails[0]; w.fails = []; await mark(w, o, 'L', 0, 0); w.fails = [f];
-  await p.waitForFunction(() => document.querySelector('#tmsg').textContent.startsWith('Not saved')); await has(p, s, 't');
+  await p.waitForFunction(() => document.querySelector('#tmsg').textContent.startsWith('No connection')); await has(p, s, 't');
   w.fails = [{ prefix: 'seats/s1/s/L_1_0', code: 'unavailable', times: 1 }]; const c = seat('L', 1, 0);
   await p.click(c); await p.click(c); await has(p, c, '!p'); await until(() => w.get('seats/s1/s/L_1_0')?.st === 0, 'correction to win'); await has(p, c, '!t');
 }));
@@ -441,6 +444,85 @@ test('find seats: the suggestion stays while free, then says it was taken; Next 
   await mark(w, o, a.id, a.ri, a.i); await p.waitForFunction(() => document.querySelector('.gone').textContent); assert.notDeepEqual(await cur(), a);
   const n = await p.evaluate(() => cands(find.n).length), k = await cur(); for (let i = 0; i < n; i++) await act(p, 'next'); assert.deepEqual(await cur(), k);
   await act(p, 'show'); assert.equal(await count(p, '.s-hl'), 3); await mark(w, o, k.id, k.ri, k.i); await p.waitForFunction(() => document.querySelectorAll('.s-hl').length === 2);
+}));
+
+const boxed = p => p.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('usher.out.')).length);
+const online = p => p.evaluate(() => dispatchEvent(new Event('online')));
+const toastIs = (p, re) => p.waitForFunction(r => new RegExp(r).test(document.querySelector('#tmsg').textContent), re);
+test('marks made offline survive a reload; what another usher did meanwhile is never overwritten', () => w$({ ...SES, 'seats/s1/s/L_0_2': { sec: 'L', r: 0, i: 2, st: 1, by: 'x', at: 1 } }, async w => {
+  const p = await w.open('usher'), o = await w.open('usher'); await openSes(p); await openSec(p); await skipWho(p);
+  p.noWifi = true;
+  for (const i of [0, 1, 2]) await p.click(seat('L', 0, i));
+  await until(async () => /3 marks waiting/.test(await p.textContent('#note')), 'three waiting');
+  await p.reload(); await p.waitForSelector('#ov svg'); await openSec(p); await skipWho(p);
+  await has(p, seat('L', 0, 0), 't'); await has(p, seat('L', 0, 0), 'p'); await has(p, seat('L', 0, 2), '!t'); assert.equal(await boxed(p), 3);
+  await mark(w, o, 'L', 0, 1); await mark(w, o, 'L', 0, 1, 0); // sat and left again while p was offline
+  p.noWifi = false; await online(p); await until(async () => await boxed(p) === 0, 'all sent');
+  assert.equal(w.get('seats/s1/s/L_0_0').by, p.who.uid); assert.equal(w.get('seats/s1/s/L_0_2').st, 0);
+  assert.equal(w.get('seats/s1/s/L_0_1').st, 0); assert.equal(w.get('seats/s1/s/L_0_1').by, o.who.uid); await has(p, seat('L', 0, 1), '!t');
+}));
+
+test('waiting marks: broken, old, other people’s and deleted-session entries are not sent', () => w$(SES, async w => {
+  const p = await w.open('usher'); await p.waitForSelector('#slist');
+  await p.evaluate(uid => { const put = (k, v) => localStorage.setItem('usher.out.' + k, typeof v === 'string' ? v : JSON.stringify(v)), at = Date.now();
+    put('s1/L_0_0', '{bad'); put('s1/L_0_1', { u: uid, v: 1, at: at - 864e5 }); put('s1/L_0_2', { u: 'someone', v: 1, at }); put('gone/L_0_0', { u: uid, v: 1, at }); put('s1/L_9_9', { u: uid, v: 1, at }); put('s1/L_1_1', { u: uid, v: 1, at, base: null }); }, p.who.uid);
+  await p.reload(); await until(() => w.get('seats/s1/s/L_1_1')?.st === 1, 'the good one'); await sleep(300);
+  assert.deepEqual(w.paths('seats/'), ['seats/s1/s/L_1_1']); assert.equal(await boxed(p), 1); // the other person's stays for them
+}));
+
+test('release all reserved seats: arrived ones stay, names come back with the seats, ushers cannot', () => w$({ ...SES, ...RSV('L', 0, 0, 'Test Guest'), ...RSV('C', 0, 1, 'Test Two'), ...RSV('R', 0, 0, 'Test Three'), 'seats/s1/s/R_0_0': { sec: 'R', r: 0, i: 0, st: 1, by: 'x', at: 1 } }, async w => {
+  const p = await w.open('leader'), u = await w.open('usher'); await openSes(p); await openSes(u); assert.equal(await count(u, '[data-act=release]'), 0);
+  assert.equal(await p.textContent('[data-act=release]'), 'Release 2 reserved seats');
+  await act(p, 'release'); assert.match(await p.textContent('#askm'), /all 2 reserved seats/); await act(p, 'ano'); assert.equal(w.get('sessions/s1').released, undefined);
+  await act(p, 'release'); await act(p, 'ayes'); await until(() => w.get('sessions/s1').released, 'released');
+  await openSec(u); await skipWho(u); await has(u, seat('L', 0, 0), '!rsv'); await u.click(seat('L', 0, 0)); await until(() => w.get('seats/s1/s/L_0_0')?.st === 1, 'anyone can sit');
+  assert.equal(w.paths('resnames/').length, 3); assert.equal(await count(u, '[data-act=unrelease]'), 0);
+  await p.waitForFunction(() => document.querySelector('[data-act=unrelease]')?.textContent === 'Bring back 1 released seat');
+  await act(p, 'unrelease'); await until(() => w.get('sessions/s1').released === 'L_0_0', 'only the free seat comes back');
+  await openSec(p, 'C'); await has(p, seat('C', 0, 1), 'rsv'); assert.match(await p.getAttribute(seat('C', 0, 1), 'aria-label'), /Test Two/);
+}));
+
+test('release: Undo in the message brings the reservations back; reserving one seat again works', () => w$({ ...SES, ...RSV('L', 0, 0), ...RSV('L', 0, 1) }, async w => {
+  const p = await w.open('leader'); await openSes(p); const rel = async () => { await act(p, 'release'); await act(p, 'ayes'); await until(() => w.get('sessions/s1').released === 'L_0_0,L_0_1', 'released'); };
+  await rel(); await p.click('#tundo'); await until(() => w.get('sessions/s1').released === '', 'undone'); await p.waitForSelector('[data-act=release]');
+  await rel(); await openSec(p); await act(p, 'rsvmode'); await p.click(seat('L', 0, 0)); await until(() => w.get('sessions/s1').released === 'L_0_1', 'one is reserved again'); await has(p, seat('L', 0, 0), 'rsv');
+}));
+
+test('seats left by row: free, together, full; the aisle splits a row; updates live', () => w$({ ...SES, ...RSV('L', 0, 0) }, async w => {
+  const p = await w.open('usher'), o = await w.open('usher'); await openSes(p); await act(p, 'left');
+  const cell = (r, c) => p.locator('.left tbody tr').nth(r).locator('td').nth(c).textContent();
+  assert.equal(await cell(0, 0), '33 together'); assert.equal(await cell(1, 1), '42 together'); assert.equal(await cell(0, 1), '55 together');
+  await mark(w, o, 'L', 0, 2); await until(async () => await cell(0, 0) === '2all apart', 'live'); await mark(w, o, 'L', 0, 1); await mark(w, o, 'L', 0, 3);
+  await until(async () => await cell(0, 0) === 'Full1 reserved', 'full'); await act(p, 'open', '[data-sec="R"]'); await p.waitForSelector(seat('R', 0, 0));
+}));
+
+test('call for help: everyone sees it, one usher goes, done clears it; old and odd calls are ignored; no names stored', () => w$({ ...SES, 'seats/s1/c/run_R': { by: 'x', at: Date.now() - 36e5, pos: '', go: '' }, 'seats/s1/c/evil': { by: EVIL, at: Date.now() }, 'seats/s1/c/full_R': { by: 'x', at: Date.now() - 6e4, pos: '__proto__', go: 7 } }, async w => {
+  const p = await w.open('usher'), o = await w.open('leader'), v = await w.open('viewer'); for (const x of [p, o, v]) await openSes(x);
+  await p.waitForSelector('.call'); assert.equal(await count(p, '.call'), 1); assert.match(await p.textContent('.call'), /Right is full/); await v.waitForSelector('.call'); assert.equal(await count(v, '.call'), 1); assert.equal(await count(v, '[data-act=call],[data-act=calldone]'), 0);
+  await act(p, 'call'); await act(p, 'callat', '[data-k="C"]'); await act(p, 'callsend', '[data-k="run"]');
+  await o.waitForFunction(() => /Runner needed: Centre/.test(document.querySelector('#calls').textContent)); await toastIs(o, 'Runner needed: Centre');
+  assert.deepEqual({ ...w.get('seats/s1/c/run_C'), at: 0 }, { by: p.who.uid, at: 0, pos: '', go: '' });
+  await act(o, 'callgo'); await toastIs(p, 'is on the way'); await p.waitForFunction(() => /is going/.test(document.querySelector('#calls').textContent));
+  await act(p, 'call'); await act(p, 'callsend', '[data-k="run"]'); await toastIs(p, 'Already called');
+  await act(p, 'calldone', '[data-id="run_C"]'); await until(() => !w.get('seats/s1/c/run_C'), 'cleared'); await until(async () => await count(o, '.call') === 1, 'gone for all');
+  w.fails = [{ prefix: 'seats/s1/c', code: 'unavailable', times: 9 }]; await act(p, 'call'); await act(p, 'callsend', '[data-k="full"]'); await toastIs(p, 'Not sent');
+}));
+
+test('special seats: core marks them; blocked seats cannot be used, counted or suggested; Find seats respects the rest', () => w$({ ...SES, 'sessions/s1': { ...SES['sessions/s1'], L: '3', C: '3', R: '2' }, ...RSV('R', 0, 0) }, async w => {
+  const p = await w.open('leader'), u = await w.open('usher'); await openSes(p); await openSes(u); await openSec(u); await skipWho(u); assert.equal(await count(u, '[data-act=spmode]'), 0);
+  await openSec(p); await skipWho(p).catch(() => {}); await act(p, 'spmode'); await p.click(seat('L', 0, 0)); await act(p, 'sptype', '[data-t="b"]'); await p.click(seat('L', 0, 1)); await p.click(seat('L', 0, 2)); await p.click(seat('L', 0, 2));
+  await until(() => w.get('sessions/s1').spec === 'L_0_0:w,L_0_1:b', 'both kept, one undone: ' + w.get('sessions/s1').spec);
+  await has(u, seat('L', 0, 1), 'blkd'); assert.match(await u.getAttribute(seat('L', 0, 0), 'aria-label'), /wheelchair/); await u.click(seat('L', 0, 1)); await toastIs(u, 'is blocked'); assert.equal(w.paths('seats/s1/s').length, 0);
+  assert.match(await u.textContent('#bar'), /6 free in all/); await act(p, 'spmode'); await p.click(seat('L', 0, 2)); await until(() => w.get('seats/s1/s/L_0_2')?.st === 1, 'normal taps again');
+  await act(u, 'back'); await act(u, 'find'); const c = (n, q) => u.evaluate(([n, q]) => cands(n, null, q).map(m => m.id + m.ri + m.i), [n, q]);
+  assert.ok(!(await c(1, '')).includes('L00')); assert.deepEqual(await c(1, 'w'), ['L00']); assert.ok(!(await c(1, '*')).includes('L01'));
+  await act(u, 'need', '[data-t="w"]'); assert.match(await u.textContent('.find'), /No free run/);
+}));
+
+test('special seats follow the layout, and go to the next session with the same chairs', () => w$({ ...SES, 'sessions/s1': { ...SES['sessions/s1'], spec: 'L_0_3:b,C_0_0:w,evil', released: 'zz' }, 'layouts/l1': { name: 'Test Layout', ...LAY, createdAt: 1 } }, async w => {
+  const p = await w.open('leader'); await act(p, 'new'); await act(p, 'uselay', '[data-id="l1"]'); await act(p, 'wnext'); await p.fill('input[name=name]', 'Test Next'); await p.click('form[data-form=finish] .btn.pri'); await p.waitForSelector('#ov svg');
+  assert.equal(w.get(w.paths('sessions/').find(k => k !== 'sessions/s1')).spec, 'L_0_3:b,C_0_0:w'); await act(p, 'home'); await openSes(p);
+  await act(p, 'editlay'); await act(p, 'adj', '[data-k="L"][data-r="0"][data-d="-1"]'); await p.click('form[data-form=lay] .pri'); await until(() => w.get('sessions/s1').L === '3,4', 'saved'); assert.equal(w.get('sessions/s1').spec, 'C_0_0:w');
 }));
 
 test('two core adding names or team members at once: both are kept; a rename follows into the team', () => w$({ ...SES, 'rosters/s1/p/A1': { names: ['Test Alpha'] } }, async w => {
@@ -841,7 +923,9 @@ for (const size of [[375, 812], [820, 1180], [1440, 900]]) for (const role of ['
     if (await count(p, '#pick[open]')) { await look('picker'); await act(p, 'pskip'); }
     await look('section');
     await p.click(seat('R', 0, 0)); await look('section with toast');
-    await act(p, 'back'); await act(p, 'find'); await look('find');
+    await act(p, 'back'); await act(p, 'left'); await look('seats left'); await act(p, 'back');
+    if (await count(p, '[data-act=call]')) { await act(p, 'call'); await look('call dialog'); await act(p, 'callsend', '[data-k="run"]'); await p.waitForSelector('.call'); await look('call shown'); }
+    await act(p, 'find'); await look('find');
     assert.equal(bad.length, 0, '\n    ' + bad.join('\n    '));
   }));
 }

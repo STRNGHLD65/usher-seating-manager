@@ -61,6 +61,11 @@ function stub({ role, uid }) {
     assets: role === 'viewer' ? null : { upload: async () => { const id = 'asset' + Math.random().toString(36).slice(2); return { id, url: '/_blob/' + id }; }, delete: async () => {} },
     sample: { limits: async () => ({ images: 5 }), json: async (prompt, o) => { (window.__asked ||= []).push({ prompt, images: o?.images?.length || 0 }); return window.__sample(); } },
   };
+  api.ui = { comment: async ({ at, change }) => {
+    const c = window.__cmt = { at, change, s: { label: 'Comment', open: false, mode: false, list: false, covers: false, count: 0 }, set: async x => { c.s = { ...c.s, ...x }; change(c.s); }, release() {} };
+    if (role !== 'viewer') change(c.s); else change(null);
+    return c;
+  } };
   if (role === 'leader') api.mcp = { callTool: async (server, tool, input) => ({ payload: await window.__sheet(server, tool, input) }) };
   window.claude = { use: async n => api[n] ?? null };
 }
@@ -659,7 +664,7 @@ test('Find seats holds: ushers get different seats, also at the same moment; lea
   for (const x of [p, q, r]) x.delay = 150; await Promise.all([p, q, r].map(x => act(x, 'find'))); await sleep(1500);
   const [c, d, e] = await Promise.all([p, q, r].map(shown)); assert.ok(apart(c, d) && apart(d, e) && apart(c, e), JSON.stringify([c, d, e]));
   await act(p, 'show'); await act(p, 'find'); const f = await shown(p); for (const x of [c, d, e]) assert.ok(apart(f, x)); await sleep(700); assert.equal(holdDocs(w).length, 4);
-  await openHeld(r); async function openHeld(x) { await act(x, 'back'); await openSec(x, 'C'); await skipWho(x); await x.click(seat('C', ...c[0].split(':').slice(1))); await until(() => w.get('seats/s1/s/' + c[0].replaceAll(':', '_'))?.st === 1, 'a held seat can still be marked'); }
+  await openHeld(r); async function openHeld(x) { await act(x, 'back'); await openSec(x, c[0].split(':')[0]); await skipWho(x); await x.click(seat(...c[0].split(':'))); await until(() => w.get('seats/s1/s/' + c[0].replaceAll(':', '_'))?.st === 1, 'a held seat can still be marked'); }
 }));
 
 test('Find seats holds: they run out, survive odd data and wrong clocks, share only the last seats, and go with the layout', () => w$({ ...SES, 'sessions/s1': { ...SES['sessions/s1'], L: '3', C: '3', R: '2' }, 'seats/s1/h/bad': { sec: 'Z', r: 'x' } }, async w => {
@@ -697,7 +702,7 @@ test('All ushers: making someone Usher Core saves it; the last core name is kept
 }));
 
 test('XSS: hostile session, layout, list, roster, profile and Claude output stay text', () => w$({
-  'sessions/s1': { name: EVIL, date: '2027-01-03', ...LAY, createdAt: 1 },
+  'sessions/s1': { name: EVIL, date: '2099-01-04', ...LAY, createdAt: 1 },
   'layouts/l1': { name: EVIL, ...LAY, createdAt: 1 },
   'lists/all': { names: [EVIL, '"' + EVIL] }, 'lists/leader': { names: [EVIL] },
   'rosters/s1/p/A1': { names: [EVIL] },
@@ -1019,6 +1024,24 @@ for (const size of [[375, 812], [820, 1180], [1440, 900]]) for (const role of ['
     assert.equal(bad.length, 0, '\n    ' + bad.join('\n    '));
   }));
 }
+
+test("Claude's Comment button: on every page, survives redraws, gone when not offered", () => w$(SES, async w => {
+  const p = await w.open('leader'), u = await w.open('usher'), v = await w.open('viewer');
+  const one = async (pg, where) => assert.equal(await pg.locator('.cmt:visible').count(), 1, 'one Comment button on ' + where);
+  await p.waitForSelector('.hin .hrow .cmt'); await one(p, 'home');
+  await p.click('.cmt'); await has(p, '.cmt', 'on');
+  assert.equal(await p.evaluate(() => __cmt.s.open && __cmt.at === document.querySelector('.cmt')), true, 'opens Claude\'s comment mode');
+  await p.evaluate(() => { render(); bar(); });
+  assert.equal(await p.evaluate(() => document.activeElement.className.includes('cmt')), true, 'keeps focus after a redraw'); await one(p, 'home redrawn');
+  await p.click('.cmt'); await has(p, '.cmt', '!on');
+  await act(p, 'settings'); await one(p, 'settings'); await act(p, 'unset').catch(() => act(p, 'home'));
+  for (const pg of [p, u]) {
+    await openSes(pg); await one(pg, 'session'); await openSec(pg); if (pg === u) await skipWho(pg); await one(pg, 'section');
+    await pg.click(seat('L', 0, 0)); await one(pg, 'section after a mark');
+  }
+  await p.evaluate(() => __cmt.change(null)); assert.equal(await count(p, '.cmt'), 0, 'gone when not offered');
+  await v.waitForSelector('.sitem'); assert.equal(await count(v, '.cmt'), 0, 'not shown to a visitor Claude does not offer it to');
+}));
 
 /* ---------- run ---------- */
 browser = await chromium.launch();

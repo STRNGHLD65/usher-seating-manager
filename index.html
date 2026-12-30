@@ -663,7 +663,7 @@ const Store=(()=>{const ops={};let nq=Promise.resolve(),db,user,assets,sample,id
   watchHolds:(sid,n,e)=>sub('seats/'+sid+'/h',n,e),
   setHold:(sid,hid,d)=>{const x=db.doc('seats/'+sid+'/h/'+hid);return d?x.set({...d,by:id}):x.delete()},
   watchCalls:(sid,n,e)=>sub('seats/'+sid+'/c',n,e),
-  // the caller's name lives apart from the call: anyone with the link can read seats/, only the usher team reads callnames/
+  // the caller's name and position live apart from the call: anyone with the link can read seats/, only the usher team reads callnames/
   watchCallNames:(sid,n,e)=>sub('callnames/'+sid+'/c',n,e),
   setCallName:(sid,cid,d)=>retry(()=>{const x=db.doc('callnames/'+sid+'/c/'+cid);return d?x.set(d):x.delete()}).catch(()=>{}),
   setCall:(sid,cid,d)=>retry(()=>{const x=db.doc('seats/'+sid+'/c/'+cid);return d?x.set(d):x.delete()}),
@@ -679,9 +679,9 @@ const Store=(()=>{const ops={};let nq=Promise.resolve(),db,user,assets,sample,id
   // changes the newest copy of the session, one change after another
   editSes(sid,f){const run=nq.then(()=>retry(async()=>{const d=db.doc('sessions/'+sid),x=await d.get();if(x.exists)await d.update(f(x.data()))}));nq=run.catch(()=>{});return run},
   updSes:(sid,o)=>retry(()=>db.doc('sessions/'+sid).update(o)),
-  // one complete read from the server, then stop listening
+  // one complete read from the server, then stop listening. The real id goes last: a stored field named id must never choose what gets deleted
   all:p=>new Promise((res,rej)=>{let un,done=false;const stop=()=>{done=true;un&&un()};
-   un=db.collection(p).onSnapshot(q=>{if(done||q.metadata.fromCache)return;stop();res(q.docs.map(d=>({id:d.id,...d.data()})))},e=>{stop();rej(e)});if(done)un()}),
+   un=db.collection(p).onSnapshot(q=>{if(done||q.metadata.fromCache)return;stop();res(q.docs.map(d=>({...d.data(),id:d.id})))},e=>{stop();rej(e)});if(done)un()}),
   del:p=>retry(()=>db.doc(p).delete()),
   put:(p,d)=>retry(()=>db.doc(p).set(d)),upd:(p,o)=>retry(()=>db.doc(p).update(o)),
   upload:async b=>(await assets.upload(b)).id,delAsset:a=>{try{assets.delete(a).catch(()=>{})}catch(e){}},
@@ -700,15 +700,19 @@ const Store=(()=>{const ops={};let nq=Promise.resolve(),db,user,assets,sample,id
   async addSession(o,sid=uid()){await retry(()=>db.doc('sessions/'+sid).set({...o,createdAt:Date.now(),by:id}));return sid},
   canUpload:()=>!!assets,
   async addWall(blob){const r=await assets.upload(blob),wid=uid();await retry(()=>db.doc('wallpapers/'+wid).set({asset:r.id,by:id,at:Date.now()}));return wid},
-  async delWall(w){await retry(()=>db.doc('wallpapers/'+w.id).delete());try{w.by===id&&assets&&assets.delete&&await assets.delete(w.asset)}catch(e){}},
+  async delWall(w){await retry(()=>db.doc('wallpapers/'+w.id).delete());
+   // the picture stays if a floor plan or another wallpaper uses it, or if that cannot be checked
+   try{if(w.by===id&&assets&&assets.delete&&![...await Store.all('plans'),...await Store.all('wallpapers')].some(x=>x.asset===w.asset))await assets.delete(w.asset)}catch(e){}},
   url:a=>assets&&assets._url?assets._url(a):'/_blob/'+a,
   async photoOK(){try{return!!(sample&&(await sample.limits()).images)}catch(e){return false}},
   canAsk:()=>!!sample,
   readPeople:({blob,text})=>blob?sample.json(PEOPLE,{images:[blob]}):sample.json(PEOPLE+'\n\nThe list:\n'+text),
   countPhoto:blob=>sample.json(PROMPT,{images:[blob]}),
+  // the copy on this device names its account, so the next person to sign in here never gets it
+  keepMe(n){if(!demo)try{localStorage.setItem('usher.me',JSON.stringify({u:id,n}))}catch(e){}},
   async getMe(){let n='';if(id)try{const s=await db.doc('data/users/'+id+'/me').get();if(s.exists)n=s.data().name}catch(e){}
-   if(!n&&!demo)try{n=localStorage.getItem('usher.me')||''}catch(e){}return txt(n)},
-  async setMe(n){if(!demo)try{localStorage.setItem('usher.me',n)}catch(e){}if(id)try{await retry(()=>db.doc('data/users/'+id+'/me').set({name:n}))}catch(e){}},
+   if(n)Store.keepMe(n);else if(!demo)try{const v=JSON.parse(localStorage.getItem('usher.me'));if(v.u===id)n=v.n}catch(e){}return txt(n)},
+  async setMe(n){Store.keepMe(n);if(id)try{await retry(()=>db.doc('data/users/'+id+'/me').set({name:n}))}catch(e){}},
   async names(ids){try{const p=await user.profiles(ids),o={};ids.forEach(x=>{if(p&&p[x]&&p[x].name)o[x]=txt(p[x].name)});return o}catch(e){return{}}}
  }})();
 
@@ -863,22 +867,23 @@ function setSpec(s,r,i){const k=key(s,r,i),t=spec(k)===smode?'':smode,id=sid();
 const place=k=>k==='F'?'Foyer':byId[k]?.name,CALLMIN=30,AISLE=/^([AB])([1-4])$/;
 const callText=c=>c.kind==='run'?'Runner needed: '+place(c.at):place(c.at)+' is full';
 const openCalls=()=>cur?Object.entries(calls).filter(([,c])=>place(c.at)&&Date.now()-c.t<CALLMIN*6e4).sort((a,b)=>b[1].t-a[1].t):[];
-const calling=()=>new Set(openCalls().map(([,c])=>c.pos).filter(Boolean)); // positions with an open call: lit on the map and in Today's team
+const callPos=(id,c)=>{const n=callNm[id];return n&&n.by===c.by?n.pos:''};
+const calling=()=>new Set(openCalls().map(([id,c])=>callPos(id,c)).filter(Boolean)); // positions with an open call: lit on the map and in Today's team
 const caller=(id,c)=>{if(c.by===me)return'You';const n=callNm[id];if(n&&n.by===c.by)return short(n.name);const w=who(c.by);return w==='someone'?'An usher':w};
-function onCallNames(ch){ch.forEach(({id,data:d})=>{const n=d&&txt(d.name);n?callNm[id]={name:n,by:txt(d.by,80)}:delete callNm[id]});drawCalls()}
+function onCallNames(ch){ch.forEach(({id,data:d})=>{const n=d&&txt(d.name);n?callNm[id]={name:n,by:txt(d.by,80),pos:typeof d.pos==='string'&&Object.hasOwn(POS_BY,d.pos)?d.pos:''}:delete callNm[id]});drawCalls()}
 function drawCalls(){const e=$('#calls');if(!e)return;const L=openCalls(),k=[...calling()].join();
  if(k!==callK){callK=k;calm('callmap',()=>{if(cur&&view.n==='ses'&&$('#ov'))keep(()=>{$('#ov').innerHTML=ovHTML();$('#ros').innerHTML=rosterHTML()})})}
- const h=noticeHTML()+L.map(([id,c])=>`<div class="call">${c.pos&&c.pos===POS_BY[c.pos].label?`<span class="cb">${esc(c.pos)}</span>`:''}<div><b>${esc(caller(id,c))}</b><small>${esc(callText(c))}${c.pos&&c.pos!==POS_BY[c.pos].label?' · '+esc(POS_BY[c.pos].label):''} · ${ago(c.t)}${c.go?` · ${c.go===me?'you are':esc(who(c.go))+' is'} going`:''}</small></div>${canTap()?`${c.kind==='run'&&!c.go?`<button class="btn gold" data-act="callgo" data-id="${id}">I’ll go</button>`:''}<button class="btn" data-act="calldone" data-id="${id}">${c.kind==='run'?'Done':'Clear'}</button>`:''}</div>`).join('');
+ const h=noticeHTML()+L.map(([id,c])=>{const pos=callPos(id,c);return `<div class="call">${pos&&pos===POS_BY[pos].label?`<span class="cb">${esc(pos)}</span>`:''}<div><b>${esc(caller(id,c))}</b><small>${esc(callText(c))}${pos&&pos!==POS_BY[pos].label?' · '+esc(POS_BY[pos].label):''} · ${ago(c.t)}${c.go?` · ${c.go===me?'you are':esc(who(c.go))+' is'} going`:''}</small></div>${canTap()?`${c.kind==='run'&&!c.go?`<button class="btn gold" data-act="callgo" data-id="${id}">I’ll go</button>`:''}<button class="btn" data-act="calldone" data-id="${id}">${c.kind==='run'?'Done':'Clear'}</button>`:''}</div>`}).join('');
  if(e.dataset.h!==h){e.dataset.h=h;calm('calls',()=>keep(()=>{e.innerHTML=e.dataset.h}))}}
 let callsOn=false;
 function onCalls(ch,fc){ch.forEach(({id,data:d})=>{const old=calls[id],m=/^(run|full)_([LCR]2?|F)$/.exec(id);if(!d||!m){delete calls[id];return}const [,kind,at]=m;
-  const c=calls[id]={kind,at,by:txt(d.by,80),t:+d.at||0,go:txt(d.go,80),pos:typeof d.pos==='string'&&Object.hasOwn(POS_BY,d.pos)?d.pos:''};
+  const c=calls[id]={kind,at,by:txt(d.by,80),t:+d.at||0,go:txt(d.go,80)};
   if(!callsOn||!place(at))return;if(!old&&c.by!==me){toast(callText(c));try{navigator.vibrate&&navigator.vibrate(200)}catch(e){}}
   else if(old&&!old.go&&c.go&&c.go!==me&&c.by===me)nameP(c.go).then(n=>toast(n+' is on the way'))});if(!fc)callsOn=true;drawCalls()}
 const callFail=e=>toast(e&&e.code==='invalid_argument'?'Not allowed with your access':'Not sent: check your connection');
 function callDraw(){$('#calldb').innerHTML=`<p>Where?</p><div class="acts">${[...SEC.map(s=>s.id),'F'].map(k=>`<button class="btn${callAt===k?' on':''}" data-act="callat" data-k="${k}" aria-pressed="${callAt===k}">${esc(place(k))}</button>`).join('')}</div><p>What do you need?</p><div class="acts"><button class="btn pri" data-act="callsend" data-k="run">Need a runner</button><button class="btn" data-act="callsend" data-k="full">${callAt==='F'?'Foyer':'Section'} full</button></div>`}
 function sendCall(kind){const id=kind+'_'+callAt,c=calls[id];closeDlg($('#calld'),null);if(!canTap())return;if(c&&Date.now()-c.t<CALLMIN*6e4)return toast('Already called: '+callText(c));
- const P=meName?POS.filter(p=>(roster[p.k]||[]).includes(meName)):[],p=P.find(p=>AISLE.test(p.k))||P[0];if(meName)Store.setCallName(sid(),id,{name:meName,by:me});Store.setCall(sid(),id,{by:me,at:Date.now(),pos:p?p.k:'',go:''}).then(()=>toast('Sent to every usher'),callFail)}
+ const P=meName?POS.filter(p=>(roster[p.k]||[]).includes(meName)):[],p=P.find(p=>AISLE.test(p.k))||P[0];if(meName)Store.setCallName(sid(),id,{name:meName,by:me,pos:p?p.k:''});Store.setCall(sid(),id,{by:me,at:Date.now(),go:''}).then(()=>toast('Sent to every usher'),callFail)}
 
 /* ---------- find ---------- */
 function cands(n,used,need='*',fl=''){const out=[];['C','L','R','C2','L2','R2'].forEach(id=>{if(!byId[id]||fl&&(fl==='2')!==byId[id].up)return;byId[id].rows.forEach((r,ri)=>{
@@ -1122,7 +1127,8 @@ async function archive(){
  const sheet=conf.sheet;if(archBusy||!sheet||!hd())return;
  const say=m=>{archMsg=m;const e=$('#arch');if(e)e.textContent=m};
  archBusy=true;say('Updating the sheet…');
- try{const due=sesList().filter(s=>s.date&&!s.cleared&&sesAge(s)>0);
+ // an odd id was not made by this app, and could run as a formula
+ try{const due=sesList().filter(s=>/^\w[\w-]*$/.test(s.id)&&s.date&&!s.cleared&&sesAge(s)>0);
   if(due.length){
    const inSheet=async()=>{const got=await Store.sheet('get_values',{spreadsheetId:sheet,range:'A:A'});
     if(!got||!Array.isArray(got.values))throw{code:'shape'}; // never append blind: it would duplicate rows
@@ -1591,7 +1597,7 @@ document.addEventListener('click',async e=>{if(e.target.tagName==='DIALOG'){cons
   case 'callat':callAt=d.k;keep(callDraw);break;
   case 'callsend':sendCall(d.k);break;
   case 'callx':closeDlg($('#calld'),null);break;
-  case 'callgo':{const c=calls[d.id];if(c&&canTap())Store.setCall(sid(),d.id,{by:c.by,at:c.t,pos:c.pos,go:me}).catch(callFail);break}
+  case 'callgo':{const c=calls[d.id];if(c&&canTap())Store.setCall(sid(),d.id,{by:c.by,at:c.t,go:me}).catch(callFail);break}
   case 'calldone':if(canTap()){Store.setCall(sid(),d.id,null).catch(callFail);Store.setCallName(sid(),d.id,null)}break;
   case 'spmode':if(hd()){smode=smode?'':'w';if(smode)rmode=false;bar();legend();keep(()=>{$('#stools').innerHTML=stoolsHTML()})}break;
   case 'sptype':smode=d.t;keep(()=>{$('#stools').innerHTML=stoolsHTML()});break;

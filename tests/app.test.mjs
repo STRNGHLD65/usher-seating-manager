@@ -58,7 +58,7 @@ function stub({ role, uid }) {
   const api = {
     db,
     user: { id: async () => uid, canEdit: async () => role === 'leader', can: async () => role !== 'viewer', profiles: async ids => Object.fromEntries(ids.map(i => [i, { name: window.__profile || 'Test User ' + i }])) },
-    assets: role === 'viewer' ? null : { upload: async () => { const id = 'asset' + Math.random().toString(36).slice(2); return { id, url: '/_blob/' + id }; }, delete: async () => {} },
+    assets: role === 'viewer' ? null : { upload: async () => { const id = 'asset' + Math.random().toString(36).slice(2); return { id, url: '/_blob/' + id }; }, delete: async a => { (window.__gone ||= []).push(a); } },
     sample: { limits: async () => ({ images: 5 }), json: async (prompt, o) => { (window.__asked ||= []).push({ prompt, images: o?.images?.length || 0 }); return window.__sample(); } },
   };
   if (role === 'leader') api.mcp = { callTool: async (server, tool, input) => ({ payload: await window.__sheet(server, tool, input) }) };
@@ -294,12 +294,12 @@ test('name chosen once: saved to db and localStorage, not asked after reload, ch
   const me = `data/users/${p.who.uid}/me`;
   await until(() => w.get(me), 'me doc');
   assert.deepEqual(w.get(me), { name: 'Test Foxtrot' });
-  assert.equal(await p.evaluate(() => localStorage.getItem('usher.me')), 'Test Foxtrot');
+  assert.equal(await p.evaluate(() => JSON.parse(localStorage.getItem('usher.me')).n), 'Test Foxtrot');
   await p.reload(); await p.waitForSelector('#ov svg'); await openSec(p); await noPick(p); // a reload returns to the gathering
   await act(p, 'back'); await act(p, 'home'); await act(p, 'settings');
   await act(p, 'me'); await act(p, 'pname', '[data-n="Test Carol"]');
   await until(() => w.get(me).name === 'Test Carol', 'changed name');
-  assert.equal(await p.evaluate(() => localStorage.getItem('usher.me')), 'Test Carol');
+  assert.equal(await p.evaluate(() => JSON.parse(localStorage.getItem('usher.me')).n), 'Test Carol');
   await p.waitForFunction(() => document.querySelector('.set').textContent.includes('Test Carol'));
 }));
 
@@ -502,7 +502,7 @@ test('call for help: everyone sees it, one usher goes, done clears it; old and o
   assert.equal(await count(p, '[data-act=call]'), 0, 'no button on the overview'); await openSec(p, 'L'); await skipWho(p);
   await act(p, 'call'); await act(p, 'callat', '[data-k="C"]'); await act(p, 'callsend', '[data-k="run"]');
   await o.waitForFunction(() => /Runner needed: Centre/.test(document.querySelector('#calls').textContent)); await toastIs(o, 'Runner needed: Centre');
-  assert.deepEqual({ ...w.get('seats/s1/c/run_C'), at: 0 }, { by: p.who.uid, at: 0, pos: '', go: '' });
+  assert.deepEqual({ ...w.get('seats/s1/c/run_C'), at: 0 }, { by: p.who.uid, at: 0, go: '' });
   await act(o, 'callgo'); await toastIs(p, 'is on the way'); await p.waitForFunction(() => /is going/.test(document.querySelector('#calls').textContent));
   await act(p, 'call'); await act(p, 'callat', '[data-k="C"]'); await act(p, 'callsend', '[data-k="run"]'); await toastIs(p, 'Already called');
   await act(p, 'calldone', '[data-id="run_C"]'); await until(() => !w.get('seats/s1/c/run_C'), 'cleared'); await until(async () => await count(o, '.call') === 1, 'gone for all');
@@ -1069,7 +1069,7 @@ test('a call shows who called and lights their aisle position; the name stays ou
   assert.match(await o.textContent('.pcard.hot'), /A2.*Called for help/s); assert.equal(await count(o, '.pcard.hot'), 1);
   assert.equal(await p.textContent('.call b'), 'You');
   await v.waitForSelector('.call'); assert.ok(!(await v.textContent('body')).includes('Test Alpha'), 'visitors never see the name');
-  assert.ok(!JSON.stringify([...w.data].filter(([k]) => k.startsWith('seats/'))).includes('Alpha'), 'not in public data');
+  assert.ok(!/Alpha|A2/.test(JSON.stringify([...w.data].filter(([k]) => k.startsWith('seats/')))), 'neither name nor position in public data'); assert.doesNotMatch(await v.textContent('.call'), /A2/);
   await act(o, 'calldone'); await until(() => !w.paths('callnames/').length && !w.get('seats/s1/c/run_L'), 'both cleared');
   await o.waitForFunction(() => !document.querySelector('.cp,.pcard.hot,.call'));
 }));
@@ -1105,7 +1105,7 @@ test('phone: empty positions fold away and open; a caller is never folded; the h
   const vis = q => q.evaluate(() => [...document.querySelectorAll('.ph')].filter(e => e.offsetWidth).map(e => e.dataset.k)), all = (await vis(g)).length;
   await p.waitForFunction(() => document.querySelector('.ph[data-k=A1]')?.offsetWidth); assert.deepEqual(await vis(p), ['A1']); assert.ok(all > 15); assert.equal(await g.locator('.fold').first().isVisible(), false);
   const F = '[data-g="Auditorium aisles"]'; assert.match(await p.textContent('.fold' + F), /Show 7 empty positions/); await act(p, 'fold', F); await until(async () => (await vis(p)).length === 8, 'open'); await act(p, 'fold', F); await until(async () => (await vis(p)).length === 1, 'folded');
-  w.op(p, 'set', 'seats/s1/c/run_L', { by: 'x', at: Date.now(), pos: 'B2', go: '' }); await until(async () => (await vis(p)).join() === 'A1,B2', 'a caller shows');
+  w.op(p, 'set', 'callnames/s1/c/run_L', { name: 'Test Bravo', by: 'x', pos: 'B2' }); w.op(p, 'set', 'seats/s1/c/run_L', { by: 'x', at: Date.now(), go: '' }); await until(async () => (await vis(p)).join() === 'A1,B2', 'a caller shows');
   await openSec(p); await skipWho(p).catch(() => {}); const ring = () => p.locator('#ring').isVisible(); assert.equal(await ring(), false);
   await p.locator('.rl.hold[data-r="0"]').first().hover(); await p.mouse.down(); await sleep(250); assert.equal(await ring(), true); await p.mouse.up(); assert.equal(await ring(), false); await sleep(800); assert.equal(w.get('seats/s1/s/L_0_0'), undefined, 'a short press marks nothing');
 }));
@@ -1114,6 +1114,29 @@ test('phone: empty positions fold away and open; a caller is never folded; the h
 browser = await chromium.launch();
 let failed = 0, ran = 0;
 const report = (name, err) => { ran++; if (err) failed++; console.log(`${err ? 'FAIL' : 'PASS'} ${name}${err ? '\n     ' + String(err.message).split('\n').slice(0, 12).join('\n     ') : ''}`); };
+test('safety: a stored id field never chooses what gets deleted', () => w$({ ...SES, 'seats/s1/s/x': { id: '../../../settings/auth', st: 1 }, 'seats/s1/c/y': { id: { toString: 1 } } }, async w => {
+  const p = await w.open('leader'); await openSes(p); await act(p, 'renses'); await act(p, 'delses'); await act(p, 'ayes');
+  await until(() => !w.get('sessions/s1'), 'deleted'); assert.deepEqual(w.paths('seats/'), []); assert.ok(!w.writes.some(x => x.path.includes('..')));
+}));
+
+test('safety: a name kept on the device is only for its own account', () => w$(SES, async w => {
+  const saved = async (v, label) => { const p = await w.open('usher', { label }); await p.evaluate(v => localStorage.setItem('usher.me', v), v); await p.reload(); await p.waitForSelector('.sitem'); await sleep(250); return p.textContent('body'); };
+  assert.match(await saved(JSON.stringify({ u: 'u-own1', n: 'Test Alpha' }), 'own'), /Test Alpha/);
+  assert.doesNotMatch(await saved(JSON.stringify({ u: 'u-own1', n: 'Test Alpha' }), 'next'), /Test Alpha/);
+  assert.doesNotMatch(await saved('Test Alpha', 'old'), /Test Alpha/);
+}));
+
+test('safety: a session with a formula for an id never reaches the sheet', () => w$({ ...SHEET, ...OLD('old', '2020-01-05'), ...OLD('=1+1', '2020-01-05') }, async w => {
+  await w.open('leader'); await until(() => w.get('sessions/old').cleared, 'cleared'); await sleep(200);
+  assert.deepEqual(w.rows.map(r => r[0]), ['old']);
+}));
+
+test('safety: removing a wallpaper keeps a picture that a floor plan still uses', () => w$({ 'plans/p1': { name: 'Test plan', asset: 'assetplan', w: 10, h: 10 }, 'wallpapers/a': { asset: 'assetplan', by: 'u-leader1', at: 1 }, 'wallpapers/b': { asset: 'assetown', by: 'u-leader1', at: 2 } }, async w => {
+  const p = await w.open('leader'); await act(p, 'settings');
+  for (const id of ['a', 'b']) { await act(p, 'wdel', `[data-id="${id}"]`); await act(p, 'ayes'); await until(() => !w.get('wallpapers/' + id), 'removed'); }
+  await p.waitForFunction(() => window.__gone?.length); await sleep(200); assert.deepEqual(await p.evaluate(() => window.__gone), ['assetown']);
+}));
+
 const [part, parts] = (process.env.SHARD || '0/1').split('/').map(Number); // SHARD=0/3, 1/3, 2/3 run side by side
 for (const t of tests.filter((t, i) => i % parts === part && t.name.includes(process.argv[2] || ''))) {
   try { await t.fn(); report(t.name); } catch (e) { report(t.name, e); }

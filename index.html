@@ -13,7 +13,7 @@ document.head.append(Object.assign(document.createElement('link'),{rel:'styleshe
 :root{color-scheme:dark;
 /* type: Instrument Serif is narrow and has one weight, so it runs large, slightly open, and never faux-bold; size and tone carry the hierarchy */
 /* every button's side spacing; smaller screens lower it for all of them together */
---bp:16px;
+--bp:16px;--g:16px;--ease:cubic-bezier(.2,.8,.2,1);
 --t-cap:1rem;--t-body:1.125rem;--t-title:1.4375rem;--t-page:2rem;
 --bg:#0e1218;--panel:#121821;--panel2:#171e29;--line:#252d3b;--text:#e7ebf1;--muted:#9da8b9;--blue:#4f8cff;--taken:#2b3342;--green:#34d399;--amber:#f5b83d;--red:#ff7a7a;
 --sat:env(safe-area-inset-top,0px);--sar:env(safe-area-inset-right,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px)}
@@ -23,19 +23,24 @@ body{margin:0;background:var(--bg);color:var(--text);font:400 var(--t-body)/1.45
 button,input,select,output{font-family:inherit;letter-spacing:inherit}
 h1,h2,h3{margin:0;line-height:1.15;font-weight:400;letter-spacing:0;text-wrap:balance}
 b{font-weight:400}
+p{margin:0 0 14px}
 .muted{color:var(--muted)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .app{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;padding:0 var(--sar) var(--sab) var(--sal);overflow-x:clip}
-.top{position:sticky;top:0;z-index:4;background:var(--bg);border-bottom:1px solid var(--line);padding-top:var(--sat)}
-.bar{display:flex;align-items:center;gap:10px;padding:10px 16px;min-height:62px;max-width:1100px;margin:0 auto}
+.top{position:sticky;top:0;z-index:4;background:rgba(14,18,24,.88);-webkit-backdrop-filter:blur(18px) saturate(1.5);backdrop-filter:blur(18px) saturate(1.5);border-bottom:1px solid var(--line);padding-top:var(--sat)}
+.bar{display:flex;align-items:center;gap:10px;padding:10px var(--g);min-height:64px;max-width:1100px;margin:0 auto}
 .bar.wide{max-width:none}
-.bar.wide .t b{font-size:clamp(2.5rem,8.8vw,4rem);line-height:1.1;letter-spacing:-.012em;text-wrap:balance}
+.bar.wide .t b{font-size:clamp(2.375rem,8.8vw,4rem);line-height:1.1;letter-spacing:-.012em;text-wrap:balance}
 .bar .t{flex:1;min-width:0}
 .bar .t b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:1.3125rem;letter-spacing:.005em;line-height:1.15;padding-bottom:.12em;overflow-wrap:anywhere}
 .bar .t>span{display:block;font-size:var(--t-cap);line-height:1.2;color:var(--muted)}
-.btn{appearance:none;border:1px solid var(--line);background:var(--panel2);color:var(--text);font-size:var(--t-body);line-height:1.2;min-height:44px;padding:7px var(--bp);border-radius:10px;cursor:pointer;flex-shrink:0;max-width:100%;text-align:center;overflow-wrap:anywhere;touch-action:manipulation;-webkit-tap-highlight-color:transparent;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none}
+.btn{appearance:none;border:1px solid var(--line);background:var(--panel2);color:var(--text);font-size:var(--t-body);line-height:1.2;min-height:44px;padding:7px var(--bp);border-radius:10px;cursor:pointer;flex-shrink:0;max-width:100%;text-align:center;overflow-wrap:anywhere;touch-action:manipulation;-webkit-tap-highlight-color:transparent;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none;box-shadow:inset 0 1px 0 rgba(255,255,255,.045);transition:background-color .16s,border-color .16s,box-shadow .16s,transform .16s var(--ease)}
+.btn:not(:disabled):active{transform:scale(.97)}
 :focus-visible{outline:2px solid #fff;outline-offset:2px}
-.btn.pri{background:var(--blue);border-color:var(--blue);color:#06101f}
+input:focus-visible,select:focus-visible{outline:2px solid var(--blue);outline-offset:-1px;border-color:var(--blue)}
+input[type=checkbox]:focus-visible{outline-offset:2px}
+input[type=number]{appearance:textfield;-moz-appearance:textfield}input::-webkit-inner-spin-button,input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.btn.pri{background:var(--blue);border-color:var(--blue);color:#06101f;box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 4px 14px -6px rgba(79,140,255,.7)}
 .btn.on,.btn.gold{background:var(--amber);border-color:var(--amber);color:#06101f}
 .btn.danger{background:#3a1d22;border-color:#6b2c35;color:#ffd5d5}
 .btn:disabled{opacity:.5;cursor:default}
@@ -44,20 +49,21 @@ input[type=password]{font-size:var(--t-body);color:var(--text);background:var(--
 select{appearance:none;-webkit-appearance:none;font-size:var(--t-body);color:var(--text);background:var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%239da8b9' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 1.5 6 6l4.5-4.5'/%3E%3C/svg%3E") no-repeat right var(--bp) center;border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 calc(var(--bp) + 20px) 0 var(--bp);width:100%;min-width:0;text-overflow:ellipsis;cursor:pointer}
 input[type=date]{color-scheme:dark}
 input[type=checkbox]{width:22px;height:22px;accent-color:var(--blue);margin:0}
-label.f{display:flex;flex-direction:column;gap:4px;font-size:var(--t-cap);color:var(--muted)}
+label.f{display:flex;flex-direction:column;gap:6px;font-size:var(--t-cap);color:var(--muted)}
 .live{font-size:var(--t-cap);color:var(--green);white-space:nowrap}
 .live::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--green);margin-right:6px}
 .live.off{color:var(--amber)}.live.off::before{background:var(--amber)}.live.w{color:var(--muted)}.live.w::before{background:var(--muted)}
 .banner{background:rgba(245,184,61,.12);color:var(--amber);padding:8px 16px;font-size:var(--t-cap);text-align:center}
 .note{color:var(--amber);font-size:var(--t-cap);text-align:center;padding:8px 16px 0}.note:empty{display:none}
 .warn{color:var(--amber);background:rgba(245,184,61,.1);border:1px solid rgba(245,184,61,.35);border-radius:10px;padding:10px 12px;margin:10px 0}
-.who{min-height:18px;padding:4px 16px 0;font-size:var(--t-cap);color:var(--muted)}
-.legend{display:flex;flex-wrap:wrap;gap:6px 14px;padding:10px 12px 0;font-size:var(--t-cap);color:var(--muted);justify-content:center}
+.who:empty{min-height:0;padding:0}.who{min-height:18px;padding:8px 0 0;font-size:var(--t-cap);color:var(--muted)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;padding:14px var(--g) 0;font-size:var(--t-cap);color:var(--muted);justify-content:center}
 .legend[hidden]{display:none}
 .legend i{display:inline-block;width:12px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px}
-.view{flex:1;width:100%;max-width:1100px;margin:0 auto;padding:6px 12px 24px}
+.view{flex:1;width:100%;max-width:1100px;margin:0 auto;padding:12px var(--g) 32px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;margin:0 0 14px}
-.card h2{font-size:var(--t-title);margin-bottom:8px}
+.card h2{font-size:var(--t-title);margin-bottom:10px}
+.card>:first-child,dialog>:first-child:not(.dx){margin-top:0}.card>:last-child{margin-bottom:0}.pfile+p,.btn+p,.hrow+p,.wfoot+p{margin-top:14px}
 /* home */
 .view.v-home{max-width:none;padding:0;display:grid;grid-template-columns:320px 1fr}
 .side{order:-1;border-right:1px solid var(--line);padding:16px;display:flex;flex-direction:column;gap:12px;min-width:0}
@@ -86,18 +92,19 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:var(--t-cap);color:
 .blk{cursor:pointer;outline:none;-webkit-tap-highlight-color:transparent}.blk .hit{fill:transparent;stroke:transparent;transition:.15s}
 .blk:focus-visible .hit{fill:rgba(79,140,255,.07);stroke:rgba(79,140,255,.55)}
 .s-sp{fill:#a9c7ff}.s-blk{fill:none;stroke:#5a667a;stroke-width:1}.s-rsv{fill:var(--amber)}.s-free{fill:var(--blue)}.s-taken{fill:var(--taken)}.s-hl{stroke:var(--green);stroke-width:1.6;fill:var(--green)}
-.tip{text-align:center;font-size:var(--t-cap);color:var(--muted);margin:2px 0 14px}
+.tip{text-align:center;font-size:var(--t-cap);color:var(--muted);margin:10px 0 14px}
 /* roster */
-.ros{border-top:1px solid var(--line);padding-top:16px}
+.ros{border-top:1px solid var(--line);padding-top:20px;margin-top:4px}
 .rhd{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:6px}
 .rhd h2{font-size:1.625rem;flex:1 0 auto}
-.ros h3{font-size:var(--t-cap);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:16px 0 8px}
-.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,160px),1fr));gap:8px}
-.pcard{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px 10px 10px;min-width:0}
+.ros h3{font-size:var(--t-cap);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:22px 0 10px}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,160px),1fr));gap:10px}
+.pcard{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px 12px 12px;min-width:0;display:flex;flex-direction:column}
+@media(min-width:760px){.pgrid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .pcard:has(.ph[data-k="B1"]),.pcard:has(.ph[data-k="F1"]),.pcard:has(.ph[data-k="V"]){grid-column-start:1}
 .ph{appearance:none;background:none;border:0;color:var(--text);font:inherit;text-align:left;width:calc(100% + 12px);margin:0 -6px;min-height:44px;cursor:pointer;padding:4px 6px;border-radius:8px}
 .ph b{font-size:1.25rem}.ph span{color:var(--muted);font-size:var(--t-cap);margin-left:6px}
-.chips{list-style:none;margin:0 0 8px;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.chips{list-style:none;margin:0 0 12px;padding:0;display:flex;flex-wrap:wrap;gap:6px}
 .chips li{display:flex;align-items:center;background:var(--panel2);border:1px solid var(--line);border-radius:22px;min-height:44px;max-width:100%}
 .chips li.none{background:none;border:0;color:var(--muted);font-size:var(--t-cap);min-height:28px}
 .chip,.cx{appearance:none;background:none;border:0;color:var(--text);font-size:var(--t-body);min-height:44px;cursor:pointer;border-radius:22px}
@@ -105,14 +112,21 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:var(--t-cap);color:
 .chips span.chip{display:flex;align-items:center;cursor:default}
 .cx{min-width:44px;color:var(--muted);margin-left:-8px}
 .btn.add{width:100%;border-style:dashed;background:none}
-.chips li.none{min-height:28px}
+.pcard .chips{margin-top:6px}.pcard .add{margin-top:auto}
 /* actions under the map and above a section's seats */
 .acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:0 0 16px}.acts:empty{display:none}
-.acts.sec{justify-content:flex-start;padding:12px 16px 0}.acts p{flex-basis:100%;margin:0;font-size:var(--t-cap);color:var(--muted)}
+.acts.sec{justify-content:flex-start;padding:14px 0 0}.acts.even .btn{flex:0 1 auto}.acts p{flex-basis:100%;margin:0;font-size:var(--t-cap);color:var(--muted)}
 /* calls for help: in the sticky top, so they are seen wherever the usher is */
-.call{display:flex;flex-wrap:wrap;align-items:center;gap:8px;max-width:1100px;margin:0 auto 8px;padding:8px 16px;background:rgba(245,184,61,.14);border-top:1px solid rgba(245,184,61,.4);border-bottom:1px solid rgba(245,184,61,.4)}
+.call{display:flex;flex-wrap:wrap;align-items:center;gap:8px;width:calc(100% - 2*var(--g));max-width:calc(1100px - 2*var(--g));margin:0 auto 10px;padding:10px 10px 10px 14px;background:rgba(245,184,61,.14);border:1px solid rgba(245,184,61,.4);border-radius:12px;animation:drop .3s var(--ease)}
 .call div{flex:1 1 170px;min-width:0}.call b{color:var(--amber);font-size:1.25rem;line-height:1.2;display:block}.call small{font-size:var(--t-cap);color:var(--text)}
-#calld .acts{justify-content:flex-start;padding:6px 0 14px}
+.cb{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--amber);color:#1a1306;font-size:1.25rem}
+.cp{pointer-events:none}.cp circle{r:19px;fill:var(--amber);stroke:#0e1218;stroke-width:3}.cp text{fill:#1a1306;font-size:20px}.cp .pg{stroke:none;transform-box:fill-box;transform-origin:center;animation:call 1.8s ease-out infinite}@keyframes call{from{opacity:.7}to{transform:scale(2.1);opacity:0}}
+@media(max-width:600px){.call div{flex-basis:calc(100% - 60px)}.cp circle{r:30px}.cp text{font-size:32px}}
+.ov .fb{fill:var(--taken)}.ov .ff{fill:var(--blue)}.ov .ff.near{fill:var(--amber)}
+.sw{display:flex;flex-wrap:wrap;gap:8px;width:100%;max-width:1100px;margin:0 auto;padding:14px var(--g) 0}.sw[hidden],.legend [hidden],.fold{display:none}.sw .btn{flex:0 1 180px;flex-direction:column;gap:1px}.sw small{font-size:var(--t-cap);color:var(--muted)}
+@media(max-width:600px){.sw .btn{flex:1 1 0}.sw .flo{flex-basis:100%}.fold{display:flex;width:100%;background:none}.pgrid:not(.open) .mt{display:none}.pgrid:not(.open) .pcard{grid-column-start:auto!important}.pgrid:has(.pcard:not(.mt))+.fold,.pgrid.open+.fold{margin-top:10px}}
+.pcard.hot{border-color:var(--amber);background:rgba(245,184,61,.1)}.ph .cl{display:block;margin-left:0;color:var(--amber)}
+#calld .acts{justify-content:flex-start;padding:0 0 20px}#calld .acts:last-child{padding-bottom:0}#calld p{margin-bottom:10px}
 /* seats left by row */
 .left{width:100%;max-width:620px;margin:8px auto 0;border-collapse:collapse;table-layout:fixed;font-variant-numeric:lining-nums tabular-nums}
 .left th,.left td{padding:8px 4px;text-align:center;border-bottom:1px solid var(--line);vertical-align:middle;font-weight:400}
@@ -120,7 +134,7 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:var(--t-cap);color:
 .left thead .btn{width:100%;flex-direction:column;gap:0}.left small{display:block;font-size:var(--t-cap);line-height:1.2;color:var(--muted)}
 .left td b{font-size:1.4375rem;line-height:1.1}.left td.full{color:var(--muted)}
 /* two floors */
-.flr h2{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;justify-content:center;margin:0;padding:16px 16px 0}.flr h2 span{font-size:1rem;color:var(--muted);font-weight:400}.flr+.flr{border-top:1px solid var(--line);margin-top:16px}
+.flr h2{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;justify-content:center;margin:0;padding:16px 0 0}.flr h2 span{font-size:1rem;color:var(--muted);font-weight:400}.flr+.flr{border-top:1px solid var(--line);margin-top:16px}
 .flr{scroll-margin-top:150px}.left caption{font-size:1.5rem;padding:16px 0 8px;text-align:center}.left+.left{margin-top:24px}
 .flhd{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin:20px 0 12px}.flname{flex:1 1 220px;max-width:420px}.fladd{margin:16px 0}
 /* electives */
@@ -128,11 +142,11 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:var(--t-cap);color:
 .elc{width:100%;height:100%;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 16px;text-align:left;padding:14px var(--bp);align-items:start}.elh b{display:block;font-size:1.375rem;line-height:1.2}.elc small{display:block;font-size:var(--t-cap);color:var(--muted)}
 .eln{text-align:right;color:var(--muted);font-variant-numeric:lining-nums tabular-nums}.eln b{font-size:1.875rem;line-height:1;color:var(--text)}.elc .meter{grid-column:1/-1;margin:0;width:100%}
 .near .meter i{background:var(--amber)}.full .meter i{background:var(--amber)}.elc.full{border-color:var(--amber)}.full .eln small,.near .eln small{color:var(--amber)}
-.acts.el{justify-content:flex-start;padding:0 0 16px}.wfoot .acts.el,.card .acts.el{padding-bottom:0}
-.elv{text-align:center}.elv>.acts.el{justify-content:center;padding-top:16px}.elv .step{margin:20px 0 6px}.elv .step .btn{width:84px;height:84px;font-size:40px;border-radius:16px}.elv .step output{min-width:130px;font-size:6rem;font-variant-numeric:lining-nums tabular-nums}.elv.full .step output{color:var(--amber)}
-.elof{font-size:1.375rem;margin:0 0 10px}.elv .meter{margin:0 auto;max-width:420px}
-.maxl{margin-top:16px}.maxs{display:flex;gap:8px;margin-top:4px;max-width:420px}.maxs .btn{min-width:52px;padding:7px 8px}.maxs input{flex:1 1 80px;min-width:0;text-align:center;font-size:1.5rem}
-.call.time{background:var(--amber);border-color:var(--amber);animation:tin .5s ease-out 3}.call.time b{color:#1a1306;font-size:1.625rem}.call.time small{color:#1a1306}@keyframes tin{50%{opacity:.45}}
+.acts.el{justify-content:flex-start;padding:0 0 16px}.card .acts.el{padding-bottom:0}.acts.mins{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}@media(min-width:600px){.acts.mins{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(min-width:960px){.acts.mins{grid-template-columns:repeat(6,minmax(0,1fr))}}
+.elv{text-align:center}.elv>.acts.el{justify-content:center;padding-top:20px}.elv .step{margin:20px 0 10px}.elv .step .btn{width:84px;height:84px;font-size:40px;border-radius:16px}.elv .step output{min-width:130px;font-size:6rem;font-variant-numeric:lining-nums tabular-nums}.elv.full .step output{color:var(--amber)}
+.elof{font-size:1.375rem;margin:0 0 14px}.elv .meter{margin:0 auto;max-width:420px}
+.maxl{margin-top:16px}.maxs{display:flex;gap:8px;margin-top:6px;max-width:420px}.maxs .btn{min-width:52px;padding:7px 8px}.maxs input{flex:1 1 80px;min-width:0;text-align:center;font-size:1.5rem}
+.call.time{background:var(--amber);border-color:var(--amber);animation:drop .3s var(--ease),tin .5s ease-out .3s 3}.call.time b{color:#1a1306;font-size:1.625rem}.call.time small{color:#1a1306}@keyframes tin{50%{opacity:.45}}
 .dir{margin-top:28px;text-align:left}.dir h2{text-align:center}.dir>.muted{text-align:center}
 .plan{position:relative;width:100%;max-width:900px;margin:10px auto 16px;max-height:none;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#0a0d13}.plan.tap{cursor:crosshair;touch-action:manipulation}
 .plan img{display:block;width:100%;height:100%;user-select:none;-webkit-user-select:none;opacity:.75}.plan.inv img{filter:invert(1) hue-rotate(180deg)}.plan svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:hidden}
@@ -142,106 +156,113 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:var(--t-cap);color:
 .dirs{max-width:560px;margin:0 auto;padding-left:28px;font-size:1.25rem;line-height:1.35}.dirs li{padding:5px 0 5px 4px}
 @media(prefers-reduced-motion:reduce){.g1,.g3,.gp,.call.time{animation:none}}
 /* section */
-.summary{display:flex;align-items:baseline;gap:10px;padding:14px 16px 4px}
+.summary{display:flex;align-items:baseline;gap:10px;padding:8px 0 4px}
 .summary b{font-size:2.5rem;line-height:1;letter-spacing:-.01em}
-.meter{height:6px;background:var(--taken);border-radius:3px;margin:6px 16px 0;overflow:hidden}.meter i{display:block;height:100%;background:var(--blue)}
-.stage{display:block;width:100%;margin:14px auto 6px;max-width:520px}
+.meter{height:6px;background:var(--taken);border-radius:3px;margin:8px 0 0;overflow:hidden}.meter i{display:block;height:100%;background:var(--blue);border-radius:3px;transition:width .45s var(--ease)}
+.stage{display:block;width:100%;margin:20px auto 6px;max-width:520px}
 .rows{--s:clamp(32px,calc((min(100vw,1100px) - 100px) / var(--n) - 4px),44px);margin:8px 0 0;overflow-x:auto;overscroll-behavior-x:contain;padding:4px 0}
 .track{width:max-content;margin:0 auto}
 .row{display:grid;grid-template-columns:26px auto 26px;align-items:center;gap:6px;margin:0 0 8px}
 .rl{font-size:var(--t-cap);color:var(--muted);text-align:center;font-variant-numeric:tabular-nums;position:sticky;left:0;z-index:1;background:var(--bg);box-shadow:0 0 0 6px var(--bg);align-self:stretch;display:flex;align-items:center;justify-content:center}.rl:last-child{left:auto;right:0}
 .seats{display:grid;gap:4px}
-.seat{appearance:none;border:0;background:none;padding:0;position:relative;aspect-ratio:1;color:var(--blue);cursor:pointer;-webkit-tap-highlight-color:transparent;border-radius:8px;touch-action:manipulation}
+.seat{appearance:none;border:0;background:none;padding:0;position:relative;aspect-ratio:1;color:var(--blue);cursor:pointer;-webkit-tap-highlight-color:transparent;border-radius:8px;touch-action:manipulation;transition:color .18s,transform .16s var(--ease)}
 .seat svg{width:100%;height:100%;display:block;fill:currentColor}
 .seat b{position:absolute;inset:0 0 22% 0;display:flex;align-items:center;justify-content:center;font-size:1.0625rem;letter-spacing:0;color:#06101f;pointer-events:none}
 .seat:active{transform:scale(.92)}.seat:disabled{cursor:default}
 .seat.rsv{color:var(--amber)}.seat.rsv b{color:#06101f}
 .seat.sp{color:#a9c7ff}.seat[data-sp]::after{position:absolute;left:0;right:0;bottom:6%;text-align:center;font-size:.8125rem;line-height:1;color:#06101f;pointer-events:none}.seat[data-sp=w]::after{content:'W'}.seat[data-sp=f]::after{content:'F'}
 .seat.t[data-sp]::after{color:#a3adbd}.seat.blkd{color:#1a212d}.seat.blkd svg{stroke:#5a667a;stroke-width:1.2}.seat.blkd b{color:var(--muted)}
-.seat.t{color:var(--taken)}.seat.t b{color:#7a8599;font-size:var(--t-cap)}
+.seat.t{color:var(--taken)}.seat.t b{color:#a3adbd;font-size:var(--t-cap)}
 .seat.p{opacity:.55;outline:2px dashed #fff;outline-offset:-2px}
 .seat.o{outline:2px solid var(--amber);outline-offset:1px}
 .seat.h{outline:2px solid var(--green);outline-offset:1px}
 .gap{aspect-ratio:1;display:flex;align-items:center;justify-content:center;font-size:.875rem;color:var(--muted)}
 .toast{position:fixed;left:50%;bottom:calc(16px + var(--sab));transform:translateX(-50%);width:max-content;max-width:calc(100% - 24px);background:#f2f4f8;color:#0b0e13;border-radius:12px;padding:8px 16px;display:none;align-items:center;gap:12px;font-size:var(--t-cap);box-shadow:0 10px 30px rgba(0,0,0,.5);z-index:5}
+.toast.on{animation:rise .32s var(--ease)}.app:has(.wfoot.stick) .toast{bottom:calc(88px + var(--sab))}
 .toast.on{display:flex;pointer-events:none}.toast button{pointer-events:auto}
 .view.v-sec{padding-bottom:calc(96px + var(--sab))}
 .toast button{margin:-4px -10px -4px 0;border:0;background:none;color:#2a5ad7;font-size:var(--t-body);min-height:44px;padding:0 var(--bp);cursor:pointer}
 .hold{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation}.rl.hold{cursor:pointer;border-radius:4px}
-.hold.hon{background:linear-gradient(var(--blue),var(--blue)) left/0 100% no-repeat;animation:hold .8s linear forwards}.rl.hold.hon{color:#06101f}
-@keyframes hold{to{background-size:100% 100%}}
-.foot{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;padding:12px 16px;border-top:1px solid var(--line);font-size:var(--t-cap);color:var(--muted)}
+.rl.hold.hon{color:var(--text);font-weight:700}
+.ring{position:fixed;width:46px;height:46px;margin:-23px 0 0 -23px;z-index:5;pointer-events:none;visibility:hidden;transform:rotate(-90deg)}.ring.go{visibility:visible}.ring circle{fill:none;stroke:var(--line);stroke-width:5}.ring .rp{stroke:var(--blue);stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1}.ring.go .rp{animation:hold .8s linear forwards}
+@keyframes hold{to{stroke-dashoffset:0}}
+.foot{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;padding:12px var(--g);border-top:1px solid var(--line);font-size:var(--t-cap);color:var(--muted)}
 .foot[hidden]{display:none}
 .find{max-width:420px;margin:24px auto 0;text-align:center}
 .step{display:flex;align-items:center;justify-content:center;gap:22px;margin:14px 0 22px}
 .step .btn{width:56px;height:56px;font-size:24px;padding:0}
 .step output{font-size:4.5rem;line-height:1;letter-spacing:-.01em;min-width:60px}
 .result{background:var(--panel);border:1px solid rgba(52,211,153,.5);border-radius:16px;padding:18px;text-align:left}
-.result .k{font-size:var(--t-cap);letter-spacing:.08em;color:var(--green)}
+.result p{margin:6px 0 0}.result .k{font-size:var(--t-cap);letter-spacing:.08em;color:var(--green)}
 .result .v{font-size:1.75rem;line-height:1.2;margin:4px 0}
-.result .row2{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.result .btn{flex:1 0 auto}
+.result .row2{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}.result .btn{flex:1 0 auto}
 /* new session + settings */
-.wiz,.set{max-width:980px;margin:8px auto 0}
-.wiz>h1,.set>h1{font-size:var(--t-page);margin:8px 0 14px}
+.wiz,.set{margin:8px 0 0}
+/* a title the header already shows stays for screen readers only (h1.sr) */
+.wiz>h1:not(.sr),.set>h1:not(.sr){font-size:var(--t-page);margin:8px 0 16px}
 .lays{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
 .lay{flex-direction:column;align-items:flex-start;padding:10px var(--bp);text-align:left;line-height:1.3;min-height:58px}
 .lay span{font-size:var(--t-cap);color:var(--muted)}
 .cnt3,.adj3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 fieldset{border:1px solid var(--line);border-radius:12px;padding:10px 12px 12px;margin:0;display:flex;flex-direction:column;gap:8px;min-width:0}
 legend{font-size:1.25rem;padding:0 4px}
-.adj3 .card{margin:0;padding:12px}
+.adj3 .card{margin:0;padding:14px}
 .adj{list-style:none;margin:0 0 10px;padding:0}
-.arow{display:flex;align-items:center;gap:6px;padding:2px 0;border-bottom:1px solid var(--line)}
+.arow{display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--line)}.arow:last-child{border-bottom:0}
 .arow>span{flex:1;font-size:var(--t-cap);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.arow small{font-size:var(--t-cap);color:var(--amber)}
 .arow .btn{width:44px;padding:0;font-size:20px}
 .arow output{min-width:34px;text-align:center;font-variant-numeric:tabular-nums}
 .rowbtns,.wfoot{display:flex;flex-wrap:wrap;gap:8px}
 .rowbtns .btn{flex:1 0 auto}
-.wfoot{justify-content:space-between;margin-top:16px}
+.wfoot{justify-content:space-between;margin-top:20px}.fend{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-left:auto}.wfoot>.btn.pri{margin-left:auto}#rens .danger{margin-right:auto}.btn.pri:disabled{box-shadow:none}
+/* long lists keep their Save or Next in reach */
+.wfoot.stick{position:sticky;bottom:0;z-index:3;margin:16px calc(-1*var(--g)) 0;padding:12px var(--g) calc(12px + var(--sab));background:rgba(14,18,24,.9);-webkit-backdrop-filter:blur(18px) saturate(1.5);backdrop-filter:blur(18px) saturate(1.5);border-top:1px solid var(--line)}.view:has(.wfoot.stick){padding-bottom:0}form[data-form=lay]{display:contents}
 .tot{margin:0 0 12px}
 .fgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .chk{display:flex;align-items:center;gap:10px;min-height:44px;margin-top:8px}
-.addf{display:flex;gap:8px;margin-top:6px}
+.addf{display:flex;gap:8px;margin-top:0}
 .addf input{flex:1}
 .pfile{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .pfile input:focus-visible+label{outline:2px solid #fff;outline-offset:2px}
 /* dialogs */
-dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:16px;padding:16px;width:min(520px,calc(100vw - 24px));max-height:min(86vh,calc(100dvh - 24px));overflow:auto}
-dialog::backdrop{background:rgba(5,8,12,.7)}
-dialog h2{font-size:1.625rem}
-#posd{width:min(900px,calc(100vw - 16px));padding:14px}
+dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:0 24px 60px rgba(0,0,0,.55);width:min(520px,calc(100vw - 24px));max-height:min(86vh,calc(100dvh - 24px));overflow:auto}
+dialog::backdrop{background:rgba(5,8,12,.68);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+dialog[open]{animation:pop .24s var(--ease)}dialog[open]::backdrop{animation:fade .2s}
+@keyframes pop{from{opacity:0;transform:translateY(10px) scale(.98)}}@keyframes fade{from{opacity:0}}@keyframes drop{from{opacity:0;transform:translateY(-8px)}}@keyframes rise{from{opacity:0;transform:translate(-50%,14px)}}
+dialog h2{font-size:1.625rem;margin-bottom:10px}
+#posd{width:min(900px,calc(100vw - 24px))}
 .dx{float:right;margin:0 0 6px 8px;width:44px;padding:0}
-.plist{display:flex;flex-direction:column;gap:6px;margin:10px 0;max-height:46vh;overflow:auto}
+.plist{display:flex;flex-direction:column;gap:6px;margin:12px 0;max-height:46vh;overflow:auto;border-radius:10px}#pick label.f{margin-bottom:6px}
 .plist .btn{justify-content:flex-start;text-align:left;width:100%}
-.dfoot{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:10px}
-@media(hover:hover){.btn:hover{border-color:#3a4558}.blk:hover .hit{fill:rgba(79,140,255,.07);stroke:rgba(79,140,255,.55)}.ph:hover b{color:#9dc0ff}}
+.dfoot{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:20px}
+@media(hover:hover){.btn:not(:disabled):hover{border-color:#3a4558;background-color:#1d2635}.btn.pri:not(:disabled):hover{background-color:#6a9dff;border-color:#6a9dff}.btn.on:not(:disabled):hover,.btn.gold:not(:disabled):hover{background-color:#ffc95c;border-color:#ffc95c}.btn.danger:not(:disabled):hover{background-color:#4a242b;border-color:#8a3a45}.blk:hover .hit{fill:rgba(79,140,255,.07);stroke:rgba(79,140,255,.55)}.ph:hover b{color:#9dc0ff}}
 @media(max-width:759px){.view.v-home{grid-template-columns:1fr}.hero{min-height:56vh}.side{border-right:0;order:2}.cnt3,.adj3{grid-template-columns:1fr}}
-@media(max-width:600px){:root{--bp:12px}.bar{padding:8px 10px;gap:6px}.bar:not(.wide) .t b{font-size:1.1875rem}.legend{gap:2px 9px;font-size:.9375rem;letter-spacing:0;padding:10px 8px 0}.legend i{margin-right:5px}.fgrid{grid-template-columns:1fr}.hin{padding:20px 16px}}
+@media(max-width:600px){:root{--bp:12px}.bar{padding:10px var(--g);gap:8px}.bk{min-width:44px;padding:0}.bk span,.bar .xs{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.acts.even .btn{flex:1 1 140px}.bar:not(.wide) .t b{font-size:1.1875rem}.legend{gap:2px 9px;font-size:.9375rem;letter-spacing:0;padding:12px var(--g) 0}.legend i{margin-right:5px}.fgrid{grid-template-columns:1fr}.hin{padding:20px var(--g)}.trow .tname{flex-basis:100%}.trow select{flex:1}}
 /* smallest phones: the title gets its own line instead of a sliver between buttons */
-@media(max-width:22em){:root{--bp:10px}.bar:not(.wide){flex-wrap:wrap}.bar:not(.wide) .t{order:1;flex-basis:100%}.bar:not(.wide) .live{margin-left:auto}.tools{gap:6px}}
+@media(max-width:22em){:root{--bp:10px}.maxs{flex-wrap:wrap}.maxs input{order:-1;flex-basis:100%}.maxs .btn{flex:1}.elv .step{gap:10px}.elv .step .btn{width:72px;height:72px}.elv .step output{min-width:110px;font-size:5rem}.bar:not(.wide){flex-wrap:wrap}.bar:not(.wide) .t{order:1;flex-basis:100%}.bar:not(.wide) .live{margin-left:auto}.tools{gap:6px}}
 @media(max-width:420px){.bar .live{font-size:0}.bar .live::before{margin:0}}
-@media(prefers-reduced-motion:reduce){.wp,.blk .hit{transition:none}.hold.hon{animation-duration:.01s}}
+@media(prefers-reduced-transparency:reduce){.top,.wfoot.stick{background:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none}.hrow .btn{background:var(--panel2);backdrop-filter:none}dialog::backdrop{background:rgba(5,8,12,.88);-webkit-backdrop-filter:none;backdrop-filter:none}}
+@media(prefers-reduced-motion:reduce){.wp,.blk .hit,.btn,.seat,.meter i{transition:none}.btn:not(:disabled):active,.seat:active{transform:none}dialog[open],dialog[open]::backdrop,.toast.on,.call,.cp .pg{animation:none}}
 /* all ushers list */
 .tlist{list-style:none;margin:12px 0;padding:0}
-.trow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
+.trow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px 0;border-bottom:1px solid var(--line)}.trow:last-child{border-bottom:0;padding-bottom:0}
 .tname{flex:1 1 180px;min-width:0;overflow-wrap:anywhere}.tname small{display:block;font-size:var(--t-cap);color:var(--muted)}.tname small.core{color:var(--amber)}
 .trow select{width:auto}
 .trow form{display:flex;flex-wrap:wrap;gap:8px;width:100%}.trow form input{flex:1 1 180px;width:auto}
-.teambtn{width:100%;justify-content:space-between;margin:0 0 14px;min-height:56px}
+.teambtn{width:100%;justify-content:space-between;margin:0 0 8px;min-height:56px}
 /* top tools, login, people work */
-.tools{display:flex;flex-wrap:wrap;gap:8px;padding:0 16px 10px;max-width:1100px;margin:0 auto}.tools:empty{display:none}.tools.wide{max-width:none}
+.tools{display:flex;flex-wrap:wrap;gap:8px;padding:0 var(--g) 10px;max-width:1100px;margin:0 auto}.tools:empty{display:none}.tools.wide{max-width:none}
 .btn.ico{width:44px;padding:0;flex:none}
-.cmt{position:relative}.cmt.new::after{content:'';position:absolute;top:7px;right:7px;width:9px;height:9px;border-radius:50%;background:var(--amber)}.tools>.cmt{margin-left:auto}
-@media(max-width:30em){.bar:has(.cmt):has([data-act=find]){flex-wrap:wrap}.bar:has(.cmt):has([data-act=find]) .t{order:1;flex-basis:100%}.bar:has(.cmt):has([data-act=find]) .live{margin-left:auto}}
 .seat{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .rtip{line-height:1.3;position:fixed;z-index:6;max-width:min(280px,calc(100vw - 16px));background:#f2f4f8;color:#0b0e13;border-radius:10px;padding:6px 12px;font-size:var(--t-body);pointer-events:none;box-shadow:0 8px 24px rgba(0,0,0,.5);overflow-wrap:anywhere}.rtip[hidden]{display:none}
 #pwd label.f{margin-top:10px}
-#ppl{width:min(900px,calc(100vw - 16px))}
+#ppl{width:min(900px,calc(100vw - 24px))}
 .prows{clear:both;list-style:none;margin:10px 0;padding:0;display:flex;flex-direction:column;gap:10px}
 .prow{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1.1fr) 84px minmax(0,1fr) auto;gap:8px;align-items:end;border:1px solid var(--line);border-radius:12px;padding:10px}
 .prow .cx{margin:0}
 .pst{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:var(--t-cap);color:var(--green)}.pst.sug{color:var(--amber)}.pst.err{color:var(--red)}
-@media(max-width:600px){.tools{padding:0 10px 8px}.tools .btn:not(.ico){flex:1 0 auto}.prow{grid-template-columns:minmax(0,1.6fr) 64px minmax(0,1fr)}.prow .pn{grid-column:1/3}.prow>.cx{grid-column:3;grid-row:1;justify-self:end}}
+@media(max-width:600px){.tools{padding:0 var(--g) 10px}.tools .btn{flex:1 0 auto;padding:7px 8px}.prow{grid-template-columns:minmax(0,1.6fr) 64px minmax(0,1fr)}.prow .pn{grid-column:1/3}.prow>.cx{grid-column:3;grid-row:1;justify-self:end}}
+@media(max-width:22em){.tools .btn{padding:7px 5px}}
 /* ---- positions (from parts/positions.css) ---- */
 .pos-body{color:var(--text,#e7ebf1);line-height:1.45;min-width:0}
 .pos-head{margin:0 0 12px;font-size:1.75rem}
@@ -272,9 +293,11 @@ dialog h2{font-size:1.625rem}
   <div class="tools" id="tools"></div>
   <div id="calls" aria-live="polite"></div>
   </div>
-  <div class="legend" id="legend" hidden><span><i style="background:var(--blue)"></i>Free</span><span><i style="background:var(--taken)"></i>Taken</span><span><i style="background:transparent;border:2px dashed #fff;opacity:.7"></i>Sending</span><span><i style="background:transparent;border:2px solid var(--amber)"></i>Changed by another usher</span><span><i style="background:var(--amber)"></i>Reserved</span><span><i style="background:var(--green)"></i>Suggested seats</span><span class="lsp" hidden><i style="background:#a9c7ff"></i>Wheelchair (W) or family (F)</span><span class="lsp" hidden><i style="border:1px solid #5a667a"></i>Blocked</span></div>
+  <nav class="sw" id="sw" aria-label="Other sections" hidden></nav>
+  <div class="legend" id="legend" hidden><span><i style="background:var(--blue)"></i>Free</span><span><i style="background:var(--taken)"></i>Taken</span><span data-l="s"><i style="background:transparent;border:2px dashed #fff;opacity:.7"></i>Sending</span><span data-l="s"><i style="background:transparent;border:2px solid var(--amber)"></i>Changed by another usher</span><span data-l="r"><i style="background:var(--amber)"></i>Reserved</span><span data-l="h"><i style="background:var(--green)"></i>Suggested seats</span><span data-l="w"><i style="background:#a9c7ff"></i>Wheelchair (W) or family (F)</span><span data-l="b"><i style="border:1px solid #5a667a"></i>Blocked</span></div>
   <div class="note" id="note"></div>
   <main class="view" id="view"></main>
+  <svg class="ring" id="ring" viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="25"/><circle class="rp" cx="28" cy="28" r="25" pathLength="1"/></svg>
   <div class="toast" id="toast" role="status"><span id="tmsg"></span><button id="tundo" data-act="undo">Undo</button></div>
   <div class="foot" id="foot"></div>
 </div>
@@ -283,7 +306,7 @@ dialog h2{font-size:1.625rem}
 <dialog id="calld" aria-labelledby="calldt"><button class="btn dx" data-act="callx" aria-label="Close">✕</button><h2 id="calldt">Call for help</h2><p class="muted">Every usher with this gathering open on their screen sees it.</p><div id="calldb"></div></dialog>
 <dialog id="posd" aria-label="Position duties"><button class="btn dx" data-act="pclose" aria-label="Close">✕</button><div id="posb"></div></dialog>
 <dialog id="pwd" aria-labelledby="pwdt"><form data-form="pwd"><h2 id="pwdt"></h2><p id="pwdm" class="muted"></p><div id="pwdf"></div><p class="warn" id="pwde" role="alert" hidden></p><div class="dfoot"><button type="button" class="btn" data-act="pwdx">Cancel</button><button class="btn pri" id="pwdok"></button></div></form></dialog>
-<dialog id="rens" aria-labelledby="renst"><form data-form="renses"><h2 id="renst">Rename session</h2><label class="f">Session name<input name="n" maxlength="60" autocomplete="off" required></label><div class="dfoot"><button type="button" class="btn" data-act="delses" style="margin-right:auto">Delete session</button><button type="button" class="btn" data-act="rensx">Cancel</button><button class="btn pri">Save</button></div></form></dialog>
+<dialog id="rens" aria-labelledby="renst"><form data-form="renses"><h2 id="renst">Rename session</h2><label class="f">Session name<input name="n" maxlength="60" autocomplete="off" required></label><div class="dfoot"><button type="button" class="btn danger" data-act="delses">Delete session</button><div class="fend"><button type="button" class="btn" data-act="rensx">Cancel</button><button class="btn pri">Save</button></div></div></form></dialog>
 <dialog id="ppl" aria-labelledby="pplt"><button class="btn dx" data-act="pplx" aria-label="Close">✕</button><h2 id="pplt">People Work</h2><div id="pplb"></div></dialog>
 <div class="rtip" id="rtip" role="tooltip" hidden></div>
 <script>
@@ -631,8 +654,6 @@ const Store=(()=>{const ops={};let nq=Promise.resolve(),db,user,assets,sample,id
   // asks for everything at once, because each answer is a trip over the wifi. Gives this person's roles, or false when there is no db
   async init(){try{const c=window.claude;if(!c||!c.use)return false;const [d,u,a,s]=await Promise.all(['db','user','assets','sample'].map(use));if(!d||demo)return false;db=d;user=u;assets=a;sample=s;
    const [i,r]=await Promise.all([(async()=>u?u.id():null)().catch(()=>null),this.roles()]);if(demo)return false;id=i;return r}catch(e){return false}},
-  // Claude's own Comment button: b opens it, f hears its state (null: not offered to this person)
-  async comment(b,f){const u=await use('ui');return u&&u.comment({at:b,change:f})},
   demo(){const f=fakes();({db,user,assets,sample}=f);id='demo-me';demo=true;return f.seed()},
   me:()=>id,isDemo:()=>demo,
   async roles(){try{if(!user)return{head:false,write:null};const [head,can]=await Promise.all([user.canEdit(),(async()=>user.can('data.write'))().catch(()=>null)]);return{head:!!head,write:head?true:can}}catch(e){return{head:false,write:null}}},
@@ -642,6 +663,9 @@ const Store=(()=>{const ops={};let nq=Promise.resolve(),db,user,assets,sample,id
   watchHolds:(sid,n,e)=>sub('seats/'+sid+'/h',n,e),
   setHold:(sid,hid,d)=>{const x=db.doc('seats/'+sid+'/h/'+hid);return d?x.set({...d,by:id}):x.delete()},
   watchCalls:(sid,n,e)=>sub('seats/'+sid+'/c',n,e),
+  // the caller's name lives apart from the call: anyone with the link can read seats/, only the usher team reads callnames/
+  watchCallNames:(sid,n,e)=>sub('callnames/'+sid+'/c',n,e),
+  setCallName:(sid,cid,d)=>retry(()=>{const x=db.doc('callnames/'+sid+'/c/'+cid);return d?x.set(d):x.delete()}).catch(()=>{}),
   setCall:(sid,cid,d)=>retry(()=>{const x=db.doc('seats/'+sid+'/c/'+cid);return d?x.set(d):x.delete()}),
   async getSeat(sid,s,r,i){const x=await Promise.race([db.doc('seats/'+sid+'/s/'+did(s,r,i)).get(),sleep(10000).then(()=>{throw{code:'unavailable'}})]);if(x.metadata&&x.metadata.fromCache)throw{code:'unavailable'};return x.exists?x.data():null},
   watchRes:(sid,n,e)=>sub('reservations/'+sid+'/s',n,e),
@@ -695,14 +719,16 @@ let mode='boot',cs='w',me=null,head=false,ro=false,rmode=false,lastW=null,bt,con
 let cur=null,sesU=[],homeU=[],meName='',skipWho=false,namesOff=false,rosterOff=false,photoOK=false,shownW=null,nw=null;
 const sessions=Object.create(null),layouts=Object.create(null),walls=Object.create(null),roster=Object.create(null);
 const lists={all:[],supervisor:[],leader:[],asst:[],core:[]},LISTS=[['all','All ushers'],['supervisor','Usher Supervisor'],['leader','Usher Leader'],['asst','Asst Usher Leader'],['core','Usher Core']];
-let renaming=null,smode='',spPend=new Map(),calls={},callAt='L';
+let renaming=null,smode='',spPend=new Map(),calls={},callNm={},callK='',callAt='L';
+// back button: on phones only its arrow shows, the words stay for screen readers
+const bk=(a,t,l=t)=>`<button class="btn bk" data-act="${a}" aria-label="${l}"><svg width="9" height="15" viewBox="0 0 9 15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 1.5l-6 6 6 6"/></svg><span>${t}</span></button>`;
 const INSES=['ses','sec','find','left'];
 // wheelchair, family or blocked; a change still being saved counts already
 const spec=k=>spPend.has(k)?spPend.get(k):cur&&cur.spec.get(k)||'',blk=k=>spec(k)==='b';
 const SECN={L:'Left',C:'Centre',R:'Right'};
 const nm={},np={};
 const slots=r=>{const o=[];if(Array.isArray(r)){for(let i=0;i<r[0];i++)o.push(i);o.push(-1);for(let i=0;i<r[1];i++)o.push(r[0]+i)}else for(let i=0;i<r;i++)o.push(i);return o};
-function blank(){st={};SEC.forEach(s=>{st[s.id]=s.rows.map(r=>Array(cnt(r)).fill(0))});meta={};res=new Set();pend={};undo=null;hl=new Set();recent={};lastW=null;rname={};namesReady=false;raw={s:{},r:{}};seatsOK=false;holds={};calls={};smode='';spPend=new Map()}
+function blank(){st={};SEC.forEach(s=>{st[s.id]=s.rows.map(r=>Array(cnt(r)).fill(0))});meta={};res=new Set();pend={};undo=null;hl=new Set();recent={};lastW=null;rname={};namesReady=false;raw={s:{},r:{}};seatsOK=false;holds={};calls={};callNm={};smode='';spPend=new Map()}
 const key=(s,r,i)=>s+':'+r+':'+i;
 const free=id=>st[id].reduce((a,row,r)=>a+row.reduce((b,v,i)=>b+(!v&&!res.has(key(id,r,i))&&!blk(key(id,r,i))?1:0),0),0);
 // a reserved seat that is also marked taken is a guest who has arrived: it shows as taken, and as reserved again when freed
@@ -755,32 +781,38 @@ const floorFree=u=>SEC.filter(s=>s.up===u).reduce((a,s)=>a+free(s.id),0);
 const ovHTML=()=>!has2(cur)?ovSVG(''):[false,true].map(u=>`<section class="flr" data-up="${u?1:0}"><h2>${esc(cur[u?'f2':'f1'])}<span>${cur.cleared||!seatsOK?'':floorFree(u)+' free'}</span></h2>${ovSVG(u?'2':'')}</section>`).join('');
 function ovSVG(u){
  const none={rows:[]},L=byId['L'+u]||none,C=byId['C'+u]||none,R=byId['R'+u]||none,wid=s=>Math.max(1,...s.rows.map(r=>slots(r).length));
- const P=Math.min(12.2,225/wid(L),225/wid(R),220/wid(C)),k=P/12.2,PY=14.5,nmax=Math.max(L.rows.length,C.rows.length,R.rows.length);let o='';
+ const P=Math.min(12.2,225/wid(L),225/wid(R),220/wid(C)),k=P/12.2,PY=14.5,Y0=180,nmax=Math.max(L.rows.length,C.rows.length,R.rows.length);let o='';
  const blocks=[{s:L,x:262,m:'R',rot:1.5,cx:150,mid:150,hx:18,hw:252},{s:C,x:450,m:'C',rot:0,cx:450,mid:450,hx:335,hw:230},{s:R,x:638,m:'L',rot:-1.5,cx:750,mid:750,hx:630,hw:240}].filter(b=>b.s.id);
  o+=`<defs><linearGradient id="stg${u}" x1="0" x2="1"><stop offset="0" stop-color="#4f8cff" stop-opacity="0"/><stop offset=".5" stop-color="#9dc0ff"/><stop offset="1" stop-color="#4f8cff" stop-opacity="0"/></linearGradient><filter id="gl${u}"><feGaussianBlur stdDeviation="6"/></filter></defs>`;
  o+=`<path d="M240 54 Q450 20 660 54" fill="none" stroke="#4f8cff" stroke-width="10" opacity=".5" filter="url(#gl${u})"/><path d="M240 54 Q450 20 660 54" fill="none" stroke="url(#stg${u})" stroke-width="3.5" stroke-linecap="round"/><text class="lb" x="450" y="75" text-anchor="middle" fill="#9da8b9">STAGE</text>`;
  blocks.forEach(b=>{
   const s=b.s,n=s.rows.length;let g=`<g transform="rotate(${b.rot} ${b.cx} 260)">`;
   g+=`<text class="nm" x="${b.mid}" y="121" text-anchor="middle" fill="#e7ebf1">${s.short.toUpperCase()}</text><text class="ct" x="${b.mid}" y="150" text-anchor="middle" fill="#a9b3c3">${cur.cleared?'':seatsOK?free(s.id)+' free'+rv(s.id):'Loading…'}</text>`;
-  s.rows.forEach((r,ri)=>{const len=slots(r).length,y=166+ri*PY,sx=b.m==='R'?b.x-len*P:b.m==='L'?b.x:b.x-len*P/2;
+  if(seatsOK&&!cur.cleared){const w=wid(s)*P-2.2*k,x=b.m==='R'?b.x-wid(s)*P:b.m==='L'?b.x:b.x-wid(s)*P/2,f=(total(s.id)-free(s.id))/(total(s.id)||1);
+   g+=`<rect class="fb" x="${x.toFixed(1)}" y="164" width="${w.toFixed(1)}" height="6" rx="3"/>${f?`<rect class="ff${f>=.85?' near':''}" x="${x.toFixed(1)}" y="164" width="${Math.max(6,w*f).toFixed(1)}" height="6" rx="3"/>`:''}`}
+  s.rows.forEach((r,ri)=>{const len=slots(r).length,y=Y0+ri*PY,sx=b.m==='R'?b.x-len*P:b.m==='L'?b.x:b.x-len*P/2;
    slots(r).forEach((it,j)=>{if(it<0)return;const kk=key(s.id,ri,it),c=hl.has(kk)?'s-hl':st[s.id][ri][it]?'s-taken':res.has(kk)?'s-rsv':blk(kk)?'s-blk':spec(kk)?'s-sp':'s-free';g+=`<rect class="${c}" x="${(sx+j*P).toFixed(1)}" y="${y}" width="${(10*k).toFixed(1)}" height="9" rx="${(2.6*k).toFixed(1)}"/>`});
    g+=`<text x="${b.m==='L'?sx+len*P+1:sx-4}" class="rn" y="${y+8.5}" fill="#8d98aa" text-anchor="${b.m==='L'?'start':'end'}">${ri+1}</text>`});
   g+='</g>';
-  o+=`<g class="blk" tabindex="0" role="button" aria-label="Open ${esc(s.name)} section${cur.cleared||!seatsOK?'':`, ${free(s.id)} free`}" data-act="open" data-sec="${s.id}"><rect class="hit" x="${b.hx}" y="88" width="${b.hw}" height="${n*PY+92}" rx="10"/>${g}</g>`});
+  o+=`<g class="blk" tabindex="0" role="button" aria-label="Open ${esc(s.name)} section${cur.cleared||!seatsOK?'':`, ${free(s.id)} free`}" data-act="open" data-sec="${s.id}"><rect class="hit" x="${b.hx}" y="88" width="${b.hw}" height="${n*PY+106}" rx="10"/>${g}</g>`});
  const box=(x,y,w,t)=>`<rect x="${x}" y="${y}" width="${w}" height="56" rx="8" fill="#161d29" stroke="#2a3345"/><text x="${x+w/2}" class="lb" y="${y+35}" text-anchor="middle" fill="#8d98aa">${t}</text>`;
- const ty=166+C.rows.length*PY+4,cy=u?166+nmax*PY-56:Math.max(166+nmax*PY+18,ty+70);
+ const ty=Y0+C.rows.length*PY+4,cy=u?Y0+nmax*PY-56:Math.max(Y0+nmax*PY+18,ty+70);
  if(!u)o+=box(360,ty,180,'TSS')+box(42,cy,220,'CRECHE')+box(638,cy,220,'CRECHE');
+ if(!u){const w=s=>wid(s)*P,spot={1:[L,262-w(L)-46],2:[C,(712-w(C)/2)/2],3:[C,(1088+w(C)/2)/2],4:[R,684+w(R)]};
+  calling().forEach(k=>{const m=AISLE.exec(k);if(!m)return;const [s,x]=spot[m[2]],X=clamp(x,48,852).toFixed(1),Y=(Y0+PY*s.rows.length*(m[1]==='A'?.2:.85)).toFixed(1);
+   o+=`<g class="cp" role="img" aria-label="${k} called for help"><circle class="pg" cx="${X}" cy="${Y}"/><circle cx="${X}" cy="${Y}"/><text x="${X}" y="${Y}" dy=".35em" text-anchor="middle">${k}</text></g>`})}
  return `<svg viewBox="14 14 872 ${cy+56+12-14}" role="group" aria-label="Seat overview${has2(cur)?`, ${esc(cur[u?'f2':'f1'])}`:''}. Tap a section to open it.">${o}</svg>`}
 
 /* ---------- roster (requirement 6) ---------- */
+const unfold=new Set(); // groups whose empty positions are shown on a phone
 function rosterHTML(){
  if(rosterOff||namesOff)return`<section class="ros"><div class="rhd"><h2>Today's team</h2></div><p class="muted">Names are visible to the usher team only.</p></section>`;
- const mine=meName?POS.filter(p=>(roster[p.k]||[]).includes(meName)):[];
+ const mine=meName?POS.filter(p=>(roster[p.k]||[]).includes(meName)):[],hot=calling(),mt=p=>!(roster[p.k]||[]).length&&!hot.has(p.k);
  let h=`<section class="ros" aria-labelledby="rosh"><div class="rhd"><h2 id="rosh">Today's team</h2>${mine.map(p=>`<button class="btn pri" data-act="pos" data-k="${p.k}">Your position: ${esc(p.label)}</button>`).join('')}</div>`;
- [...new Set(POS.map(p=>p.group))].forEach(g=>{h+=`<h3>${esc(g)}</h3><div class="pgrid">`+POS.filter(p=>p.group===g).map(p=>{const ns=roster[p.k]||[];
-  return `<div class="pcard"><button class="ph" data-act="pos" data-k="${p.k}" aria-label="${esc(p.label+' '+(p.title!==p.label?p.title:'')+': show duties')}"><b>${esc(p.label)}</b>${p.title!==p.label?`<span>${esc(p.title)}</span>`:''}</button>
+ [...new Set(POS.map(p=>p.group))].forEach(g=>{const e=POS.filter(p=>p.group===g&&mt(p)).length,op=unfold.has(g);h+=`<h3>${esc(g)}</h3><div class="pgrid${op?' open':''}">`+POS.filter(p=>p.group===g).map(p=>{const ns=roster[p.k]||[];
+  return `<div class="pcard${hot.has(p.k)?' hot':''}${mt(p)?' mt':''}"><button class="ph" data-act="pos" data-k="${p.k}" aria-label="${esc(p.label+' '+(p.title!==p.label?p.title:'')+': show duties'+(hot.has(p.k)?', called for help':''))}"><b>${esc(p.label)}</b>${p.title!==p.label?`<span>${esc(p.title)}</span>`:''}${hot.has(p.k)?'<span class="cl">Called for help</span>':''}</button>
    <ul class="chips">${ns.map((n,i)=>`<li><button class="chip" data-act="pos" data-k="${p.k}" title="${esc(n)}">${esc(short(n))}</button>${hd()?`<button class="cx" data-act="rmr" data-k="${p.k}" data-i="${i}" data-n="${esc(n)}" aria-label="Remove ${esc(short(n))} from ${esc(p.label)}">✕</button>`:''}</li>`).join('')||'<li class="none">No one yet</li>'}</ul>
-   ${hd()?`<button class="btn add" data-act="addr" data-k="${p.k}">+ Add person</button>`:''}</div>`}).join('')+'</div>'});
+   ${hd()?`<button class="btn add" data-act="addr" data-k="${p.k}">+ Add person</button>`:''}</div>`}).join('')+'</div>'+(e?`<button class="btn fold" data-act="fold" data-g="${esc(g)}" aria-expanded="${op}">${op?'Hide':'Show'} ${plural(e,'empty position')}</button>`:'')});
  return h+'</section>'}
 
 /* ---------- section ---------- */
@@ -796,7 +828,7 @@ function secHTML(s){const T=total(s.id)||1;
  h+=`<svg class="stage" viewBox="0 0 520 50" aria-hidden="true"><defs><linearGradient id="stg2" x1="0" x2="1"><stop offset="0" stop-color="#4f8cff" stop-opacity="0"/><stop offset=".5" stop-color="#9dc0ff"/><stop offset="1" stop-color="#4f8cff" stop-opacity="0"/></linearGradient></defs><path d="M20 30 Q260 0 500 30" fill="none" stroke="url(#stg2)" stroke-width="3" stroke-linecap="round"/><text x="260" y="45" text-anchor="middle" fill="#8d98aa" font-size="17" letter-spacing="2.5">STAGE</text></svg><div class="rows" style="--n:${max}"><div class="track">`;
  // same alignment as the overview: left block hugs the right aisle, right hugs the left, centre stays centred
  s.rows.forEach((r,ri)=>{
-  const items=slots(r),rl=`<span class="rl${hd()?' hold':''}"${hd()?` data-s="${s.id}" data-r="${ri}" data-ms="800" title="Hold to mark or clear the row"`:''}>${ri+1}</span>`;
+  const items=slots(r),rl=`<span class="rl${hd()?' hold':''}"${hd()?` data-s="${s.id}" data-r="${ri}" data-ms="800" title="Hold to mark or clear the row. With Reserve on, hold to reserve it."`:''}>${ri+1}</span>`;
   h+=`<div class="row">${rl}<div class="seats" style="grid-template-columns:repeat(${items.length},var(--s));width:calc(${max} * (var(--s) + 4px) - 4px);justify-content:${just}">${items.map(i=>i<0?'<span class="gap" aria-hidden="true">cam</span>':seatBtn(s.id,ri,i)).join('')}</div>${rl}</div>`});
  return h+'</div></div>'}
 
@@ -813,7 +845,7 @@ function leftHTML(){if(!seatsOK||cur.cleared)return`<p class="muted">${cur.clear
 const waiting=()=>[...res].filter(k=>{const [s,r,i]=k.split(':');return st[s]?.[r]?.[i]===0});
 const isTaken=k=>{const [s,r,i]=k.split(':');return!!st[s]?.[r]?.[i]},backable=()=>[...cur.released].filter(k=>{const [s,r,i]=k.split(':');return raw.r[s+'_'+r+'_'+i]&&st[s]?.[r]?.[i]===0});
 function actsHTML(){if(!seatsOK||cur.cleared)return'';const n=waiting().length,b=hd()?backable().length:0;
- return '<button class="btn" data-act="left">Seats left by row</button>'+(canTap()?CALLBTN:'')+(hd()&&n?`<button class="btn" data-act="release">Release ${plural(n,'reserved seat')}</button>`:'')+(b?`<button class="btn" data-act="unrelease">Bring back ${plural(b,'released seat')}</button>`:'')}
+ return '<button class="btn" data-act="left">Seats left by row</button>'+(hd()&&n?`<button class="btn" data-act="release">Release ${plural(n,'reserved seat')}</button>`:'')+(b?`<button class="btn" data-act="unrelease">Bring back ${plural(b,'released seat')}</button>`:'')}
 // a release is one save on the session: the reservations and their names stay, so it can be taken back
 async function release(){const id=sid(),n=waiting().length;if(!hd()||!n||!await ask(`Release ${n===1?'the 1 reserved seat':`all ${n} reserved seats`} so anyone can sit there? Seats where the guest has arrived stay taken. You can bring the reservations back later.`,'Release')||sid()!==id||!hd())return;
  const ks=waiting();if(!ks.length)return;Store.editSes(id,d=>({released:relStr(new Set([...parseRel(d.released),...ks]))})).then(()=>{if(sid()!==id)return;undo={rel:id};toast(plural(ks.length,'reserved seat')+' released',true)},wfail)}
@@ -828,10 +860,15 @@ function setSpec(s,r,i){const k=key(s,r,i),t=spec(k)===smode?'':smode,id=sid();
  Store.editSes(id,d=>{const m=parseSpec(d.spec);t?m.set(k,t):m.delete(k);return{spec:specStr(m)}}).then(()=>{if(sid()===id)t?cur.spec.set(k,t):cur.spec.delete(k);end()},e=>{end();wfail(e)})}
 
 /* ---------- calls for help: one per kind and place, so a second press never makes a second call ---------- */
-const place=k=>k==='F'?'Foyer':byId[k]?.name,CALLMIN=30;
+const place=k=>k==='F'?'Foyer':byId[k]?.name,CALLMIN=30,AISLE=/^([AB])([1-4])$/;
 const callText=c=>c.kind==='run'?'Runner needed: '+place(c.at):place(c.at)+' is full';
-function drawCalls(){const e=$('#calls');if(!e)return;const L=cur?Object.entries(calls).filter(([,c])=>place(c.at)&&Date.now()-c.t<CALLMIN*6e4).sort((a,b)=>b[1].t-a[1].t):[];
- const h=noticeHTML()+L.map(([id,c])=>`<div class="call"><div><b>${esc(callText(c))}</b><small>${c.pos?esc(POS_BY[c.pos].label)+' · ':''}${esc(who(c.by))} · ${ago(c.t)}${c.go?` · ${c.go===me?'you are':esc(who(c.go))+' is'} going`:''}</small></div>${canTap()?`${c.kind==='run'&&!c.go?`<button class="btn gold" data-act="callgo" data-id="${id}">I’ll go</button>`:''}<button class="btn" data-act="calldone" data-id="${id}">${c.kind==='run'?'Done':'Clear'}</button>`:''}</div>`).join('');
+const openCalls=()=>cur?Object.entries(calls).filter(([,c])=>place(c.at)&&Date.now()-c.t<CALLMIN*6e4).sort((a,b)=>b[1].t-a[1].t):[];
+const calling=()=>new Set(openCalls().map(([,c])=>c.pos).filter(Boolean)); // positions with an open call: lit on the map and in Today's team
+const caller=(id,c)=>{if(c.by===me)return'You';const n=callNm[id];if(n&&n.by===c.by)return short(n.name);const w=who(c.by);return w==='someone'?'An usher':w};
+function onCallNames(ch){ch.forEach(({id,data:d})=>{const n=d&&txt(d.name);n?callNm[id]={name:n,by:txt(d.by,80)}:delete callNm[id]});drawCalls()}
+function drawCalls(){const e=$('#calls');if(!e)return;const L=openCalls(),k=[...calling()].join();
+ if(k!==callK){callK=k;calm('callmap',()=>{if(cur&&view.n==='ses'&&$('#ov'))keep(()=>{$('#ov').innerHTML=ovHTML();$('#ros').innerHTML=rosterHTML()})})}
+ const h=noticeHTML()+L.map(([id,c])=>`<div class="call">${c.pos&&c.pos===POS_BY[c.pos].label?`<span class="cb">${esc(c.pos)}</span>`:''}<div><b>${esc(caller(id,c))}</b><small>${esc(callText(c))}${c.pos&&c.pos!==POS_BY[c.pos].label?' · '+esc(POS_BY[c.pos].label):''} · ${ago(c.t)}${c.go?` · ${c.go===me?'you are':esc(who(c.go))+' is'} going`:''}</small></div>${canTap()?`${c.kind==='run'&&!c.go?`<button class="btn gold" data-act="callgo" data-id="${id}">I’ll go</button>`:''}<button class="btn" data-act="calldone" data-id="${id}">${c.kind==='run'?'Done':'Clear'}</button>`:''}</div>`).join('');
  if(e.dataset.h!==h){e.dataset.h=h;calm('calls',()=>keep(()=>{e.innerHTML=e.dataset.h}))}}
 let callsOn=false;
 function onCalls(ch,fc){ch.forEach(({id,data:d})=>{const old=calls[id],m=/^(run|full)_([LCR]2?|F)$/.exec(id);if(!d||!m){delete calls[id];return}const [,kind,at]=m;
@@ -841,7 +878,7 @@ function onCalls(ch,fc){ch.forEach(({id,data:d})=>{const old=calls[id],m=/^(run|
 const callFail=e=>toast(e&&e.code==='invalid_argument'?'Not allowed with your access':'Not sent: check your connection');
 function callDraw(){$('#calldb').innerHTML=`<p>Where?</p><div class="acts">${[...SEC.map(s=>s.id),'F'].map(k=>`<button class="btn${callAt===k?' on':''}" data-act="callat" data-k="${k}" aria-pressed="${callAt===k}">${esc(place(k))}</button>`).join('')}</div><p>What do you need?</p><div class="acts"><button class="btn pri" data-act="callsend" data-k="run">Need a runner</button><button class="btn" data-act="callsend" data-k="full">${callAt==='F'?'Foyer':'Section'} full</button></div>`}
 function sendCall(kind){const id=kind+'_'+callAt,c=calls[id];closeDlg($('#calld'),null);if(!canTap())return;if(c&&Date.now()-c.t<CALLMIN*6e4)return toast('Already called: '+callText(c));
- const p=meName&&POS.find(p=>(roster[p.k]||[]).includes(meName));Store.setCall(sid(),id,{by:me,at:Date.now(),pos:p?p.k:'',go:''}).then(()=>toast('Sent to every usher'),callFail)}
+ const P=meName?POS.filter(p=>(roster[p.k]||[]).includes(meName)):[],p=P.find(p=>AISLE.test(p.k))||P[0];if(meName)Store.setCallName(sid(),id,{name:meName,by:me});Store.setCall(sid(),id,{by:me,at:Date.now(),pos:p?p.k:'',go:''}).then(()=>toast('Sent to every usher'),callFail)}
 
 /* ---------- find ---------- */
 function cands(n,used,need='*',fl=''){const out=[];['C','L','R','C2','L2','R2'].forEach(id=>{if(!byId[id]||fl&&(fl==='2')!==byId[id].up)return;byId[id].rows.forEach((r,ri)=>{
@@ -897,7 +934,7 @@ function floorsHTML(n){
  if(has2(n))return `<div class="flhd">${flF(n,'f1','Name of this floor')}</div>${adj3(n,['L','C','R'])}<div class="flhd">${flF(n,'f2','Name of this floor')}<button class="btn" data-act="del2">Remove this floor</button></div>${adj3(n,UPS)}`;
  return adj3(n,['L','C','R'])+(n.add2?`<section class="card fladd"><h2>Second floor</h2><p class="muted">Enter the rows and chairs per row. Use 0 rows for a section you don’t have upstairs. You can fine-tune every row next.</p><form data-form="floor2"><div class="fgrid">${flF(n,'f1','Name of the first floor')}${flF(n,'f2','Name of the second floor')}</div><div class="cnt3">${[['L2',5,10],['C2',5,10],['R2',5,10]].map(a=>cntF(n,...a,0)).join('')}</div><p class="warn" role="alert" id="fl2e" hidden>Add at least one row with chairs.</p><div class="wfoot"><button type="button" class="btn" data-act="no2">Cancel</button><button class="btn pri">Add second floor</button></div></form></section>`:'<div class="fladd"><button class="btn" data-act="add2">+ Add a second floor</button></div>')}
 function newHTML(){const n=nw;
- if(n.step===1)return `<div class="wiz"><h1>New session</h1>
+ if(n.step===1)return `<div class="wiz"><h1 class="sr">New session</h1>
   <section class="card"><h2>Use a saved layout</h2><div class="lays" id="lays">${laysHTML()}</div></section>
   
   <section class="card"><h2>New layout: chairs per row</h2><p class="muted">Enter the rows and chairs per row for each section. You can fine-tune every row next.</p>
@@ -907,10 +944,10 @@ function newHTML(){const n=nw;
    <div class="pfile"><input type="file" accept="image/*" id="pfile" class="sr" data-in="photo"${n.busy?' disabled':''}><label class="btn" for="pfile">${n.busy?'Counting…':'Take or choose photo'}</label><span class="muted" role="status">${n.busy?'Claude is counting the chairs…':''}</span></div></section>`:''}
   ${n.msg?`<p class="warn" role="alert">${esc(n.msg)}</p>`:''}
   <div class="wfoot"><button class="btn" data-act="home">Cancel</button></div></div>`;
- if(n.step===2)return `<div class="wiz"><h1>${n.edit?'Edit layout':'Check each row'}</h1>${n.est?`<p class="warn">Claude's counts are estimates: check every row against the hall before you continue.</p>`:''}
+ if(n.step===2)return `<div class="wiz"><h1${n.edit?' class="sr">Edit layout':'>Check each row'}</h1>${n.est?`<p class="warn">Claude's counts are estimates: check every row against the hall before you continue.</p>`:''}
   <p class="tot">Total <b id="ntot">${seatsIn(n)}</b> seats. Use − and + to match each row.</p>
   ${floorsHTML(n)}
-  ${n.edit?`${n.msg?`<p class="warn" role="alert">${esc(n.msg)}</p>`:''}<form data-form="lay"><label class="chk"><input type="checkbox" name="save"${n.save?' checked':''}> Also save as a layout for new sessions</label><div class="wfoot"><button type="button" class="btn" data-act="laycancel">Cancel</button><button class="btn pri"${n.busy?' disabled':''}>${n.busy?'Saving…':'Save layout'}</button></div></form>`:'<div class="wfoot"><button class="btn" data-act="wback">‹ Back</button><button class="btn pri" data-act="wnext">Next: name and date</button></div>'}</div>`;
+  ${n.edit?`${n.msg?`<p class="warn" role="alert">${esc(n.msg)}</p>`:''}<form data-form="lay"><label class="chk"><input type="checkbox" name="save"${n.save?' checked':''}> Also save as a layout for new sessions</label><div class="wfoot stick"><button type="button" class="btn" data-act="laycancel">Cancel</button><button class="btn pri"${n.busy?' disabled':''}>${n.busy?'Saving…':'Save layout'}</button></div></form>`:'<div class="wfoot stick"><button class="btn" data-act="wback">‹ Back</button><button class="btn pri" data-act="wnext">Next: name and date</button></div>'}</div>`;
  return `<div class="wiz"><h1>Name and date</h1><form data-form="finish" class="card"><div class="fgrid"><label class="f">Session name<input name="name" maxlength="60" required value="${esc(n.name)}"></label><label class="f">Date<input type="date" name="date" required value="${esc(n.date)}"></label></div>
   ${specFrom(n)?`<label class="chk"><input type="checkbox" name="spc"${n.spc===false?'':' checked'}> Copy the wheelchair, family and blocked seats from ${esc(specFrom(n).name)}, ${esc(fmtDate(specFrom(n).date))}</label>`:''}
   ${n.from==='default'||layouts[n.from]?'':`<label class="chk"><input type="checkbox" name="save"${n.save?' checked':''}> Save this layout for next time</label><label class="f">Layout name<input name="lname" maxlength="60" value="${esc(n.lname)}"></label>`}
@@ -1075,7 +1112,7 @@ async function statsRow(s){const{held,taken,shut}=await seatStats(s),n=seatsIn(s
  const team=new Set((await Store.all('rosters/'+s.id+'/p')).flatMap(x=>cleanNames(x.names)));
  return[s.id,s.date,cell(s.name),n,taken.length,held,n-taken.length-held-shut,n?Math.round(100*taken.length/n):0,by('L'),by('C'),by('R'),team.size,isoLocal(new Date())]}
 // keep() sees seat ids only; holds are always safe to drop
-async function wipeMarks(sid,keep=null){for(const col of ['resnames/'+sid+'/s','reservations/'+sid+'/s','seats/'+sid+'/s','seats/'+sid+'/h',...keep?[]:['seats/'+sid+'/c']])for(const x of await Store.all(col))if(!keep||col.endsWith('/h')||!keep(x.id))await Store.del(col+'/'+x.id)}
+async function wipeMarks(sid,keep=null){for(const col of ['resnames/'+sid+'/s','reservations/'+sid+'/s','seats/'+sid+'/s','seats/'+sid+'/h',...keep?[]:['seats/'+sid+'/c','callnames/'+sid+'/c']])for(const x of await Store.all(col))if(!keep||col.endsWith('/h')||!keep(x.id))await Store.del(col+'/'+x.id)}
 async function clearSes(s){
  if(!s.taken)await Store.updSes(s.id,{taken:(await seatStats(s)).taken.length}); // counted before anything goes
  await wipeMarks(s.id);
@@ -1108,7 +1145,7 @@ function statsHTML(){if(!hd())return'';const id=conf.sheet;
 function wallHTML(){const W=wallList(),canW=!ro&&Store.canUpload();
  return `<section class="card" aria-label="Wallpaper"><h2>Wallpaper <span class="muted">(${W.length})</span></h2><p class="muted">The home screen cycles through these.</p><ul class="walls">${W.map((w,i)=>`<li><img src="${esc(Store.url(w.asset))}" alt="Wallpaper ${i+1}">${canW&&(hd()||w.by===me)?`<button class="btn" data-act="wdel" data-id="${esc(w.id)}" aria-label="Remove wallpaper ${i+1}">Remove</button>`:''}</li>`).join('')}</ul>${canW?'<input type="file" accept="image/*" id="wfile" class="sr" data-in="wall"><label class="btn" for="wfile">Add wallpaper</label>':'<p class="muted">You can view wallpapers but not change them.</p>'}</section>`}
 function setHTML(){
- let h=`<div class="set"><h1>Settings</h1><section class="card"><h2>Your name</h2><p>${meName?esc(short(meName)):'<span class="muted">Not chosen yet</span>'}</p>${namesOff?'':`<button class="btn pri" data-act="me">${meName?'Change your name':'Choose your name'}</button>`}</section>`;
+ let h=`<div class="set"><h1 class="sr">Settings</h1><section class="card"><h2>Your name</h2><p>${meName?esc(short(meName)):'<span class="muted">Not chosen yet</span>'}</p>${namesOff?'':`<button class="btn pri" data-act="me">${meName?'Change your name':'Choose your name'}</button>`}</section>`;
  if(authed()||needLogin())h+=`<section class="card" aria-label="Usher core login"><h2>Usher core login</h2>${authed()?`<p>Logged in on this device as ${esc(short(meName))}.</p><div class="hrow"><button class="btn" data-act="chpw">Change password</button><button class="btn" data-act="logout">Log out</button></div>`:`<p class="muted">Log in to use the leader controls.</p><button class="btn pri" data-act="login">Log in</button>`}</section>`;
  h+=statsHTML()+wallHTML();
  if(namesOff)return h+`<p class="muted">Names are visible to the usher team only.</p></div>`;
@@ -1117,7 +1154,7 @@ function setHTML(){
  LISTS.filter(([k])=>k!=='all'&&k!=='core').forEach(([k,t])=>{h+=`<button class="btn teambtn" data-act="team" data-k="${k}"><span>${t} (${lists[k].length})</span><span aria-hidden="true">›</span></button>`});
  return h+'</div>'}
 function roleHTML(k){const t=LISTS.find(x=>x[0]===k)[1];
- return `<div class="set"><h1>${t}</h1>${hd()?'':'<p class="muted">Only the usher leader can change this list.</p>'}<section class="card" aria-label="${t}"><ul class="chips">${lists[k].map((n,i)=>`<li><span class="chip">${esc(n)}</span>${hd()?`<button class="cx" data-act="rml" data-k="${k}" data-i="${i}" data-n="${esc(n)}" aria-label="Remove ${esc(n)} from ${t}">✕</button>`:''}</li>`).join('')||'<li class="none">No names yet</li>'}</ul>
+ return `<div class="set"><h1 class="sr">${t}</h1>${hd()?'':'<p class="muted">Only the usher leader can change this list.</p>'}<section class="card" aria-label="${t}"><ul class="chips">${lists[k].map((n,i)=>`<li><span class="chip">${esc(n)}</span>${hd()?`<button class="cx" data-act="rml" data-k="${k}" data-i="${i}" data-n="${esc(n)}" aria-label="Remove ${esc(n)} from ${t}">✕</button>`:''}</li>`).join('')||'<li class="none">No names yet</li>'}</ul>
   ${hd()?`<form class="addf" data-form="addl" data-k="${k}"><label class="sr" for="in-${k}">Add a name to ${t}</label><input id="in-${k}" name="n" maxlength="60" placeholder="Add a full name" autocomplete="off" required><button class="btn">Add</button></form>`:''}</section></div>`}
 
 /* ---------- all ushers: names and permissions ---------- */
@@ -1126,7 +1163,7 @@ function teamHTML(){
  if(namesOff)return'<div class="set"><p class="muted">Names are visible to the usher team only.</p></div>';
  if(view.k)return roleHTML(view.k);
  const N=everyone();
- return `<div class="set"><h1>All ushers</h1><section class="card"><p class="muted">${N.filter(isCore).length} Usher Core · ${N.filter(n=>!isCore(n)).length} Usher${hd()?'':'. Only Usher Core can make changes.'}</p>
+ return `<div class="set"><h1 class="sr">All ushers</h1><section class="card"><p class="muted">${N.filter(isCore).length} Usher Core · ${N.filter(n=>!isCore(n)).length} Usher${hd()?'':'. Only Usher Core can make changes.'}</p>
   ${hd()?'<form class="addf" data-form="addl" data-k="all"><label class="sr" for="in-all">Add a name</label><input id="in-all" name="n" maxlength="60" placeholder="Add a full name" autocomplete="off" required><button class="btn">Add</button></form>':''}
   <ul class="tlist">${N.map(n=>{const c=isCore(n),roles=LISTS.filter(([k])=>k!=='all'&&k!=='core'&&lists[k].includes(n)).map(x=>x[1]);
    if(hd()&&renaming===n)return `<li class="trow"><form data-form="ren" data-n="${esc(n)}"><label class="sr" for="ren">New name for ${esc(n)}</label><input id="ren" name="n" maxlength="60" value="${esc(n)}" autocomplete="off" required><button class="btn pri">Save</button><button type="button" class="btn" data-act="rencancel">Cancel</button></form></li>`;
@@ -1160,47 +1197,48 @@ function pill(){const e=$('#live');if(!e)return;const d=mode==='demo';e.classNam
 const net=fc=>{cs=dead||fc||navigator.onLine===false?'off':cur&&!seatsOK?'w':'on';pill()};
 addEventListener('offline',()=>net(true));addEventListener('online',()=>{if(cs==='off'&&!dead){cs='w';pill()}});
 const onErr=()=>{dead=1;cs='off';pill();if(!confirmed)toDemo()}; // a listener error is terminal: no resubscribe
-// Claude's Comment button. One element for the whole visit, because Claude ties comment mode to it; every redraw puts it back in its place.
-const cmtB=document.createElement('button');cmtB.type='button';cmtB.className='btn ico cmt';let cmtS=null,cmtC=null;
-cmtB.innerHTML='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-8 8H4l2-3.5A8 8 0 1 1 21 12z"/></svg>';
-cmtB.onclick=()=>{if(cmtC&&cmtS)cmtC.set({open:!cmtS.open}).catch(()=>{})};
-function cmtPut(focus){if(!cmtS)return cmtB.remove();
- const T=$('#tools'),h=view.n==='home'&&$('#view .hin .hrow'),to=h||(T.querySelector('.btn:not(.cmt)')&&view.n!=='home'?T:$('#bar')),gear=to.id==='bar'?to.querySelector('[data-act=settings]'):null;
- if(cmtB.parentNode!==to)to.insertBefore(cmtB,gear);if(focus)cmtB.focus({preventScroll:true})}
-function cmtSet(s){cmtS=s;if(s){cmtB.setAttribute('aria-label',s.description||s.label);cmtB.title=s.disabled||s.label;cmtB.disabled=!!s.disabled;cmtB.setAttribute('aria-pressed',s.open);cmtB.classList.toggle('on',s.open);cmtB.classList.toggle('new',!!s.badge)}cmtPut()}
-function bar(){const cf=document.activeElement===cmtB,b=$('#bar'),pl='<span class="live" id="live"></span>',v=view.n,gr=`<button class="btn ico" data-act="settings" aria-label="Settings" title="Settings">${GEAR}</button>`,T=$('#tools');b.classList.toggle('wide',v==='home');T.classList.toggle('wide',v==='home');
+function bar(){const b=$('#bar'),pl='<span class="live" id="live"></span>',v=view.n,gr=`<button class="btn ico" data-act="settings" aria-label="Settings" title="Settings">${GEAR}</button>`,T=$('#tools');b.classList.toggle('wide',v==='home');T.classList.toggle('wide',v==='home');
  T.innerHTML=hd()&&INSES.includes(v)?(cur.cleared?'':'<button class="btn" data-act="people">People Work</button><button class="btn" data-act="editlay">Edit layout</button>')+'<button class="btn" data-act="renses">Rename</button>':needLogin()&&v!=='set'?'<button class="btn pri" data-act="login">Log in as usher core</button>':'';
  if(v==='home')b.innerHTML=`<div class="t"><b>Usher Seating Manager</b></div>${pl}${gr}`;
- else if(v==='new')b.innerHTML=`<button class="btn" data-act="home">‹ Home</button><div class="t"><b>New session</b><span>Step ${nw.step} of 3</span></div>${pl}${gr}`;
- else if(v==='lay')b.innerHTML=`<button class="btn" data-act="laycancel">‹ Cancel</button><div class="t"><b>Edit layout</b><span>${esc(cur.name)}</span></div>${pl}${gr}`;
- else if(v==='team')b.innerHTML=`<button class="btn" data-act="unteam">‹ Back</button><div class="t"><b>${view.k?LISTS.find(x=>x[0]===view.k)[1]:'All ushers'}</b><span>${view.k?'Names':'Names and permissions'}</span></div>${pl}`;
- else if(v==='set')b.innerHTML=`${view.from?'<button class="btn" data-act="unset">‹ Back</button>':'<button class="btn" data-act="home">‹ Home</button>'}<div class="t"><b>Settings</b><span>Names and wallpaper</span></div>${pl}`;
- else if(ELV.includes(v))b.innerHTML=`${v==='els'?'<button class="btn" data-act="home">‹ Home</button>':v==='el'||v==='epl'?'<button class="btn" data-act="els">‹ Electives</button>':`<button class="btn" data-act="${v==='pln'?'epl':'elback'}">‹ Back</button>`}<div class="t"><b>Electives</b><span>${v==='els'||v==='epl'||v==='pln'||!els[view.id]?'People in each room':esc(els[view.id].name)}</span></div>${pl}${gr}`;
- else if(v==='ses')b.innerHTML=`<button class="btn" data-act="home" aria-label="Exit to home">‹ Home</button><div class="t"><b>${esc(cur.name)}</b><span>${esc(fmtDate(cur.date))} · ${cur.cleared?`${cur.taken} were taken (seat marks cleared)`:seatsOK?`<span id="allfree">${allFree()}</span> free of ${ALL()}`:'Loading seats…'}</span></div>${pl}${cur.cleared?'':'<button class="btn pri" data-act="find">Find seats</button>'}${gr}`;
- else if(v==='sec')b.innerHTML=`<button class="btn" data-act="back" aria-label="Back to overview">‹ Overview</button><div class="t"><b>${esc(byId[view.sec].name)}</b><span>${esc(cur.name)} · ${cur.cleared?'seat marks cleared':!seatsOK?'Loading seats…':`<span id="allfree">${allFree()}</span> free in all`}</span></div>${pl}${hd()&&!cur.cleared?`<button class="btn${rmode?' on':''}" data-act="rsvmode" aria-pressed="${rmode}">Reserve</button>`:''}${gr}`;
- else if(v==='left')b.innerHTML=`<button class="btn" data-act="back">‹ Overview</button><div class="t"><b>Seats left by row</b><span>${esc(cur.name)}</span></div>${pl}${gr}`;
- else b.innerHTML=`<button class="btn" data-act="back">‹ Overview</button><div class="t"><b>Find seats together</b><span>${esc(cur.name)}</span></div>${pl}${gr}`;
- pill();cmtPut(cf)}
+ else if(v==='new')b.innerHTML=`${bk('home','Home')}<div class="t"><b>New session</b><span>Step ${nw.step} of 3</span></div>${pl}${gr}`;
+ else if(v==='lay')b.innerHTML=`<button class="btn" data-act="laycancel">Cancel</button><div class="t"><b>Edit layout</b><span>${esc(cur.name)}</span></div>${pl}${gr}`;
+ else if(v==='team')b.innerHTML=`${bk('unteam','Back')}<div class="t"><b>${view.k?LISTS.find(x=>x[0]===view.k)[1]:'All ushers'}</b><span>${view.k?'Names':'Names and permissions'}</span></div>${pl}`;
+ else if(v==='set')b.innerHTML=`${view.from?bk('unset','Back'):bk('home','Home')}<div class="t"><b>Settings</b><span>Names and wallpaper</span></div>${pl}`;
+ else if(ELV.includes(v))b.innerHTML=`${v==='els'?bk('home','Home'):v==='el'||v==='epl'?bk('els','Electives'):bk(v==='pln'?'epl':'elback','Back')}<div class="t"><b>Electives</b><span>${['els','el','epl','pln'].includes(v)||!els[view.id]?'People in each room':esc(els[view.id].name)}</span></div>${pl}${gr}`;
+ else if(v==='ses')b.innerHTML=`${bk('home','Home','Exit to home')}<div class="t"><b>${esc(cur.name)}</b><span><span class="xs">${esc(fmtDate(cur.date))} · </span>${cur.cleared?`${cur.taken} were taken (seat marks cleared)`:seatsOK?`<span id="allfree">${allFree()}</span> free of ${ALL()}`:'Loading seats…'}</span></div>${pl}${cur.cleared?'':'<button class="btn pri" data-act="find">Find seats</button>'}${gr}`;
+ else if(v==='sec')b.innerHTML=`${bk('back','Overview','Back to overview')}<div class="t"><b>${esc(byId[view.sec].name)}</b><span><span class="xs">${esc(cur.name)} · </span>${cur.cleared?'seat marks cleared':!seatsOK?'Loading seats…':`<span id="allfree">${allFree()}</span> free in all`}</span></div>${pl}${hd()&&!cur.cleared?`<button class="btn${rmode?' on':''}" data-act="rsvmode" aria-pressed="${rmode}">Reserve</button>`:''}${gr}`;
+ else if(v==='left')b.innerHTML=`${bk('back','Overview','Back to overview')}<div class="t"><b>Seats left by row</b><span>${esc(cur.name)}</span></div>${pl}${gr}`;
+ else b.innerHTML=`${bk('back','Overview','Back to overview')}<div class="t"><b>Find seats together</b><span>${esc(cur.name)}</span></div>${pl}${gr}`;
+ pill()}
 function note(){$('#note').textContent=dead&&cur?'Live updates stopped. Reload the page.':mode!=='demo'&&ro?'View only. Ask the usher leader for Contributor access to mark seats.':stuck()?plural(stuck(),'mark')+' waiting on this device. Sent automatically when the connection is back.':''}
 function foot(){const f=$('#foot'),h=mode==='demo'&&cur&&['ses','sec'].includes(view.n)?`<span>Demo controls</span><button class="btn" id="simbtn" data-act="sim">Simulate other ushers: ${simT?'on':'off'}</button>`:'';f.innerHTML=h;f.hidden=!h}
 const keep=f=>{const a=document.activeElement,s=!a?'':a.id?'#'+CSS.escape(a.id):a.dataset&&a.dataset.act?[...a.attributes].filter(x=>x.name.startsWith('data-')).map(x=>`[${x.name}="${CSS.escape(x.value)}"]`).join(''):'';f();if(s&&!a.isConnected)$(s)?.focus({preventScroll:true})};
+let shownV='';
 function render(){keep(draw)}
-function draw(){const cf=document.activeElement===cmtB;if((view.n==='lay'||view.n==='new')&&(!hd()||!nw)){nw=null;view={n:cur?'ses':'home'}}hideTip();bar();note();foot();drawCalls();$('#legend').hidden=!INSES.includes(view.n)||view.n==='left';document.querySelectorAll('.lsp').forEach(e=>e.hidden=!(cur&&(cur.spec.size||spPend.size)));const v=$('#view');v.className='view v-'+view.n;
+// the colour key lists only what this screen shows. In a section it changes on a screen or mode change, never mid-tap: a longer key would move the seats
+function legend(){const on=view.n==='ses'||view.n==='sec',id=view.n==='sec'?view.sec:'';$('#legend').hidden=!on;if(!on)return;const at=k=>!id||k.startsWith(id+':'),sp=[...cur.spec.keys(),...spPend.keys()].filter(at),
+ has={s:!!id,r:rmode||waiting().some(at),h:[...hl].some(at),w:smode||sp.some(k=>spec(k)&&!blk(k)),b:smode||sp.some(blk)};document.querySelectorAll('#legend [data-l]').forEach(e=>e.hidden=!has[e.dataset.l])}
+// the other sections of this floor, and the same side of the other floor. The one you are in is named in the header only
+function switcher(){const e=$('#sw'),me=view.n==='sec'&&byId[view.sec],on=me&&SEC.length>1;e.hidden=!on;if(!on){e.innerHTML='';return}
+ const b=(s,t,x)=>`<button class="btn${x?' flo':''}" data-act="open" data-sec="${s.id}">${esc(t)}<small>${x?s.short:''}${cur.cleared||!seatsOK?'':`${x?' · ':''}<span data-free="${s.id}">${free(s.id)}</span> free`}</small></button>`,o=SEC.filter(s=>s.up!==me.up),f=o.find(s=>s.id[0]===me.id[0])||o[0];
+ e.innerHTML=SEC.filter(s=>s.up===me.up&&s!==me).map(s=>b(s,s.short)).join('')+(f?b(f,cur[f.up?'f2':'f1'],1):'')}
+function draw(){if((view.n==='lay'||view.n==='new')&&(!hd()||!nw)){nw=null;view={n:cur?'ses':'home'}}hideTip();bar();note();foot();drawCalls();legend();switcher();const v=$('#view'),nk=[view.n,view.sec,view.id,view.k,nw&&nw.step].join();v.className='view v-'+view.n;
+ if(shownV&&shownV!==nk&&!matchMedia('(prefers-reduced-motion:reduce)').matches)v.animate([{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'none'}],{duration:240,easing:'cubic-bezier(.2,.8,.2,1)'});shownV=nk;
  if(view.n==='home'){v.innerHTML=homeHTML();shownW=null;paintWall()}
  else if(view.n==='new'||view.n==='lay')v.innerHTML=newHTML();
  else if(ELV.includes(view.n))elPage();
  else if(view.n==='set')v.innerHTML=setHTML();
  else if(view.n==='team')v.innerHTML=teamHTML();
- else if(view.n==='ses')v.innerHTML=`<div class="ov" id="ov">${ovHTML()}</div><p class="tip">Tap a section to open it.${hl.size?' <button class="btn" data-act="clear">Clear suggested seats</button>':''}</p><div class="acts" id="acts">${actsHTML()}</div><div id="ros">${rosterHTML()}</div>`;
+ else if(view.n==='ses')v.innerHTML=`<div class="ov" id="ov">${ovHTML()}</div><p class="tip">Tap a section to open it.${hl.size?' <button class="btn" data-act="clear">Clear suggested seats</button>':''}</p><div class="acts even" id="acts">${actsHTML()}</div><div id="ros">${rosterHTML()}</div>`;
  else if(view.n==='sec'){const old=v.querySelector('.rows'),keep=old&&old.dataset.sec===view.sec?old.scrollLeft:null;v.innerHTML=secHTML(byId[view.sec]);
   const el=v.querySelector('.rows'),over=el.scrollWidth-el.clientWidth;el.dataset.sec=view.sec;el.scrollLeft=keep??(view.sec[0]==='L'?over:view.sec[0]==='C'?over/2:0);whoLine()}
  else if(view.n==='left')v.innerHTML=leftHTML();
  else v.innerHTML=findHTML();
- hold(view.n==='find'?find.cur:null);cmtPut(cf)}
+ hold(view.n==='find'?find.cur:null)}
 // re-render without losing what someone is typing
 function soft(){const a=document.activeElement,id=a&&a.id,val=a&&a.value;render();const e=id&&document.getElementById(id);if(e){if(val!=null&&'value' in e&&e.type!=='file')e.value=val;e.focus()}}
 setInterval(()=>{if(!document.hidden){whoLine();drawCalls()}},30000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)whoLine()});
-function counts(){const a=$('#allfree');if(a)a.textContent=allFree();
+function counts(){const a=$('#allfree');if(a)a.textContent=allFree();document.querySelectorAll('[data-free]').forEach(e=>e.textContent=free(e.dataset.free));
  if(view.n==='sec'){const id=view.sec,f=$('#sfree');if(f){f.textContent=free(id);$('#sres').textContent=rv(id);$('#smeter').style.width=100*(total(id)-free(id))/(total(id)||1)+'%'}}}
 function whoLine(){const e=$('#who');if(!e)return;const w=lastW,k=w&&key(w.s,w.r,w.i),m=w&&meta[k];
  e.textContent=m&&view.n==='sec'&&view.sec===w.s?`Row ${w.r+1} · seat ${w.i+1}: `+(res.has(k)&&!st[w.s][w.r][w.i]?'reserved by the usher leader':`${st[w.s][w.r][w.i]?'taken':'freed'} by ${who(m.by)} · ${ago(m.at)}`):''}
@@ -1211,7 +1249,7 @@ const lift=()=>{clearTimeout(down);down=setTimeout(()=>{down=0;const l=[...late.
 document.addEventListener('pointerdown',()=>{clearTimeout(down);down=setTimeout(lift,3000)},true);
 ['pointerup','pointercancel'].forEach(t=>document.addEventListener(t,()=>down&&lift(),true));
 const drawRos=()=>calm('ros',()=>{if(view.n==='ses')keep(()=>{$('#ros').innerHTML=rosterHTML()})});
-function refresh(){counts();whoLine();pplSync();calm('map',()=>{if(view.n==='ses')keep(()=>{$('#ov').innerHTML=ovHTML();$('#acts').innerHTML=actsHTML()});else if(view.n==='left')keep(()=>{$('#view').innerHTML=leftHTML()});else if(view.n==='find')soft()})}
+function refresh(){counts();whoLine();pplSync();calm('map',()=>{if(view.n==='ses')keep(()=>{$('#ov').innerHTML=ovHTML();$('#acts').innerHTML=actsHTML();legend()});else if(view.n==='left')keep(()=>{$('#view').innerHTML=leftHTML()});else if(view.n==='find')soft()})}
 function toast(msg,canUndo){$('#tmsg').textContent=msg;$('#tundo').style.display=canUndo?'':'none';const t=$('#toast');t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>{t.classList.remove('on');undo=null},5000)}
 function paint(s,ri,i){const b=document.querySelector(`.seat[data-s="${s}"][data-r="${ri}"][data-i="${i}"]`);if(!b)return;const k=key(s,ri,i),v=st[s][ri][i],R=res.has(k)&&!v;
  b.classList.toggle('t',!!v);b.classList.toggle('rsv',R);const x=spec(k),B=!v&&!R&&x==='b';b.classList.toggle('blkd',B);b.classList.toggle('sp',!!x&&!v&&!R&&!B);x?b.dataset.sp=x:delete b.dataset.sp;b.classList.toggle('o',!!recent[k]);b.classList.toggle('h',hl.has(k));b.classList.toggle('p',!!pend[k]);
@@ -1263,9 +1301,20 @@ function tap(s,r,i){if(!canTap())return;const k=key(s,r,i);
  if(rmode&&hd())return toggleRes(s,r,i);if(smode&&hd())return setSpec(s,r,i);if(blk(k)&&!st[s][r][i])return toast(`Row ${r+1} · seat ${i+1} is blocked. Usher core can change that.`);
  if(fresh(k)){undo=null;return toast(`Row ${r+1} · seat ${i+1} was just ${st[s][r][i]?'taken':'freed'} by another usher`)}
  const prev=st[s][r][i],v=prev?0:1;undo={sid:s,ri:r,list:[{i,v,prev}]};put(s,r,i,v);toast(`Row ${r+1} · seat ${i+1} ${!res.has(k)?v?'taken':'free':(v?'taken, reserved':'reserved again')+(rname[k]?' for '+rname[k]:'')}`,true)}
-function toggleRes(s,r,i){const k=key(s,r,i),on=!res.has(k),sv=sid();if(on&&st[s][r][i])return toast('That seat is taken. Free it before you reserve it.');if(on&&blk(k))return toast('That seat is blocked. Make it an ordinary seat first.');const back=on&&cur.released.has(k);on?res.add(k):res.delete(k);paint(s,r,i);counts();toast(`Row ${r+1} · seat ${i+1} ${on?'reserved':'no longer reserved'}`);
- Store.reserve(sv,s,r,i,on,!!rname[k]).then(()=>back&&unrel(sv,[k])).catch(e=>{if(sv!==sid())return toast(`Row ${r+1} · seat ${i+1} was not ${on?'reserved':'released'} in the last gathering. Open it and check.`);if(st[s]?.[r]?.[i]===undefined)return;raw.r[s+'_'+r+'_'+i]?res.add(k):res.delete(k);paint(s,r,i);counts();fail(e)})}
-function rowMark(s,r){if(!hd()||!canTap())return;if(rmode||smode)return toast(`Turn off ${rmode?'Reserve':'Special seats'} to mark a whole row`);if(st[s][r].some((_,i)=>fresh(key(s,r,i))))return toast(`Another usher is marking row ${r+1}. Try again in a moment.`);const it=slots(byId[s].rows[r]).filter(i=>i>=0&&(st[s][r][i]||!res.has(key(s,r,i))&&!blk(key(s,r,i))));
+function toggleRes(s,r,i){const k=key(s,r,i),on=!res.has(k);if(on&&st[s][r][i])return toast('That seat is taken. Free it before you reserve it.');if(on&&blk(k))return toast('That seat is blocked. Make it an ordinary seat first.');toast(`Row ${r+1} · seat ${i+1} ${on?'reserved':'no longer reserved'}`);saveRes(s,r,[i],on)}
+// reserves or releases seats of one row; seats that fail to save go back
+async function saveRes(s,r,L,on){const sv=sid(),K=i=>key(s,r,i),back=on?L.filter(i=>cur.released.has(K(i))):[],named=L.map(i=>!!rname[K(i)]),show=()=>{L.forEach(i=>paint(s,r,i));counts()};
+ L.forEach(i=>on?res.add(K(i)):res.delete(K(i)));show();
+ const done=await Promise.allSettled(L.map((i,x)=>Store.reserve(sv,s,r,i,on,named[x])));let err=done.find(d=>d.reason)?.reason,bad=L.filter((_,x)=>done[x].reason);
+ const b=back.filter(i=>!bad.includes(i));if(b.length)try{await unrel(sv,b.map(K))}catch(e){err=e;bad=[...bad,...b]}
+ if(!bad.length)return;const w=`Row ${r+1}${L.length>1?'':` · seat ${L[0]+1}`}`;if(sv!==sid())return toast(`${w} was not ${L.length>1?'fully ':''}${on?'reserved':'released'} in the last gathering. Open it and check.`);
+ L=bad.filter(i=>st[s]?.[r]?.[i]!==undefined);if(!L.length)return;L.forEach(i=>raw.r[s+'_'+r+'_'+i]&&!cur.released.has(K(i))?res.add(K(i)):res.delete(K(i)));show();fail(err)}
+// Reserve is on and a row number is held: reserves every free seat of the row, or releases the row when all of them are reserved
+async function rowRes(s,r){const K=i=>key(s,r,i),can=i=>st[s]?.[r]?.[i]===0&&!blk(K(i)),it=slots(byId[s].rows[r]).filter(i=>i>=0&&can(i)),id=sid();if(!it.length)return toast(`Row ${r+1} has no free seats to reserve`);
+ const on=it.some(i=>!res.has(K(i)));let L=it.filter(i=>res.has(K(i))!==on);const n=on?0:L.filter(i=>rname[K(i)]).length;
+ if(n&&(!await ask(`Release row ${r+1}? ${plural(n,'reserved name')} will be deleted.`,'Release')||sid()!==id||!hd()))return;
+ L=L.filter(i=>can(i)&&res.has(K(i))!==on);if(!L.length)return;undo=n?null:{rsv:id,s,r,L,on};toast(`Row ${r+1}: ${plural(L.length,'seat')} ${on?'reserved':'no longer reserved'}`,!n);saveRes(s,r,L,on)}
+function rowMark(s,r){if(!hd()||!canTap())return;if(rmode)return rowRes(s,r);if(smode)return toast('Turn off Special seats to mark a whole row');if(st[s][r].some((_,i)=>fresh(key(s,r,i))))return toast(`Another usher is marking row ${r+1}. Try again in a moment.`);const it=slots(byId[s].rows[r]).filter(i=>i>=0&&(st[s][r][i]||!res.has(key(s,r,i))&&!blk(key(s,r,i))));
  const v=it.some(i=>!st[s][r][i])?1:0,todo=it.filter(i=>st[s][r][i]!==v);if(!todo.length)return;
  undo={sid:s,ri:r,list:todo.map(i=>({i,v,prev:st[s][r][i]}))};toast(`Row ${r+1} ${v?'marked full':'cleared'}`,true);todo.forEach(i=>put(s,r,i,v))}
 
@@ -1283,7 +1332,7 @@ function openSes(id){const s=sessions[id];if(!s)return;at(id);stopSim();sesU.for
  setSec(s);blank();boxShow();
  for(const k in roster)delete roster[k];rosterOff=false;holdsOn=false;callsOn=false;dead=sesDead?1:0;cs=dead?'off':'w';rmode=false;view={n:'ses'};render();scrollTo(0,0);let rd=0;
  const w=(f,n,e)=>{try{sesU.push(f(id,(x,fc)=>{if(sid()===id)n(x,fc)},e))}catch(er){e(er)}};
- const err=e=>{onErr(e);note()};w(Store.watchSeats,(x,f)=>{onSeats(x,f,rd);rd=1},err);w(Store.watchRes,onRes,err);w(Store.watchNames,onNames,()=>{});w(Store.watchHolds,onHolds,()=>{});w(Store.watchCalls,onCalls,()=>{});
+ const err=e=>{onErr(e);note()};w(Store.watchSeats,(x,f)=>{onSeats(x,f,rd);rd=1},err);w(Store.watchRes,onRes,err);w(Store.watchNames,onNames,()=>{});w(Store.watchHolds,onHolds,()=>{});w(Store.watchCalls,onCalls,()=>{});w(Store.watchCallNames,onCallNames,()=>{});
  w(Store.watchRoster,onRoster,()=>{rosterOff=true;drawRos()})}
 function goHome(){at(null);stopSim();undo=null;clearTimeout(tt);$('#toast').classList.remove('on');sesU.forEach(f=>f());sesU=[];cur=null;nw=null;view={n:'home'};render();scrollTo(0,0)}
 async function delSes(id){const s=sessions[id];if(!s||!hd()||!await ask(`Delete "${s.name}" (${fmtDate(s.date)}) for everyone? Its seat marks, reserved names and team are deleted too. This cannot be undone.`,'Delete')||!hd())return;
@@ -1344,8 +1393,8 @@ function elCards(){const L=elList();if(!elsOK)return'<p class="muted">Loading el
  const N=L.map(elState);return `<p class="tot"><b>${N.reduce((a,s)=>a+s.n,0)}</b> people in ${plural(L.length,'elective')}, <b>${N.reduce((a,s)=>a+s.left,0)}</b> places left</p><ul class="els">${L.map((e,i)=>{const s=N[i];return `<li><button class="btn elc${s.cls}" data-act="el" data-id="${esc(e.id)}"><span class="elh"><b>${esc(e.name)}</b><small>${esc(e.room)}</small></span><span class="eln"><b>${s.n}</b> of ${e.max}<small>${elLeft(e,s)}</small></span><span class="meter"><i style="width:${s.pc}%"></i></span></button></li>`}).join('')}</ul>`}
 const elSum=()=>{const L=elList();return L.length?`${plural(L.length,'elective')} · ${L.reduce((a,e)=>a+elState(e).n,0)} people`:'Rooms and occupancy'};
 const MINS=[30,15,10,5,2,0],minT=m=>m?plural(m,'minute')+' left':'Time’s up';
-function elsHTML(){return `<div class="wiz"><h1>Electives</h1><div id="elist">${elCards()}</div>${hd()?`<div class="acts el"><button class="btn pri" data-act="elnew">+ New elective</button><button class="btn" data-act="epl">Floor plans</button>${elList().length?'<button class="btn" data-act="elreset">Set all counts to 0</button>':''}</div>
- <section class="card"><h2>Tell all ushers the time left</h2><p class="muted">Shows at the top of the screen of every usher who has this app open.</p><div class="acts el">${MINS.map(m=>`<button class="btn" data-act="notice" data-m="${m}">${minT(m)}</button>`).join('')}</div></section>`:''}</div>`}
+function elsHTML(){return `<div class="wiz"><h1 class="sr">Electives</h1><div id="elist">${elCards()}</div>${hd()?`<div class="acts el even"><button class="btn pri" data-act="elnew">+ New elective</button><button class="btn" data-act="epl">Floor plans</button>${elList().length?'<button class="btn" data-act="elreset">Set all counts to 0</button>':''}</div>
+ <section class="card"><h2>Tell all ushers the time left</h2><p class="muted">Shows at the top of the screen of every usher who has this app open.</p><div class="acts el mins">${MINS.map(m=>`<button class="btn" data-act="notice" data-m="${m}">${minT(m)}</button>`).join('')}</div></section>`:''}</div>`}
 function elHTML(){const e=els[view.id],s=elState(e),p=plans[e.plan];
  return `<div class="wiz elv"><h1>${esc(e.name)}</h1><p class="muted">${esc(e.room)}</p><div class="step" id="elstep"><button class="btn" data-act="elm" aria-label="One person fewer">−</button><output id="eln" aria-live="polite"></output><button class="btn" data-act="elp" aria-label="One person more">+</button></div>
  <p class="elof"><span id="elof"></span></p><div class="meter"><i id="elmt"></i></div><p class="muted" id="elw" role="status"></p>
@@ -1359,7 +1408,7 @@ function onEls(ch,fc){if(!fc||ch.length)elsOK=true;for(const id in mine)if(!els[
  if(ELV.includes(view.n)&&view.id&&view.n!=='pln'&&!els[view.id]){ed=null;view={n:'els'};render();toast('That elective was deleted')}else if(view.n==='el')calm('elv',soft);else if(view.n==='els'&&ch.length)calm('elv',soft);else elLive()}
 function eedHTML(){return `<div class="wiz"><h1>${ed.id?'Edit elective':'New elective'}</h1><form data-form="elective" class="card"><div class="fgrid"><label class="f">Elective name<input id="in-en" name="name" maxlength="60" required autocomplete="off" value="${esc(ed.name)}"></label><label class="f">Room<input id="in-er" name="room" maxlength="60" required autocomplete="off" value="${esc(ed.room)}"></label></div>
  <div class="f maxl" role="group" aria-label="Maximum people"><span class="muted">Maximum people</span><div class="maxs"><button type="button" class="btn" data-act="emax" data-d="-5" aria-label="5 fewer">−5</button><button type="button" class="btn" data-act="emax" data-d="-1" aria-label="1 fewer">−</button><input id="in-em" name="max" type="number" inputmode="numeric" min="1" max="9999" required aria-label="Maximum people" value="${esc(ed.max)}"><button type="button" class="btn" data-act="emax" data-d="1" aria-label="1 more">+</button><button type="button" class="btn" data-act="emax" data-d="5" aria-label="5 more">+5</button></div></div>
- <div class="wfoot"><div class="acts el"><button type="button" class="btn" data-act="elback">Cancel</button>${ed.id?'<button type="button" class="btn danger" data-act="eldel">Delete</button>':''}</div><button class="btn pri"${ed.busy?' disabled':''}>${ed.busy?'Saving…':'Save'}</button></div></form></div>`}
+ <div class="wfoot">${ed.id?'<button type="button" class="btn danger" data-act="eldel">Delete</button>':''}<div class="fend"><button type="button" class="btn" data-act="elback">Cancel</button><button class="btn pri"${ed.busy?' disabled':''}>${ed.busy?'Saving…':'Save'}</button></div></div></form></div>`}
 const elFail=e=>{if(ed)ed.busy=false;wfail(e);if(ed)soft()};
 async function elSave(f){const n=ed;if(!n||n.busy||!hd())return;const o={name:txt(f.name.value),room:txt(f.room.value),max:clamp(Math.round(+f.max.value)||0,0,9999)};Object.assign(n,o);if(!o.name||!o.room||!o.max)return toast('Give the elective a name, a room and a maximum.');
  n.busy=true;soft();const id=n.id||n.nid;try{if(n.id)await Store.upd('electives/'+id,o);else await Store.put('electives/'+id,{...o,gen:0,plan:'',route:'',by:me,createdAt:Date.now()});els[id]={...(els[id]||cleanEl({createdAt:Date.now()},id)),...o};if(ed!==n)return;ed=null;view=n.id?{n:'el',id}:{n:'els'};render();scrollTo(0,0);toast('Elective saved')}catch(e){elFail(e)}}
@@ -1422,7 +1471,7 @@ async function planAdd(file){if(!hd()||ed&&ed.busy)return;const n=ed={busy:true}
 function plnOpen(id){const p=plans[id];if(!p||!hd())return;ed={id,name:p.name,sname:p.sname==='the start'?'':p.sname,start:p.start};view={n:'pln',id};render();scrollTo(0,0)}
 function plnHTML(){const p=plans[view.id];return `<div class="wiz"><h1>Floor plan</h1><form data-form="plan"><div class="fgrid"><label class="f">Name of this plan<input id="in-pn" name="name" maxlength="60" required autocomplete="off" value="${esc(ed.name)}"></label><label class="f">Where people start<input id="in-ps" name="sname" maxlength="60" required autocomplete="off" placeholder="Main hall doors" value="${esc(ed.sname)}"></label></div>
  <p class="${ed.start?'muted':'warn'}">${ed.start?'The dot is the starting point. Tap the plan to move it.':'Tap the plan where people start walking.'}</p>${planPic(p,ed.start?[ed.start]:[],[],true)}
- <div class="wfoot"><div class="acts el"><button type="button" class="btn" data-act="epl">Cancel</button><button type="button" class="btn danger" data-act="plndel">Delete plan</button></div><button class="btn pri"${ed.busy?' disabled':''}>${ed.busy?'Saving…':'Save plan'}</button></div></form></div>`}
+ <div class="wfoot"><button type="button" class="btn danger" data-act="plndel">Delete plan</button><div class="fend"><button type="button" class="btn" data-act="epl">Cancel</button><button class="btn pri"${ed.busy?' disabled':''}>${ed.busy?'Saving…':'Save plan'}</button></div></div></form></div>`}
 async function plnSave(f){const n=ed,p=plans[n&&n.id];if(!p||n.busy||!hd())return;Object.assign(n,{name:txt(f.name.value),sname:txt(f.sname.value)});if(!n.start)return toast('Tap the plan where people start walking');if(!n.name||!n.sname)return toast('Give the plan a name and say where people start');
  const moved=!p.start||ptsStr([p.start])!==ptsStr([n.start]),o={name:n.name,sname:n.sname,start:ptsStr([n.start])};n.busy=true;soft();
  try{await Store.upd('plans/'+n.id,o);const q=plans[n.id]={...p,...o,start:n.start},E=moved?elList().filter(e=>e.plan===n.id&&e.route.length>1):[];
@@ -1436,7 +1485,7 @@ function ediHTML(){const e=els[ed.id],p=plans[ed.plan],to=e.room||e.name,ok=ed.p
  return `<div class="wiz"><h1>Directions to ${esc(to)}</h1>${L.length>1?`<div class="acts el">${L.map(x=>`<button class="btn${x.id===p.id?' on':''}" data-act="ediplan" data-id="${esc(x.id)}" aria-pressed="${x.id===p.id}">${esc(x.name)}</button>`).join('')}</div>`:''}
  <p>${ed.hand?'Tap each corner of the way in order, and the room last.':ok?'Check that the glowing way is right. Tap again to move the room.':`Tap ${esc(to)} on the plan. The app finds the way from ${esc(p.sname)}.`}</p>${planPic(p,ok?ed.pts:[p.start],s,true)}
  <div class="acts el"><button class="btn" data-act="edihand">${ed.hand?'Let the app find the way':'Draw the way by hand'}</button>${ed.hand&&ok?'<button class="btn" data-act="ediundo">Undo last corner</button>':''}</div>${ok?`<ol class="dirs">${s.map(x=>`<li>${esc(x.t)}</li>`).join('')}</ol>`:''}
- <div class="wfoot"><div class="acts el"><button class="btn" data-act="elback">Cancel</button>${e.route.length>1?'<button class="btn danger" data-act="edidel">Remove directions</button>':''}</div><button class="btn pri" data-act="edisave"${!ok||ed.busy?' disabled':''}>${ed.busy?'Saving…':'Save directions'}</button></div></div>`}
+ <div class="wfoot">${e.route.length>1?'<button class="btn danger" data-act="edidel">Remove directions</button>':''}<div class="fend"><button class="btn" data-act="elback">Cancel</button><button class="btn pri" data-act="edisave"${!ok||ed.busy?' disabled':''}>${ed.busy?'Saving…':'Save directions'}</button></div></div></div>`}
 function planTap(e,el){if(!ed||ed.busy)return;const q=el.getBoundingClientRect(),pt=[clamp((e.clientX-q.left)/q.width*1000,0,1000),clamp((e.clientY-q.top)/q.height*1000,0,1000)].map(Math.round);
  if(view.n==='pln'){const f=document.querySelector('form[data-form=plan]');ed.name=f.name.value;ed.sname=f.sname.value;ed.start=pt}else if(ed.hand)ed.pts=[...(ed.pts.length?ed.pts:[plans[ed.plan].start]),pt].slice(0,60);
  else{const r=autoRoute(plans[ed.plan],pt);if(r.length<2)return toast('That is the starting point. Tap the room.');ed.pts=r}render()}
@@ -1533,7 +1582,7 @@ document.addEventListener('click',async e=>{if(e.target.tagName==='DIALOG'){cons
   case 'wback':{const n=nw;if(n.step===2&&n.orig!==layKey(n)&&!await ask('Go back to the start? Your changes to the rows will be lost.','Go back')||nw!==n)break}nw.step--;nw.msg='';render();scrollTo(0,0);break;
   case 'wnext':nw.step=3;nw.msg='';if(!nw.lname)nw.lname=nw.from==='photo'?'Hall from photo':'New layout';render();scrollTo(0,0);break;
   case 'wdel':{const w=walls[d.id];if(w&&(hd()||w.by===me)&&await ask('Remove this wallpaper for everyone?'))Store.delWall(w).then(()=>toast('Wallpaper removed'),wfail);break}
-  case 'open':view={n:'sec',sec:d.sec};rmode=false;smode='';render();scrollTo(0,0);$('.seat.h')?.scrollIntoView({block:'center',inline:'center'});
+  case 'open':{const sw=!!a.closest('#sw');view={n:'sec',sec:d.sec};rmode=false;smode='';render();scrollTo(0,0);if(sw)$('#sw .btn')?.focus({preventScroll:true})}$('.seat.h')?.scrollIntoView({block:'center',inline:'center'});
    if(!meName&&!skipWho&&!namesOff&&lists.all.length){skipWho=true;chooseMe('Who are you?',true)}break;
   case 'left':view={n:'left'};render();scrollTo(0,0);break;
   case 'release':release();break;
@@ -1543,16 +1592,17 @@ document.addEventListener('click',async e=>{if(e.target.tagName==='DIALOG'){cons
   case 'callsend':sendCall(d.k);break;
   case 'callx':closeDlg($('#calld'),null);break;
   case 'callgo':{const c=calls[d.id];if(c&&canTap())Store.setCall(sid(),d.id,{by:c.by,at:c.t,pos:c.pos,go:me}).catch(callFail);break}
-  case 'calldone':if(canTap())Store.setCall(sid(),d.id,null).catch(callFail);break;
-  case 'spmode':if(hd()){smode=smode?'':'w';if(smode)rmode=false;bar();keep(()=>{$('#stools').innerHTML=stoolsHTML()})}break;
+  case 'calldone':if(canTap()){Store.setCall(sid(),d.id,null).catch(callFail);Store.setCallName(sid(),d.id,null)}break;
+  case 'spmode':if(hd()){smode=smode?'':'w';if(smode)rmode=false;bar();legend();keep(()=>{$('#stools').innerHTML=stoolsHTML()})}break;
   case 'sptype':smode=d.t;keep(()=>{$('#stools').innerHTML=stoolsHTML()});break;
   case 'ffl':find.fl=d.t;find.k=0;find.cur=null;find.gone=false;render();break;
   case 'need':find.need=d.t;find.k=0;find.cur=null;find.gone=false;render();break;
+  case 'fold':unfold.has(d.g)?unfold.delete(d.g):unfold.add(d.g);drawRos();break;
   case 'back':view={n:'ses'};rmode=false;smode='';render();scrollTo(0,0);break;
   case 'find':view={n:'find'};find.k=0;find.cur=null;find.gone=false;render();break;
   case 'seat':tap(d.s,+d.r,+d.i);break;
-  case 'rsvmode':rmode=!rmode;bar();if(smode){smode='';keep(()=>{$('#stools').innerHTML=stoolsHTML()})}break;
-  case 'undo':if(undo){const u=undo;undo=null;if(u.rel){if(u.rel===sid())unrelease();break}let n=0;
+  case 'rsvmode':rmode=!rmode;bar();if(rmode)toast('Tap seats to reserve them, or hold a row number for the whole row');if(smode){smode='';keep(()=>{$('#stools').innerHTML=stoolsHTML()})}legend();break;
+  case 'undo':if(undo){const u=undo;undo=null;if(u.rel){if(u.rel===sid())unrelease();break}if(u.rsv){const L=u.L.filter(i=>st[u.s]?.[u.r]?.[i]===0&&res.has(key(u.s,u.r,i))===u.on);if(u.rsv!==sid()||!hd()||!L.length)break;toast(L.length===u.L.length?'Undone':'Partly undone: some of those seats changed since');saveRes(u.s,u.r,L,!u.on);break}let n=0;
    if(canTap())for(const {i,v,prev} of u.list){const k=key(u.sid,u.ri,i);if(st[u.sid][u.ri]?.[i]===v&&meta[k]&&meta[k].by===me){put(u.sid,u.ri,i,prev);n++}}
    toast(n===u.list.length?'Undone':n?'Partly undone: someone changed some of those seats':'Can’t undo: someone changed that seat since')}break;
   case 'inc':find.n=Math.min(8,find.n+1);find.k=0;find.cur=null;find.gone=false;render();break;
@@ -1593,9 +1643,9 @@ document.addEventListener('change',async e=>{const t=e.target,f=t.files&&t.files
  else if(t.dataset.in==='people')pplFile(f);
  else if(t.dataset.in==='wall'){toast('Uploading wallpaper…');try{await Store.addWall(await shrink(f));toast('Wallpaper added')}catch(er){wfail(er)}t.value=''}});
 document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.classList&&e.target.classList.contains('blk')){e.preventDefault();e.target.dispatchEvent(new MouseEvent('click',{bubbles:true}))}});
-/* press-and-hold a row number (800 ms) marks or clears the row */
-let hb,ht;const holdEnd=()=>{clearTimeout(ht);if(hb){hb.classList.remove('hon');hb=null}};
-document.addEventListener('pointerdown',e=>{const a=e.target.closest('.hold');if(!a)return;holdEnd();hb=a;a.classList.add('hon');
+/* press-and-hold a row number (800 ms) marks or clears the row, or reserves it while Reserve is on */
+let hb,ht;const holdEnd=()=>{clearTimeout(ht);$('#ring').classList.remove('go');if(hb){hb.classList.remove('hon');hb=null}};
+document.addEventListener('pointerdown',e=>{const a=e.target.closest('.hold');if(!a)return;holdEnd();hb=a;a.classList.add('hon');const q=a.getBoundingClientRect(),g=$('#ring');g.style.left=q.left+q.width/2+'px';g.style.top=q.top+q.height/2+'px';g.classList.add('go');
  ht=setTimeout(()=>{const d=a.dataset;holdEnd();rowMark(d.s,+d.r)},+a.dataset.ms)});
 ['pointerup','pointercancel','pointerleave'].forEach(t=>document.addEventListener(t,e=>{if(hb&&(t!=='pointerleave'||e.target===hb))holdEnd()},true));
 const seatAt=e=>e.target.closest&&e.target.closest('.seat');
@@ -1617,7 +1667,6 @@ function sim(){const b=$('#simbtn');if(simT){stopSim();b.textContent='Simulate o
 /* ---------- boot: home now, demo if the db is absent or silent for 10 s ---------- */
 render();
 bt=setTimeout(toDemo,10000);
-Store.comment(cmtB,cmtSet).then(c=>{cmtC=c}).catch(()=>{});
 (async()=>{const r=await Store.init();if(!r)return toDemo();if(mode==='demo')return;mode='live';
  me=Store.me();boxLoad();elLoad();head=r.head;ro=r.write===false;startHome();render()})().catch(()=>toDemo());
 </script>

@@ -61,11 +61,6 @@ function stub({ role, uid }) {
     assets: role === 'viewer' ? null : { upload: async () => { const id = 'asset' + Math.random().toString(36).slice(2); return { id, url: '/_blob/' + id }; }, delete: async () => {} },
     sample: { limits: async () => ({ images: 5 }), json: async (prompt, o) => { (window.__asked ||= []).push({ prompt, images: o?.images?.length || 0 }); return window.__sample(); } },
   };
-  api.ui = { comment: async ({ at, change }) => {
-    const c = window.__cmt = { at, change, s: { label: 'Comment', open: false, mode: false, list: false, covers: false, count: 0 }, set: async x => { c.s = { ...c.s, ...x }; change(c.s); }, release() {} };
-    if (role !== 'viewer') change(c.s); else change(null);
-    return c;
-  } };
   if (role === 'leader') api.mcp = { callTool: async (server, tool, input) => ({ payload: await window.__sheet(server, tool, input) }) };
   window.claude = { use: async n => api[n] ?? null };
 }
@@ -81,7 +76,7 @@ const defaults = () => ({
 const LAY = { L: '4,4', C: '5,2+2', R: '4,4' };
 const SES = { 'sessions/s1': { name: 'Test Sunday', date: '2027-01-03', ...LAY, createdAt: 1, by: 'x' } };
 
-const hidden = (role, path) => role === 'viewer' && /^(lists|rosters|resnames)\b/.test(path) || role !== 'leader' && /^settings\b/.test(path);
+const hidden = (role, path) => role === 'viewer' && /^(lists|rosters|resnames|callnames)\b/.test(path) || role !== 'leader' && /^settings\b/.test(path);
 class World {
   constructor(seed = {}) {
     this.data = new Map(Object.entries({ ...defaults(), ...seed }));
@@ -104,7 +99,7 @@ class World {
     if (page.delay) await sleep(page.delay);
     const f = this.fails.find(f => f.times > 0 && path.startsWith(f.prefix));
     if (f) { f.times--; return { err: f.code }; }
-    const allowed = role === 'leader' ? !path.startsWith('data/') || mine : role === 'usher' && (/^(seats|wallpapers|elcounts)\//.test(path) || mine);
+    const allowed = role === 'leader' ? !path.startsWith('data/') || mine : role === 'usher' && (/^(seats|wallpapers|elcounts|callnames)\//.test(path) || mine);
     if (!allowed) return { err: 'invalid_argument' };
     const old = this.get(path);
     const next = op === 'delete' ? null : op === 'update' ? { ...old, ...data } : data;
@@ -504,11 +499,12 @@ test('seats left by row: free, together, full; the aisle splits a row; updates l
 test('call for help: everyone sees it, one usher goes, done clears it; old and odd calls are ignored; no names stored', () => w$({ ...SES, 'seats/s1/c/run_R': { by: 'x', at: Date.now() - 36e5, pos: '', go: '' }, 'seats/s1/c/evil': { by: EVIL, at: Date.now() }, 'seats/s1/c/full_R': { by: 'x', at: Date.now() - 6e4, pos: '__proto__', go: 7 } }, async w => {
   const p = await w.open('usher'), o = await w.open('leader'), v = await w.open('viewer'); for (const x of [p, o, v]) await openSes(x);
   await p.waitForSelector('.call'); assert.equal(await count(p, '.call'), 1); assert.match(await p.textContent('.call'), /Right is full/); await v.waitForSelector('.call'); assert.equal(await count(v, '.call'), 1); assert.equal(await count(v, '[data-act=call],[data-act=calldone]'), 0);
+  assert.equal(await count(p, '[data-act=call]'), 0, 'no button on the overview'); await openSec(p, 'L'); await skipWho(p);
   await act(p, 'call'); await act(p, 'callat', '[data-k="C"]'); await act(p, 'callsend', '[data-k="run"]');
   await o.waitForFunction(() => /Runner needed: Centre/.test(document.querySelector('#calls').textContent)); await toastIs(o, 'Runner needed: Centre');
   assert.deepEqual({ ...w.get('seats/s1/c/run_C'), at: 0 }, { by: p.who.uid, at: 0, pos: '', go: '' });
   await act(o, 'callgo'); await toastIs(p, 'is on the way'); await p.waitForFunction(() => /is going/.test(document.querySelector('#calls').textContent));
-  await act(p, 'call'); await act(p, 'callsend', '[data-k="run"]'); await toastIs(p, 'Already called');
+  await act(p, 'call'); await act(p, 'callat', '[data-k="C"]'); await act(p, 'callsend', '[data-k="run"]'); await toastIs(p, 'Already called');
   await act(p, 'calldone', '[data-id="run_C"]'); await until(() => !w.get('seats/s1/c/run_C'), 'cleared'); await until(async () => await count(o, '.call') === 1, 'gone for all');
   w.fails = [{ prefix: 'seats/s1/c', code: 'unavailable', times: 9 }]; await act(p, 'call'); await act(p, 'callsend', '[data-k="full"]'); await toastIs(p, 'Not sent');
 }));
@@ -550,8 +546,8 @@ test('second floor: find seats fills the first floor first and can search one fl
   await act(p, 'ffl', '[data-t="2"]'); assert.match(await p.textContent('.result'), /Gallery · Centre/); await act(p, 'show'); assert.equal(await count(p, '.flr[data-up="1"] .s-hl'), 3); assert.equal(await count(p, '.flr[data-up="0"] .s-hl'), 0);
   const c = await p.evaluate(() => cands(1).map(m => m.id)); assert.ok(c.lastIndexOf('L') < c.indexOf('C2'));
   await act(p, 'left'); assert.equal(await count(p, '.left'), 2); assert.equal(await p.locator('.left').nth(1).locator('tbody td').count(), 4); await act(p, 'back');
-  await act(p, 'call'); await act(p, 'callat', '[data-k="C2"]'); await act(p, 'callsend', '[data-k="run"]'); await o.waitForFunction(() => /Runner needed: Gallery · Centre/.test(document.querySelector('#calls').textContent));
-  await openSec(p, 'C2'); await skipWho(p); p.noWifi = true; await p.click(seat('C2', 1, 0)); await until(async () => await boxed(p) === 1, 'kept'); await p.reload(); await p.waitForSelector('#ov svg'); p.noWifi = false; await online(p); await until(() => w.get('seats/s1/s/C2_1_0')?.st === 1, 'sent');
+  await openSec(p, 'C2'); await skipWho(p); await act(p, 'call'); await act(p, 'callsend', '[data-k="run"]'); await o.waitForFunction(() => /Runner needed: Gallery · Centre/.test(document.querySelector('#calls').textContent));
+  p.noWifi = true; await p.click(seat('C2', 1, 0)); await until(async () => await boxed(p) === 1, 'kept'); await p.reload(); await p.waitForSelector('#ov svg'); p.noWifi = false; await online(p); await until(() => w.get('seats/s1/s/C2_1_0')?.st === 1, 'sent');
 }));
 
 test('second floor: saved layouts, new sessions, special seats, release and People Work', () => w$({ ...TWO, ...RSV('L2', 0, 0, 'Test Guest') }, async w => {
@@ -1009,39 +1005,21 @@ for (const size of [[375, 812], [820, 1180], [1440, 900]]) for (const role of ['
       await act(p, 'people'); await look('people work'); await upload(p, 'x.csv', 'Name,Section,Row,Seats\nTest Extraordinarily Long Fake Name Number One,C,2,1-2\nTest Bravo,,,'); await p.waitForSelector('.prow'); await look('people review'); await act(p, 'pplx');
       await act(p, 'settings'); await act(p, 'chpw'); await look('change password'); await act(p, 'pwdx'); await act(p, 'unset');
     }
-    await p.click('.ph[data-k="F1"]'); await look('position dialog'); await act(p, 'pclose');
+    if (p.viewportSize().width <= 600) await act(p, 'fold', '[data-g="Foyer and entrance"]'); await p.waitForSelector('.ph[data-k="F1"]'); await look('team unfolded'); await p.click('.ph[data-k="F1"]'); await look('position dialog'); await act(p, 'pclose');
     { const back = await p.evaluate(() => { els.t1 = cleanEl({ name: 'Test elective with an extraordinarily long fake name', room: 'A long room name on the second floor', max: 9999 }, 't1'); elsOK = ecOK = true; return cur.id; }); for (const [v, n] of [['els', 'electives'], ['el', 'elective'], ...(role === 'leader' ? [['epl', 'plans']] : [])]) { await p.evaluate(v => { view = { n: v, id: 't1' }; render(); }, v); await look(n); }
       if (role === 'leader') { await act(p, 'els'); await act(p, 'elnew'); await look('new elective'); } await p.evaluate(() => { notice = { min: 10, at: 1, by: 'x', end: Date.now() + 6e5 }; ed = null; view = { n: 'ses' }; render(); }); await look('time notice'); await act(p, 'notok'); await p.waitForSelector('#ov svg'); assert.equal(back, 's1'); }
     await openSec(p, 'R');
     if (await count(p, '#pick[open]')) { await look('picker'); await act(p, 'pskip'); }
     await look('section');
     await p.click(seat('R', 0, 0)); await look('section with toast');
+    if (await count(p, '[data-act=call]')) { await act(p, 'call'); await look('call dialog'); await act(p, 'callsend', '[data-k="run"]'); await p.waitForSelector('.call'); await look('call shown'); }
     await act(p, 'back');
     if (role === 'leader') { await act(p, 'editlay'); await act(p, 'add2'); await look('add floor'); await p.click('form[data-form=floor2] .pri'); await look('two-floor editor'); await p.click('form[data-form=lay] .pri'); await p.waitForSelector('.flr'); await look('two floors'); }
     await act(p, 'left'); await look('seats left'); await act(p, 'back');
-    if (await count(p, '[data-act=call]')) { await act(p, 'call'); await look('call dialog'); await act(p, 'callsend', '[data-k="run"]'); await p.waitForSelector('.call'); await look('call shown'); }
     await act(p, 'find'); await look('find');
     assert.equal(bad.length, 0, '\n    ' + bad.join('\n    '));
   }));
 }
-
-test("Claude's Comment button: on every page, survives redraws, gone when not offered", () => w$(SES, async w => {
-  const p = await w.open('leader'), u = await w.open('usher'), v = await w.open('viewer');
-  const one = async (pg, where) => assert.equal(await pg.locator('.cmt:visible').count(), 1, 'one Comment button on ' + where);
-  await p.waitForSelector('.hin .hrow .cmt'); await one(p, 'home');
-  await p.click('.cmt'); await has(p, '.cmt', 'on');
-  assert.equal(await p.evaluate(() => __cmt.s.open && __cmt.at === document.querySelector('.cmt')), true, 'opens Claude\'s comment mode');
-  await p.evaluate(() => { render(); bar(); });
-  assert.equal(await p.evaluate(() => document.activeElement.className.includes('cmt')), true, 'keeps focus after a redraw'); await one(p, 'home redrawn');
-  await p.click('.cmt'); await has(p, '.cmt', '!on');
-  await act(p, 'settings'); await one(p, 'settings'); await act(p, 'unset').catch(() => act(p, 'home'));
-  for (const pg of [p, u]) {
-    await openSes(pg); await one(pg, 'session'); await openSec(pg); if (pg === u) await skipWho(pg); await one(pg, 'section');
-    await pg.click(seat('L', 0, 0)); await one(pg, 'section after a mark');
-  }
-  await p.evaluate(() => __cmt.change(null)); assert.equal(await count(p, '.cmt'), 0, 'gone when not offered');
-  await v.waitForSelector('.sitem'); assert.equal(await count(v, '.cmt'), 0, 'not shown to a visitor Claude does not offer it to');
-}));
 
 test('start: a font server that never answers does not hold the page, and setup calls go out together', () => w$(SES, async w => {
   const p = await w.open('usher');
@@ -1050,13 +1028,86 @@ test('start: a font server that never answers does not hold the page, and setup 
     const use = window.claude.use, gate = n => { let go, k = 0; const all = new Promise(r => go = r); return () => { if (++k === n) go(); return all; }; };
     const uses = gate(4), who = gate(3);
     window.claude.use = async n => {
-      if (n === 'ui') return use(n);
       await uses(); const a = await use(n); if (n !== 'user') return a;
       return { ...a, ...Object.fromEntries(['id', 'canEdit', 'can'].map(m => [m, async (...x) => { await who(); return a[m](...x); }])) };
     };
   });
   await p.reload({ waitUntil: 'commit' });
   await p.waitForSelector('[data-act=ses]'); assert.equal(await p.locator('#banner').isVisible(), false, 'live, not demo');
+}));
+
+test('a new screen eases in, a live update of it never moves; phone back button keeps its words', () => w$(SES, async w => {
+  const p = await w.open('usher', { size: [390, 844] }), moving = () => p.evaluate(() => document.querySelector('#view').getAnimations().length);
+  await openSes(p); assert.equal(await moving(), 1, 'eases in');
+  await until(async () => !await moving(), 'settles');
+  await p.evaluate(() => { window.__n = 0; const v = document.querySelector('#view'), a = v.animate; v.animate = function (...x) { window.__n++; return a.apply(this, x); }; });
+  const other = await w.open('usher'); await openSes(other); await openSec(other); await skipWho(other); await other.click(seat('L', 0, 0));
+  await p.waitForFunction(() => document.querySelector('.s-taken')); await p.evaluate(() => render());
+  assert.equal(await p.evaluate(() => window.__n), 0, 'live update stays still');
+  assert.equal(await p.getByRole('button', { name: 'Exit to home' }).count(), 1);
+  await p.emulateMedia({ reducedMotion: 'reduce' }); await act(p, 'home'); assert.equal(await moving(), 0, 'reduced motion');
+}));
+
+test('each page title shows once: in the header, or in the page', () => w$({ ...SES, ...EL }, async w => {
+  const p = await w.open('leader');
+  const once = (title, at) => p.waitForFunction(([t, at]) => { // visible places whose own text is the title
+    const seen = [...document.querySelectorAll('#bar b,#bar .t>span,#view h1')].filter(e => e.textContent.trim() === t && e.getBoundingClientRect().height > 5);
+    return seen.length === 1 && !!seen[0].closest(at); }, [title, at]);
+  await act(p, 'settings'); await once('Settings', '#bar');
+  await p.click('[data-act=team]:not([data-k])'); await once('All ushers', '#bar'); await act(p, 'unteam');
+  await p.click('[data-act=team][data-k=leader]'); await once(await p.textContent('#view h1'), '#bar'); await act(p, 'unteam'); await act(p, 'home');
+  await act(p, 'els'); await once('Electives', '#bar'); await act(p, 'el', '[data-id=e1]'); await once('Test Prayer', '#view'); await act(p, 'els'); await act(p, 'home');
+  await act(p, 'new'); await once('New session', '#bar'); await act(p, 'home', '.bk'); await openSes(p); await act(p, 'editlay'); await once('Edit layout', '#bar');
+}));
+
+test('a call shows who called and lights their aisle position; the name stays out of public data', () => w$({ ...SES, 'rosters/s1/p/UL': { names: ['Test Alpha'] }, 'rosters/s1/p/A2': { names: ['Test Bravo', 'Test Alpha'] }, 'data/users/u-cal1/me': { name: 'Test Alpha' } }, async w => {
+  const p = await w.open('usher', { label: 'cal' }), o = await w.open('leader'), v = await w.open('viewer'); for (const x of [p, o, v]) await openSes(x);
+  assert.equal(await count(o, '.cp,.pcard.hot'), 0);
+  await openSec(p, 'L'); await act(p, 'call'); await act(p, 'callsend', '[data-k="run"]');
+  await o.waitForFunction(() => document.querySelector('.call b')?.textContent === 'Test Alpha');
+  assert.match(await o.textContent('.call'), /A2.*Runner needed: Left/); await o.waitForSelector('.cp'); assert.equal(await o.textContent('.cp text'), 'A2'); // the aisle, not the leader role
+  assert.match(await o.textContent('.pcard.hot'), /A2.*Called for help/s); assert.equal(await count(o, '.pcard.hot'), 1);
+  assert.equal(await p.textContent('.call b'), 'You');
+  await v.waitForSelector('.call'); assert.ok(!(await v.textContent('body')).includes('Test Alpha'), 'visitors never see the name');
+  assert.ok(!JSON.stringify([...w.data].filter(([k]) => k.startsWith('seats/'))).includes('Alpha'), 'not in public data');
+  await act(o, 'calldone'); await until(() => !w.paths('callnames/').length && !w.get('seats/s1/c/run_L'), 'both cleared');
+  await o.waitForFunction(() => !document.querySelector('.cp,.pcard.hot,.call'));
+}));
+
+test('Reserve on: holding a row number reserves the row, again releases it; taken and blocked seats stay; names ask first', () => w$({ ...SES, 'sessions/s1': { ...SES['sessions/s1'], spec: 'L_0_3:b', released: 'L_0_2' }, 'seats/s1/s/L_0_0': { sec: 'L', r: 0, i: 0, st: 1, by: 'x', at: 1 }, ...RSV('L', 0, 2), ...RSV('L', 1, 0, 'Test Guest') }, async w => {
+  const p = await w.open('leader'); await openSes(p); await openSec(p); await skipWho(p).catch(() => {}); await has(p, seat('L', 0, 0), 't');
+  const hold = async r => { await p.locator(`.rl.hold[data-r="${r}"]`).first().hover(); await p.mouse.down(); await sleep(950); await p.mouse.up(); }, R = i => !!w.get(`reservations/s1/s/L_${i}`);
+  await act(p, 'rsvmode'); await hold(0); await until(() => R('0_1') && R('0_2') && w.get('sessions/s1').released === '', 'row reserved, a released seat too');
+  assert.ok(!R('0_0') && !R('0_3')); assert.equal(w.get('seats/s1/s/L_0_0').st, 1); assert.equal(w.get('seats/s1/s/L_0_1'), undefined, 'reserved, not taken');
+  await toastIs(p, 'Row 1: 2 seats reserved'); await p.click('#tundo'); await until(() => !R('0_1') && !R('0_2'), 'undone');
+  await hold(0); await until(() => R('0_1') && R('0_2'), 'again'); await hold(0); await until(() => !R('0_1') && !R('0_2'), 'released');
+  await hold(1); await until(() => ['1_0', '1_1', '1_2', '1_3'].every(R), 'second row'); assert.ok(w.get('resnames/s1/s/L_1_0'), 'the guest keeps the seat');
+  await hold(1); await p.waitForSelector('#ask[open]'); assert.match(await p.textContent('#askm'), /1 reserved name will/); await act(p, 'ano'); assert.ok(R('1_0'));
+  await hold(1); await act(p, 'ayes'); await until(() => !R('1_0') && !w.get('resnames/s1/s/L_1_0'), 'released with the name');
+  w.fails.push({ prefix: 'reservations/s1/s/L_0_1', code: 'invalid_argument', times: 9 }); await hold(0); await until(() => R('0_2'), 'rest saved'); await has(p, seat('L', 0, 1), '!rsv'); await has(p, seat('L', 0, 2), 'rsv');
+}));
+
+test('colour key shows only what is in use; the switcher names only the other sections; the fill bar follows the marks', () => w$({ ...SES }, async w => {
+  const p = await w.open('leader', { size: [390, 844] }), key = () => p.evaluate(() => [...document.querySelectorAll('#legend span')].filter(e => e.offsetWidth).map(e => e.textContent).join());
+  await openSes(p); assert.equal(await key(), 'Free,Taken'); await p.waitForSelector('.fb'); assert.equal(await count(p, '.fb'), 3); assert.equal(await count(p, '.ff'), 0); assert.equal(await count(p, '#sw .btn'), 0);
+  w.op(p, 'set', 'reservations/s1/s/R_0_0', { sec: 'R', r: 0, i: 0, by: 'x', at: 1 }); await until(async () => await key() === 'Free,Taken,Reserved', 'reserved joins');
+  await openSec(p, 'C'); await skipWho(p).catch(() => {}); assert.equal(await key(), 'Free,Taken,Sending,Changed by another usher');
+  await act(p, 'rsvmode'); assert.match(await key(), /Reserved$/); await act(p, 'spmode'); assert.match(await key(), /Wheelchair.*Blocked/); await act(p, 'spmode');
+  assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll('#sw .btn')].map(b => b.dataset.sec)), ['L', 'R']);
+  const n = await p.textContent('#sw [data-free=L]');
+  w.op(p, 'set', 'seats/s1/s/L_0_1', { sec: 'L', r: 0, i: 1, st: 1, by: 'x', at: Date.now() }); await until(async () => +await p.textContent('#sw [data-free=L]') < +n, 'count is live');
+  await act(p, 'open', '[data-sec="L"]'); await p.waitForSelector(seat('L', 0, 0)); assert.equal(await p.textContent('#bar .t b'), 'Left'); assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll('#sw .btn')].map(b => b.dataset.sec)), ['C', 'R']);
+  await act(p, 'back'); await p.waitForSelector('.ff'); assert.equal(await p.locator('#sw').isVisible(), false);
+}));
+
+test('phone: empty positions fold away and open; a caller is never folded; the hold ring shows only while holding', () => w$({ ...SES, 'rosters/s1/p/A1': { names: ['Test Alpha'] } }, async w => {
+  const p = await w.open('leader', { size: [390, 844] }), g = await w.open('leader', { size: [1280, 800] }); await openSes(p); await openSes(g);
+  const vis = q => q.evaluate(() => [...document.querySelectorAll('.ph')].filter(e => e.offsetWidth).map(e => e.dataset.k)), all = (await vis(g)).length;
+  await p.waitForFunction(() => document.querySelector('.ph[data-k=A1]')?.offsetWidth); assert.deepEqual(await vis(p), ['A1']); assert.ok(all > 15); assert.equal(await g.locator('.fold').first().isVisible(), false);
+  const F = '[data-g="Auditorium aisles"]'; assert.match(await p.textContent('.fold' + F), /Show 7 empty positions/); await act(p, 'fold', F); await until(async () => (await vis(p)).length === 8, 'open'); await act(p, 'fold', F); await until(async () => (await vis(p)).length === 1, 'folded');
+  w.op(p, 'set', 'seats/s1/c/run_L', { by: 'x', at: Date.now(), pos: 'B2', go: '' }); await until(async () => (await vis(p)).join() === 'A1,B2', 'a caller shows');
+  await openSec(p); await skipWho(p).catch(() => {}); const ring = () => p.locator('#ring').isVisible(); assert.equal(await ring(), false);
+  await p.locator('.rl.hold[data-r="0"]').first().hover(); await p.mouse.down(); await sleep(250); assert.equal(await ring(), true); await p.mouse.up(); assert.equal(await ring(), false); await sleep(800); assert.equal(w.get('seats/s1/s/L_0_0'), undefined, 'a short press marks nothing');
 }));
 
 /* ---------- run ---------- */

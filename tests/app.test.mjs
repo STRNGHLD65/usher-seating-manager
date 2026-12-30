@@ -1043,6 +1043,22 @@ test("Claude's Comment button: on every page, survives redraws, gone when not of
   await v.waitForSelector('.sitem'); assert.equal(await count(v, '.cmt'), 0, 'not shown to a visitor Claude does not offer it to');
 }));
 
+test('start: a font server that never answers does not hold the page, and setup calls go out together', () => w$(SES, async w => {
+  const p = await w.open('usher');
+  await p.context().route(/fonts\.googleapis/, () => {}); // never answered
+  await p.addInitScript(() => { // no setup call answers until every one of its group has been asked
+    const use = window.claude.use, gate = n => { let go, k = 0; const all = new Promise(r => go = r); return () => { if (++k === n) go(); return all; }; };
+    const uses = gate(4), who = gate(3);
+    window.claude.use = async n => {
+      if (n === 'ui') return use(n);
+      await uses(); const a = await use(n); if (n !== 'user') return a;
+      return { ...a, ...Object.fromEntries(['id', 'canEdit', 'can'].map(m => [m, async (...x) => { await who(); return a[m](...x); }])) };
+    };
+  });
+  await p.reload({ waitUntil: 'commit' });
+  await p.waitForSelector('[data-act=ses]'); assert.equal(await p.locator('#banner').isVisible(), false, 'live, not demo');
+}));
+
 /* ---------- run ---------- */
 browser = await chromium.launch();
 let failed = 0, ran = 0;

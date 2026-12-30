@@ -7,7 +7,8 @@
 <title>Usher Seating Manager</title>
 <meta name="claude:search" content="A live, shared seat board for church ushers on iPhone, iPad and computer. A home screen lists weekly sessions over rotating wallpapers; a new session starts from a saved layout, chair counts, or a photo of the hall that Claude counts. Each session shows an overview of the left, centre and right blocks, section pages to mark seats with a single tap and Undo, find-seats-together, and the day's usher roster with each position's duties on a map.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=MonteCarlo&display=swap" rel="stylesheet">
+<script>/* added by script so a slow font server never holds back the page */
+document.head.append(Object.assign(document.createElement('link'),{rel:'stylesheet',href:'https://fonts.googleapis.com/css2?family=Instrument+Serif&family=MonteCarlo&display=swap'}))</script>
 <style>
 :root{color-scheme:dark;
 /* type: Instrument Serif is narrow and has one weight, so it runs large, slightly open, and never faux-bold; size and tone carry the hierarchy */
@@ -627,13 +628,14 @@ const Store=(()=>{const ops={};let nq=Promise.resolve(),db,user,assets,sample,id
  const sub=(p,next,err)=>db.collection(p).onSnapshot(q=>next(q.docChanges().map(c=>({id:c.doc.id,data:c.type==='removed'?null:c.doc.data()})),q.metadata.fromCache),err);
  const use=async n=>{try{return await window.claude.use(n)}catch(e){return null}};
  return{
-  async init(){try{const c=window.claude;if(!c||!c.use)return false;const d=await use('db');if(!d||demo)return false;
-   const u=await use('user'),a=await use('assets'),s=await use('sample');if(demo)return false;db=d;user=u;assets=a;sample=s;try{id=u?await u.id():null}catch(e){}return true}catch(e){return false}},
+  // asks for everything at once, because each answer is a trip over the wifi. Gives this person's roles, or false when there is no db
+  async init(){try{const c=window.claude;if(!c||!c.use)return false;const [d,u,a,s]=await Promise.all(['db','user','assets','sample'].map(use));if(!d||demo)return false;db=d;user=u;assets=a;sample=s;
+   const [i,r]=await Promise.all([(async()=>u?u.id():null)().catch(()=>null),this.roles()]);if(demo)return false;id=i;return r}catch(e){return false}},
   // Claude's own Comment button: b opens it, f hears its state (null: not offered to this person)
   async comment(b,f){const u=await use('ui');return u&&u.comment({at:b,change:f})},
   demo(){const f=fakes();({db,user,assets,sample}=f);id='demo-me';demo=true;return f.seed()},
   me:()=>id,isDemo:()=>demo,
-  async roles(){try{const head=!!(user&&await user.canEdit());return{head,write:head?true:user?await user.can('data.write'):null}}catch(e){return{head:false,write:null}}},
+  async roles(){try{if(!user)return{head:false,write:null};const [head,can]=await Promise.all([user.canEdit(),(async()=>user.can('data.write'))().catch(()=>null)]);return{head:!!head,write:head?true:can}}catch(e){return{head:false,write:null}}},
   watch:(col,n,e)=>sub(col,n,e), // sessions | layouts | lists | wallpapers | settings
   watchSeats:(sid,n,e)=>sub('seats/'+sid+'/s',n,e),
   // under seats/ so that every usher who can mark a seat can also hold one
@@ -1616,8 +1618,8 @@ function sim(){const b=$('#simbtn');if(simT){stopSim();b.textContent='Simulate o
 render();
 bt=setTimeout(toDemo,10000);
 Store.comment(cmtB,cmtSet).then(c=>{cmtC=c}).catch(()=>{});
-(async()=>{if(!await Store.init())return toDemo();if(mode==='demo')return;mode='live';
- me=Store.me();boxLoad();elLoad();const r=await Store.roles();if(mode==='demo')return;head=r.head;ro=r.write===false;startHome();render()})().catch(()=>toDemo());
+(async()=>{const r=await Store.init();if(!r)return toDemo();if(mode==='demo')return;mode='live';
+ me=Store.me();boxLoad();elLoad();head=r.head;ro=r.write===false;startHome();render()})().catch(()=>toDemo());
 </script>
 </body>
 </html>

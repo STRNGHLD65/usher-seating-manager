@@ -448,6 +448,7 @@ test('find seats: the suggestion stays while free, then says it was taken; Next 
 
 const boxed = p => p.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('usher.out.')).length);
 const online = p => p.evaluate(() => dispatchEvent(new Event('online')));
+const slide = async (p, part = 1) => { await p.waitForSelector('.slide:not(.going):not(.done)'); await sleep(150); await p.evaluate(() => document.querySelector('.slide').scrollIntoView({ block: 'center' })); const k = await p.locator('.slide-knob').boundingBox(), b = await p.locator('.slide').boundingBox(), x = k.x + k.width / 2, y = k.y + k.height / 2; await p.mouse.move(x, y); await p.mouse.down(); await p.mouse.move(x + (b.width - k.width - 8) * part, y, { steps: 6 }); await p.mouse.up(); };
 const toastIs = (p, re) => p.waitForFunction(r => new RegExp(r).test(document.querySelector('#tmsg').textContent), re);
 test('marks made offline survive a reload; what another usher did meanwhile is never overwritten', () => w$({ ...SES, 'seats/s1/s/L_0_2': { sec: 'L', r: 0, i: 2, st: 1, by: 'x', at: 1 } }, async w => {
   const p = await w.open('usher'), o = await w.open('usher'); await openSes(p); await openSec(p); await skipWho(p);
@@ -471,10 +472,10 @@ test('waiting marks: broken, old, other people’s and deleted-session entries a
 }));
 
 test('release all reserved seats: arrived ones stay, names come back with the seats, ushers cannot', () => w$({ ...SES, ...RSV('L', 0, 0, 'Test Guest'), ...RSV('C', 0, 1, 'Test Two'), ...RSV('R', 0, 0, 'Test Three'), 'seats/s1/s/R_0_0': { sec: 'R', r: 0, i: 0, st: 1, by: 'x', at: 1 } }, async w => {
-  const p = await w.open('leader'), u = await w.open('usher'); await openSes(p); await openSes(u); assert.equal(await count(u, '[data-act=release]'), 0);
-  assert.equal(await p.textContent('[data-act=release]'), 'Release 2 reserved seats');
-  await act(p, 'release'); assert.match(await p.textContent('#askm'), /all 2 reserved seats/); await act(p, 'ano'); assert.equal(w.get('sessions/s1').released, undefined);
-  await act(p, 'release'); await act(p, 'ayes'); await until(() => w.get('sessions/s1').released, 'released');
+  const p = await w.open('leader'), u = await w.open('usher'); await openSes(p); await openSes(u); assert.equal(await count(u, '.slide,[data-act=doors]'), 0);
+  assert.equal(await p.getAttribute('.slide-knob', 'aria-label'), 'Release 2 reserved seats'); assert.equal(await p.textContent('.slide'), 'Slide to release all (2)');
+  await slide(p, .6); await sleep(150); assert.equal(w.get('sessions/s1').released, undefined); assert.equal(await p.evaluate(() => document.querySelector('.slide').style.getPropertyValue('--x')), '0px'); // let go early: nothing happens
+  await slide(p); await p.waitForSelector('canvas.fx'); await until(() => w.get('sessions/s1').released, 'released');
   await openSec(u); await skipWho(u); await has(u, seat('L', 0, 0), '!rsv'); await u.click(seat('L', 0, 0)); await until(() => w.get('seats/s1/s/L_0_0')?.st === 1, 'anyone can sit');
   assert.equal(w.paths('resnames/').length, 3); assert.equal(await count(u, '[data-act=unrelease]'), 0);
   await p.waitForFunction(() => document.querySelector('[data-act=unrelease]')?.textContent === 'Bring back 1 released seat');
@@ -483,17 +484,42 @@ test('release all reserved seats: arrived ones stay, names come back with the se
 }));
 
 test('release: Undo in the message brings the reservations back; reserving one seat again works', () => w$({ ...SES, ...RSV('L', 0, 0), ...RSV('L', 0, 1) }, async w => {
-  const p = await w.open('leader'); await openSes(p); const rel = async () => { await act(p, 'release'); await act(p, 'ayes'); await until(() => w.get('sessions/s1').released === 'L_0_0,L_0_1', 'released'); };
-  await rel(); await p.click('#tundo'); await until(() => w.get('sessions/s1').released === '', 'undone'); await p.waitForSelector('[data-act=release]');
-  await rel(); await openSec(p); await act(p, 'rsvmode'); await p.click(seat('L', 0, 0)); await until(() => w.get('sessions/s1').released === 'L_0_1', 'one is reserved again'); await has(p, seat('L', 0, 0), 'rsv');
+  const p = await w.open('leader'); await openSes(p); const rel = async () => { await p.focus('.slide-knob'); await p.keyboard.press('Enter'); await until(() => w.get('sessions/s1').released === 'L_0_0,L_0_1', 'released'); };
+  await rel(); await p.click('#tundo'); await until(() => w.get('sessions/s1').released === '', 'undone'); await p.waitForSelector('.slide:not(.done)'); assert.equal(await count(p, 'canvas.fx'), 0);
+  await rel(); await p.waitForSelector('[data-act=unrelease]'); await openSec(p); await act(p, 'rsvmode'); await p.click(seat('L', 0, 0)); await until(() => w.get('sessions/s1').released === 'L_0_1', 'one is reserved again'); await has(p, seat('L', 0, 0), 'rsv');
 }));
 
-test('seats left by row: free, together, full; the aisle splits a row; updates live', () => w$({ ...SES, ...RSV('L', 0, 0) }, async w => {
-  const p = await w.open('usher'), o = await w.open('usher'); await openSes(p); await act(p, 'left');
-  const cell = (r, c) => p.locator('.left tbody tr').nth(r).locator('td').nth(c).textContent();
-  assert.equal(await cell(0, 0), '33 together'); assert.equal(await cell(1, 1), '42 together'); assert.equal(await cell(0, 1), '55 together');
-  await mark(w, o, 'L', 0, 2); await until(async () => await cell(0, 0) === '2all apart', 'live'); await mark(w, o, 'L', 0, 1); await mark(w, o, 'L', 0, 3);
-  await until(async () => await cell(0, 0) === 'Full1 reserved', 'full'); await act(p, 'open', '[data-sec="R"]'); await p.waitForSelector(seat('R', 0, 0));
+const ears = p => p.evaluate(() => { window.__ch = []; chime = k => __ch.push(k); }), heard = p => p.evaluate(() => __ch.join());
+test('doors open: 3-second hold opens at once; every device gets the alert and one chime; core can take it back', () => w$(SES, async w => {
+  const l = await w.open('leader'), u = await w.open('usher'), v = await w.open('viewer'); await openSes(l); await openSes(u); for (const p of [l, u, v]) await ears(p);
+  await act(l, 'doors'); const b = await l.locator('#dhold').boundingBox(); await l.mouse.move(b.x + 80, b.y + 80);
+  await l.mouse.down(); await sleep(1200); await l.mouse.up(); await sleep(200); assert.equal(w.get('notices/doors'), undefined); // let go early
+  await l.mouse.down(); await sleep(2600); assert.equal(w.get('notices/doors'), undefined); await until(() => w.get('notices/doors'), 'opened'); await l.mouse.up();
+  for (const p of [l, u, v]) { await p.waitForSelector('.call.doors'); assert.match(await p.textContent('.call.doors'), /Doors are open/); assert.equal(await heard(p), 'doors'); assert.equal(await p.getAttribute('#edge', 'class'), 'on'); }
+  assert.equal(await count(u, '[data-act=doorback]'), 0); await sleep(1300); assert.equal(await heard(u), 'doors'); await until(async () => await count(l, '#doord[open]') === 0, 'box closed'); assert.match(await l.textContent('.door'), /Since/);
+  await act(u, 'doorok'); await until(async () => await count(u, '.call.doors') === 0, 'dismissed'); assert.equal(await u.getAttribute('#edge', 'class'), ''); // the glow goes with the popup
+  assert.deepEqual(await l.evaluate(() => { const r = document.querySelector('#edge').getBoundingClientRect(); return [r.width, r.height]; }), await l.evaluate(() => [innerWidth, innerHeight])); // the whole screen, not the header
+  await l.click('.call [data-act=doorback]'); await until(() => !w.get('notices/doors'), 'taken back'); await until(async () => await count(v, '.call.doors') === 0, 'gone everywhere');
+  await w.op(u, 'set', 'notices/doors', { at: Date.now(), by: 'x', sid: 's1', now: true }).then(r => assert.ok(r.err)); // ushers cannot open doors
+  w.data.set('notices/doors', { at: Date.now() - 2 * 6e4, by: 'x', sid: 's1', now: true }); const n = await w.open('usher'); await ears(n); await n.waitForSelector('.call.doors'); await sleep(1200); assert.equal(await heard(n), ''); // someone who joins late sees it, without a chime
+}));
+
+test('doors open: the time starts at now, arrows, keys and swipes change it, and every device rings when it comes', () => w$({ ...SES, 'sessions/s1': { ...SES['sessions/s1'], date: '2020-01-05' } }, async w => {
+  const l = await w.open('leader'), u = await w.open('usher'); await openSes(l); await openSes(u); await ears(u);
+  await act(l, 'doors'); assert.ok(await l.evaluate(() => { const n = new Date(); return Math.abs(dt - n.getHours() * 60 - n.getMinutes()) < 2; })); assert.ok(await l.isDisabled('#dgo'));
+  const box = w => l.textContent(`.tw[data-w=${w}] b`), set = t => l.evaluate(t => { dt = t; doorShow(); }, t); await set(599); assert.deepEqual([await box('h'), await box('m'), await box('a')], ['9', '59', 'AM']);
+  await l.click('.ta[data-w=m][data-n="1"]'); assert.deepEqual([await box('h'), await box('m')], ['9', '00']); await l.click('.ta[data-w=h][data-n="-1"]'); assert.equal(await box('h'), '8');
+  await l.click('.ta[data-w=a][data-n="1"]'); assert.equal(await box('a'), 'PM'); await l.focus('.tw[data-w=m]'); await l.keyboard.press('ArrowDown'); assert.equal(await box('m'), '59');
+  const b = await l.locator('.tw[data-w=h]').boundingBox(); await l.mouse.move(b.x + 40, b.y + 70); await l.mouse.down(); await l.mouse.move(b.x + 40, b.y - 22, { steps: 8 }); await sleep(120); await l.mouse.up(); await until(async () => await box('h') === '10', 'swiped up two');
+  await until(async () => await l.evaluate(() => document.querySelector('.tw[data-w=h]>div').style.transform) === 'translateY(0%)', 'settled');
+  await w.op(l, 'set', 'notices/doors', { at: Date.now() + 2500, by: 'x', sid: 's1', now: false }); await u.waitForSelector('.dst'); assert.match(await u.textContent('.dst'), /Doors open at/); assert.equal(await heard(u), '');
+  await l.waitForSelector('#dset:not([hidden])'); await u.waitForSelector('.call.doors'); assert.equal(await heard(u), 'doors');
+}));
+
+test('a call chimes on usher core devices only, and the message names the usher and position', () => w$({ ...SES, 'rosters/s1/p/A2': { names: ['Test Bravo'] } }, async w => {
+  const l = await w.open('leader'), u = await w.open('usher'), c = await w.open('usher'); for (const p of [l, u, c]) { await openSes(p); await ears(p); } await c.evaluate(() => { meName = 'Test Bravo'; });
+  await openSec(c, 'L'); await act(c, 'call'); await act(c, 'callsend', '[data-k="run"]'); await toastIs(l, 'Test Bravo.*A2|Test Bravo.*Runner'); await l.waitForSelector('.call.new'); assert.equal(await l.getAttribute('#edge', 'class'), 'on sos'); assert.equal(await heard(l), 'help'); assert.equal(await heard(u), ''); assert.equal(await heard(c), '');
+  await l.evaluate(() => { Object.values(calls)[0].t -= 60e3; edge(); }); assert.equal(await l.getAttribute('#edge', 'class'), 'on sos'); await act(u, 'callgo'); await until(async () => !/on/.test(await l.getAttribute('#edge', 'class')), 'someone is going: the glow ends');
 }));
 
 test('call for help: everyone sees it, one usher goes, done clears it; old and odd calls are ignored; no names stored', () => w$({ ...SES, 'seats/s1/c/run_R': { by: 'x', at: Date.now() - 36e5, pos: '', go: '' }, 'seats/s1/c/evil': { by: EVIL, at: Date.now() }, 'seats/s1/c/full_R': { by: 'x', at: Date.now() - 6e4, pos: '__proto__', go: 7 } }, async w => {
@@ -545,14 +571,13 @@ test('second floor: find seats fills the first floor first and can search one fl
   const p = await w.open('usher'), o = await w.open('usher'); await openSes(p); await openSes(o); await act(p, 'find'); assert.match(await p.textContent('.result'), /Main hall · Centre/);
   await act(p, 'ffl', '[data-t="2"]'); assert.match(await p.textContent('.result'), /Gallery · Centre/); await act(p, 'show'); assert.equal(await count(p, '.flr[data-up="1"] .s-hl'), 3); assert.equal(await count(p, '.flr[data-up="0"] .s-hl'), 0);
   const c = await p.evaluate(() => cands(1).map(m => m.id)); assert.ok(c.lastIndexOf('L') < c.indexOf('C2'));
-  await act(p, 'left'); assert.equal(await count(p, '.left'), 2); assert.equal(await p.locator('.left').nth(1).locator('tbody td').count(), 4); await act(p, 'back');
   await openSec(p, 'C2'); await skipWho(p); await act(p, 'call'); await act(p, 'callsend', '[data-k="run"]'); await o.waitForFunction(() => /Runner needed: Gallery · Centre/.test(document.querySelector('#calls').textContent));
   p.noWifi = true; await p.click(seat('C2', 1, 0)); await until(async () => await boxed(p) === 1, 'kept'); await p.reload(); await p.waitForSelector('#ov svg'); p.noWifi = false; await online(p); await until(() => w.get('seats/s1/s/C2_1_0')?.st === 1, 'sent');
 }));
 
 test('second floor: saved layouts, new sessions, special seats, release and People Work', () => w$({ ...TWO, ...RSV('L2', 0, 0, 'Test Guest') }, async w => {
   const p = await w.open('leader'); await openSes(p); await openSec(p, 'C2'); await skipWho(p).catch(() => {}); await act(p, 'spmode'); await p.click(seat('C2', 0, 0)); await until(() => w.get('sessions/s1').spec === 'C2_0_0:w', 'special'); await act(p, 'back');
-  await act(p, 'release'); await act(p, 'ayes'); await until(() => w.get('sessions/s1').released === 'L2_0_0', 'released');
+  await slide(p); await until(() => w.get('sessions/s1').released === 'L2_0_0', 'released');
   await act(p, 'people'); await upload(p, 'x.csv', 'Name,Floor,Section,Row,Seats\nTest One,Gallery,Centre,2,1-2\nTest Two,,Upstairs left,1,2\nTest Three,1,Left,1,1\nTest Four,Second floor,Right,1,1'); await p.waitForSelector('.prow');
   assert.deepEqual(await p.evaluate(() => ppl.items.map(i => i.sec)), ['C2', 'L2', 'L', 'R2']); assert.match(await status(p, 3), /Choose a section/);
   await act(p, 'pplsave'); await until(() => w.paths('reservations/').length === 5, 'reserved'); assert.ok(w.get('reservations/s1/s/C2_1_1')); await act(p, 'pplx');
@@ -910,7 +935,7 @@ test('People Work: photo through Claude, hostile output stays text; refusal expl
   await act(p, 'pplsave'); await until(() => w.paths('resnames/').length === 2, 'saved');
   await act(p, 'pplx'); await openSec(p, 'C'); await p.hover(seat('C', 0, 0)); assert.ok((await p.textContent('#rtip')).includes(EVIL));
   assert.equal(await p.evaluate(() => window.__x), undefined); assert.equal(await count(p, 'img[src=x]'), 0);
-  await act(p, 'people'); await act(p, 'pplnew'); w.sample = 'nonsense'; await upload(p, 'list.png', PNG);
+  await act(p, 'back'); await act(p, 'people'); await act(p, 'pplnew'); w.sample = 'nonsense'; await upload(p, 'list.png', PNG);
   await p.waitForFunction(() => /No names were found/.test(document.querySelector('#pplb').textContent));
 }));
 
@@ -1015,7 +1040,7 @@ for (const size of [[375, 812], [820, 1180], [1440, 900]]) for (const role of ['
     if (await count(p, '[data-act=call]')) { await act(p, 'call'); await look('call dialog'); await act(p, 'callsend', '[data-k="run"]'); await p.waitForSelector('.call'); await look('call shown'); }
     await act(p, 'back');
     if (role === 'leader') { await act(p, 'editlay'); await act(p, 'add2'); await look('add floor'); await p.click('form[data-form=floor2] .pri'); await look('two-floor editor'); await p.click('form[data-form=lay] .pri'); await p.waitForSelector('.flr'); await look('two floors'); }
-    await act(p, 'left'); await look('seats left'); await act(p, 'back');
+    if (role === 'leader') { await act(p, 'doors'); await look('doors box'); await act(p, 'doorx'); }
     await act(p, 'find'); await look('find');
     assert.equal(bad.length, 0, '\n    ' + bad.join('\n    '));
   }));

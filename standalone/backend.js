@@ -3,7 +3,7 @@
 window.usherBackend = (() => {
   const meta = n => (document.querySelector(`meta[name="${n}"]`)?.content || '').trim();
   const URL_ = meta('supabase-url'), KEY = meta('supabase-publishable-key'), SHARED_EMAIL = meta('supabase-shared-email');
-  const api = { live: false, email: '', connect, signOut };
+  const api = { live: false, email: '', shared: !!SHARED_EMAIL, connect, signOut, setSharedPassword };
   let sb, church, role, me;
 
   /* ---------- paths to tables. tier = the role needed to read, same as the rules in the database ---------- */
@@ -294,5 +294,12 @@ window.usherBackend = (() => {
     return { db, user, assets };
   }
   function signOut() { return sb.auth.signOut({ scope: 'local' }); }
+  async function setSharedPassword(password) {
+    if (!SHARED_EMAIL || !sb) return 'Shared password access is not configured.';
+    const { data } = await sb.auth.getSession();
+    if (!data.session) return 'Open the board first, then try again.';
+    const { error } = await sb.auth.updateUser({ password });
+    return error ? (SAID[error.code] || 'Could not update the shared password. Try again.') : '';
+  }
   return api;
 })();

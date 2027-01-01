@@ -848,6 +848,7 @@ const Store=(()=>{let nq=Promise.resolve(),db,user,assets,id=null,demo=false;
 let SEC=[],byId={};
 let st={},meta={},res=new Set(),pend={},view={n:'home'},hl=new Set(),find={n:3,k:0},recent={},undo=null,tt,simT=null;
 let mode='boot',cs='w',me=null,head=false,ro=false,rmode=false,lastW=null,bt,confirmed=false,dead=0;
+const sharedAccess=!!window.usherBackend?.shared;
 let cur=null,sesU=[],homeU=[],meName='',skipWho=false,namesOff=false,rosterOff=false,shownW=null,nw=null;
 const sessions=Object.create(null),layouts=Object.create(null),walls=Object.create(null),roster=Object.create(null);
 const lists={all:[],supervisor:[],leader:[],asst:[],core:[],pw:[]},LISTS=[['all','All ushers'],['supervisor','Usher Supervisor'],['leader','Usher Leader'],['asst','Asst Usher Leader'],['core','Usher Core'],['pw','People Work']];
@@ -882,7 +883,7 @@ const CORE=['supervisor','leader','asst','core'],NK=['all',...CORE,'pw'],conf={}
 const isCore=n=>!!n&&CORE.some(k=>(lists[k]||[]).includes(n)),isPW=n=>!!n&&(lists.pw||[]).includes(n);
 // lists and pickers use full names; once picked, a name shows as its first two, or in full if someone else shares those two
 const two=n=>n.split(' ').slice(0,2).join(' '),short=n=>{const t=two(n),l=t.toLowerCase();return everyone().some(x=>x!==n&&two(x).toLowerCase()===l)?n:t};
-const authed=()=>!!(auth&&login&&login.salt===auth.salt&&login.name===meName&&login.uid===me&&isCore(meName));
+const authed=()=>sharedAccess?!!(window.usherBackend?.live&&head&&!ro):!!(auth&&login&&login.salt===auth.salt&&login.name===meName&&login.uid===me&&isCore(meName));
 // People Work has its own password, and it opens editor mode only
 const pwOK=()=>!!(pwa&&login&&login.salt===pwa.salt&&login.name===meName&&login.uid===me&&isPW(meName)),canPW=()=>head&&!ro&&(authed()||pwOK());
 const needLogin=()=>!ro&&!namesOff&&authReady&&(isCore(meName)||isPW(meName))&&!authed()&&!pwOK();
@@ -1213,6 +1214,9 @@ async function changePw(){await pwDlg({title:'Change password',sub:'Everyone who
   run:async v=>{if(v.n1.length<8)return'The new password needs at least 8 characters.';if(v.n1!==v.n2)return'The two new passwords do not match.';
    const m=await checkPw(v.cur);if(m)return m;const a=await mkAuth(v.n1),oa=auth,ol=login;if(!$('#pwd').open||!authed())return'Log in again first.';auth=a;setLogin({name:meName,uid:me,salt:a.salt});
    try{await Store.setAuth(a)}catch(e){auth=oa;setLogin(ol);throw e}toast('Password changed');return''}})}
+async function changeSharedPassword(){await pwDlg({title:'Set universal password',sub:'Everyone uses this one password to open the board.',ok:'Save password',
+ fields:[['n1','Universal password (at least 8 characters)','new-password'],['n2','Password again','new-password']],
+ run:async v=>{if(v.n1.length<8)return'The password needs at least 8 characters.';if(v.n1!==v.n2)return'The two passwords do not match.';return window.usherBackend.setSharedPassword(v.n1)}})}
 const setPwPw=()=>pwDlg({title:(pwa?'Change':'Set')+' People Work password',sub:'People Work uses this to open editor mode. It opens no other controls.',ok:'Save password',
   fields:[['n1','New password (at least 8 characters)','new-password'],['n2','New password again','new-password']],
   run:async v=>{if(v.n1.length<8)return'The new password needs at least 8 characters.';if(v.n1!==v.n2)return'The two new passwords do not match.';
@@ -1446,9 +1450,10 @@ function statsHTML(){return hd()?`<section class="card" aria-label="Weekly stats
 
 /* ---------- accounts: who can sign in, and the first set-up of a new church ---------- */
 const access=Object.create(null),ROLE={leader:'Leader',usher:'Usher',viewer:'Viewer'},signedIn=()=>!!window.usherBackend?.live;
-const firstRun=()=>signedIn()&&head&&authReady&&!auth;
+const firstRun=()=>!sharedAccess&&signedIn()&&head&&authReady&&!auth;
 const roleSel=(v,more)=>`<select ${more}>${Object.entries(ROLE).map(([k,l])=>`<option value="${k}"${k===v?' selected':''}>${l}</option>`).join('')}</select>`;
 function acctHTML(){if(!signedIn())return'';
+ if(sharedAccess)return `<section class="card" aria-label="Board access"><h2>Board access</h2><p class="muted">The board is open with the universal password.</p><button class="btn" data-act="signout">Lock board</button></section>`;
  return `<section class="card" aria-label="Your account"><h2>Your account</h2><p>${esc(window.usherBackend.email)}</p><button class="btn" data-act="signout">Sign out</button></section>`
  +(hd()?`<section class="card acc" aria-label="Who can sign in"><h2>Who can sign in</h2><p class="muted">Each person creates their own account with an email listed here. Leaders can change everything, ushers mark seats, viewers only look.</p>
   <form data-form="access"><label class="f">Emails, one on each line<textarea id="acce" name="e" rows="3" required></textarea></label><div class="hrow">${roleSel('usher','name="role" aria-label="Role for these emails"')}<button class="btn pri">Add</button></div></form>
@@ -1465,7 +1470,8 @@ function wallHTML(){const W=wallList(),canW=!ro&&Store.canUpload();
  return `<section class="card" aria-label="Wallpaper"><h2>Wallpaper <span class="muted">(${W.length})</span></h2><p class="muted">The home screen cycles through these.</p><ul class="walls">${W.map((w,i)=>`<li><img src="${esc(Store.url(w.asset))}" alt="Wallpaper ${i+1}">${canW&&(hd()||w.by===me)?`<button class="btn" data-act="wdel" data-id="${esc(w.id)}" aria-label="Remove wallpaper ${i+1}">Remove</button>`:''}</li>`).join('')}</ul>${canW?'<input type="file" accept="image/*" id="wfile" class="sr" data-in="wall"><label class="btn" for="wfile">Add wallpaper</label>':'<p class="muted">You can view wallpapers but not change them.</p>'}</section>`}
 function setHTML(){
  let h=`<div class="set two"><h1 class="sr">Settings</h1>${firstHTML()}<section class="card"><h2>Your name</h2><p>${meName?esc(short(meName)):'<span class="muted">Not chosen yet</span>'}</p>${namesOff?'':`<button class="btn${meName?'':' pri'}" data-act="me">${meName?'Change your name':'Choose your name'}</button>`}</section>`;
- if(authed()||pwOK()||needLogin())h+=`<section class="card" aria-label="${isCore(meName)?'Usher core':'People Work'} login"><h2>${isCore(meName)?'Usher core':'People Work'} login</h2>${authed()||pwOK()?`<p>Logged in on this device as ${esc(short(meName))}.</p><div class="hrow">${authed()?`<button class="btn" data-act="chpw">Change password</button><button class="btn" data-act="pwpw">${pwa?'Change':'Set'} People Work password</button>`:''}<button class="btn" data-act="logout">Log out</button></div>`:`<p class="muted">Log in to use ${isCore(meName)?'the leader controls':'editor mode'}.</p><button class="btn pri" data-act="login">Log in</button>`}</section>`;
+ if(sharedAccess&&signedIn())h+=`<section class="card" aria-label="Universal password"><h2>Universal password</h2><p class="muted">Use one password to open the board on every device.</p><button class="btn" data-act="sharedpw">Set or change password</button></section>`;
+ else if(authed()||pwOK()||needLogin())h+=`<section class="card" aria-label="${isCore(meName)?'Usher core':'People Work'} login"><h2>${isCore(meName)?'Usher core':'People Work'} login</h2>${authed()||pwOK()?`<p>Logged in on this device as ${esc(short(meName))}.</p><div class="hrow">${authed()?`<button class="btn" data-act="chpw">Change password</button><button class="btn" data-act="pwpw">${pwa?'Change':'Set'} People Work password</button>`:''}<button class="btn" data-act="logout">Log out</button></div>`:`<p class="muted">Log in to use ${isCore(meName)?'the leader controls':'editor mode'}.</p><button class="btn pri" data-act="login">Log in</button>`}</section>`;
  h+=statsHTML()+wallHTML()+acctHTML();
  if(namesOff)return h+`<p class="muted">Names are visible to the usher team only.</p></div>`;
  if(!hd())h+=`<p class="muted">Only the usher leader can change these lists.</p>`;
@@ -1947,6 +1953,7 @@ document.addEventListener('click',async e=>{if(e.target.tagName==='DIALOG'){cons
   case 'unset':view=view.from||{n:'home'};render();scrollTo(0,0);break;
   case 'login':logIn(meName);break;
   case 'signout':setLogin(null);window.usherBackend.signOut();break;
+  case 'sharedpw':if(sharedAccess&&signedIn())changeSharedPassword();break;
   case 'accdel':if(hd()&&await ask(`Remove ${d.n}? They can no longer open the app.`)&&hd())Store.del('access/'+d.n).then(()=>toast('Removed'),accFail);break;
   case 'logout':setLogin(null);roleSync();toast('Logged out');break;
   case 'chpw':if(authed())changePw();break;

@@ -1,0 +1,49 @@
+# Usher Seating Manager: standalone web app
+
+The same app as the Claude artifact, running on Supabase. The artifact in the folder above stays the main copy.
+
+## Environment variables
+
+| Name | Value | Secret? |
+|---|---|---|
+| `SUPABASE_URL` | `https://<project>.supabase.co` | No |
+| `SUPABASE_PUBLISHABLE_KEY` | starts with `sb_publishable_` | No |
+
+That is all. Both are in `.env.example`. They end up in the page, which is safe: the rules in the database decide who sees what.
+Never use the secret key, the `service_role` key or the database password here. The build stops if the key is not a publishable one.
+
+## Set up, once
+
+1. **Database.** In Supabase, open SQL Editor, paste all of `supabase/migrations/20270101000000_usher_seating.sql` and run it. It keeps the `wallpapers` bucket, limits it to 5 MB pictures, and adds a private `floor-plans` bucket.
+2. **Your church and first leader.** In SQL Editor, with your own church name and email:
+   ```sql
+   with c as (insert into public.churches (name) values ('YOUR CHURCH') returning id)
+   insert into public.team_emails (church_id, id, role) select id, lower('YOU@EXAMPLE.COM'), 'leader' from c;
+   ```
+3. **Email service.** In Authentication, Emails, SMTP Settings, add an email provider. Supabase's built-in email only reaches members of your Supabase organisation, at 2 emails an hour, so ushers could not confirm their accounts. The provider's password is stored in Supabase, never in this project.
+4. **Hosting.** Any static host works. Folder `standalone`, build command `node build.mjs`, output folder `dist`, plus the two variables above. Needs Node 22 or later.
+5. **Address.** In Authentication, URL Configuration, set Site URL to the address of the site and add the same address under Redirect URLs.
+6. **First sign-in.** Open the site, create an account with the email from step 2, then Settings, First set-up. Add everyone else under "Who can sign in".
+
+Keep **Confirm email** switched on. Membership is given by email address, so without it anyone could claim a listed address.
+
+## Who can do what
+
+| | Viewer | Usher | Leader |
+|---|---|---|---|
+| Seats, sessions, layouts, electives, which seats are reserved | See | See | See |
+| Mark seats, call for help, count electives, add wallpaper | | Yes | Yes |
+| Names on reserved seats, teams, name lists | | See | Change |
+| Sessions, layouts, reserving, floor plans, emails, passwords | | | Change |
+
+Someone not on the email list sees nothing, and nobody sees another church. The usher core password in the app works as before, on top of the Leader role.
+
+## Two people, one seat
+
+Seats can only be saved through `mark_seats()` and `reserve_seats()` in the database. Each save says which version of the seat was on that screen. Saves for one session take turns, so the second person is refused and told. Lists, teams and special seats are saved only if nobody else saved in between, otherwise the change is made again on the newest copy.
+
+## Tests (local only)
+
+- `node tests/app.test.mjs`: the interface.
+- `node tests/rules.test.mjs`: access rules and seat conflicts, needs a local Supabase (`npx supabase start`).
+- `node tests/browser.test.mjs`: the built page in real browsers, same.

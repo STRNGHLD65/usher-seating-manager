@@ -1050,6 +1050,12 @@ function setSpec(s,r,i){const k=key(s,r,i),t=spec(k)===smode?'':smode,id=sid();
  spPend.set(k,t);const mine=spPend;paint(s,r,i);counts();toast(`Row ${r+1} · seat ${i+1}: ${t?SPN[t].toLowerCase():'ordinary seat'}`);
  const end=()=>{if(mine.get(k)===t)mine.delete(k);if(sid()===id&&st[s]?.[r]?.[i]!==undefined){paint(s,r,i);counts()}};
  Store.editSes(id,d=>{const m=parseSpec(d.spec);t?m.set(k,t):m.delete(k);return{spec:specStr(m)}}).then(()=>{if(sid()===id)t?cur.spec.set(k,t):cur.spec.delete(k);end()},e=>{end();wfail(e)})}
+// Special seats is on and a row number is held: apply the selected type to the row, or clear it when the row already has that type.
+async function rowSpec(s,r){const id=sid(),K=i=>key(s,r,i),all=slots(byId[s].rows[r]).filter(i=>i>=0),eligible=all.filter(i=>smode!=='b'||spec(K(i))==='b'||(!st[s][r][i]&&!res.has(K(i)))),on=eligible.some(i=>spec(K(i))!==smode),L=eligible.filter(i=>on?spec(K(i))!==smode:spec(K(i))===smode);
+ if(!smode||!L.length)return toast(smode==='b'?`Row ${r+1} has no available seats to block`:`Row ${r+1} already has no ${SPN[smode].toLowerCase()} seats`);
+ if(st[s][r].some((_,i)=>fresh(K(i))))return toast(`Another usher is marking row ${r+1}. Try again in a moment.`);
+ const value=on?smode:'',mine=spPend;L.forEach(i=>{mine.set(K(i),value);paint(s,r,i)});counts();toast(`Row ${r+1} ${on?'marked '+SPN[smode].toLowerCase()+' seats':'cleared '+SPN[smode].toLowerCase()+' seats'}`);
+ try{await Store.editSes(id,d=>{const m=parseSpec(d.spec);L.forEach(i=>value?m.set(K(i),value):m.delete(K(i)));return{spec:specStr(m)}});if(sid()===id)L.forEach(i=>value?cur.spec.set(K(i),value):cur.spec.delete(K(i)))}catch(e){wfail(e)}finally{L.forEach(i=>{if(mine.get(K(i))===value)mine.delete(K(i));if(sid()===id){paint(s,r,i);counts()}})}}
 
 /* ---------- calls for help: one per kind and place, so a second press never makes a second call ---------- */
 const place=k=>k==='F'?'Foyer':byId[k]?.name,CALLMIN=30,AISLE=/^([AB])([1-4])$/;
@@ -1644,7 +1650,7 @@ async function rowRes(s,r){const K=i=>key(s,r,i),can=i=>st[s]?.[r]?.[i]===0&&!bl
  const on=it.some(i=>!res.has(K(i)));let L=it.filter(i=>res.has(K(i))!==on);const n=on?0:L.filter(i=>rname[K(i)]).length;
  if(n&&(!await ask(`Release row ${r+1}? ${plural(n,'reserved name')} will be deleted.`,'Release')||sid()!==id||!hd()))return;
  L=L.filter(i=>can(i)&&res.has(K(i))!==on);if(!L.length)return;undo=n?null:{rsv:id,s,r,L,on};toast(`Row ${r+1}: ${plural(L.length,'seat')} ${on?'reserved':'no longer reserved'}`,!n);saveRes(s,r,L,on)}
-function rowMark(s,r){if(!canRow()||!canTap())return;if(emode)return emRow(s,r);if(rmode)return rowRes(s,r);if(smode)return toast('Turn off Special seats to mark a whole row');if(st[s][r].some((_,i)=>fresh(key(s,r,i))))return toast(`Another usher is marking row ${r+1}. Try again in a moment.`);const it=slots(byId[s].rows[r]).filter(i=>i>=0&&(st[s][r][i]||!res.has(key(s,r,i))&&!blk(key(s,r,i))));
+function rowMark(s,r){if(!canRow()||!canTap())return;if(emode)return emRow(s,r);if(rmode)return rowRes(s,r);if(smode)return rowSpec(s,r);if(st[s][r].some((_,i)=>fresh(key(s,r,i))))return toast(`Another usher is marking row ${r+1}. Try again in a moment.`);const it=slots(byId[s].rows[r]).filter(i=>i>=0&&(st[s][r][i]||!res.has(key(s,r,i))&&!blk(key(s,r,i))));
  const v=it.some(i=>!st[s][r][i])?1:0,todo=it.filter(i=>st[s][r][i]!==v);if(!todo.length)return;
  undo={sid:s,ri:r,list:todo.map(i=>({i,v,prev:st[s][r][i]}))};toast(`Row ${r+1} ${v?'marked full':'cleared'}`,true);todo.forEach(i=>put(s,r,i,v))}
 

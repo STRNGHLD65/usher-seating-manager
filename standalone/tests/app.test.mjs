@@ -566,6 +566,17 @@ test('special seats: core marks them; blocked seats cannot be used, counted or s
   await act(u, 'need', '[data-t="w"]'); assert.match(await u.textContent('.find'), /No free run/);
 }));
 
+test('holding a row applies and clears the selected special type; blocked row skips taken and reserved seats', () => w$({ ...SES, 'sessions/s1': { ...SES['sessions/s1'], L: '4' }, 'seats/s1/s/L_0_0': { sec: 'L', r: 0, i: 0, st: 1, by: 'x', at: 1 }, ...RSV('L', 0, 1) }, async w => {
+  const p = await w.open('leader'); await openSes(p); await openSec(p); await skipWho(p).catch(() => {});
+  const hold = async r => { await p.locator(`.rl.hold[data-r="${r}"]`).first().hover(); await p.mouse.down(); await sleep(950); await p.mouse.up(); };
+  await act(p, 'spmode'); await act(p, 'sptype', '[data-t="w"]'); await hold(0);
+  await until(() => w.get('sessions/s1').spec === 'L_0_0:w,L_0_1:w,L_0_2:w,L_0_3:w', 'row receives selected special type');
+  await hold(0); await until(() => w.get('sessions/s1').spec === '', 'same row clears special type');
+  await act(p, 'sptype', '[data-t="b"]'); await hold(0);
+  await until(() => w.get('sessions/s1').spec === 'L_0_2:b,L_0_3:b', 'blocked type skips taken and reserved seats');
+  await hold(0); await until(() => w.get('sessions/s1').spec === '', 'blocked row clears');
+}));
+
 test('special seats follow the layout, and go to the next session with the same chairs', () => w$({ ...SES, 'sessions/s1': { ...SES['sessions/s1'], spec: 'L_0_3:b,C_0_0:w,evil', released: 'zz' }, 'layouts/l1': { name: 'Test Layout', ...LAY, createdAt: 1 } }, async w => {
   const p = await w.open('leader'); await act(p, 'new'); await act(p, 'uselay', '[data-id="l1"]'); await act(p, 'wnext'); await p.fill('input[name=name]', 'Test Next'); await p.click('form[data-form=finish] .btn.pri'); await p.waitForSelector('#ov svg');
   assert.equal(w.get(w.paths('sessions/').find(k => k !== 'sessions/s1')).spec, 'L_0_3:b,C_0_0:w'); await act(p, 'home'); await openSes(p);

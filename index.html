@@ -305,8 +305,8 @@ fieldset{border-radius:14px}.fgrid+p,.chk+p,.f+p{margin-top:14px}
 @media(prefers-contrast:more){:root{--line:#56647c;--muted:#c3ccda}}
 @media(prefers-reduced-motion:reduce){#calld[open],#posd[open],#ask[open]{animation:none}}
 /* under the map: doors open on the left, the release slider in the centre */
-.acts{align-items:center}.relrow{flex:1 0 100%;display:grid;grid-template-columns:1fr minmax(0,300px) 1fr;gap:12px;align-items:center}.relrow.solo{grid-template-columns:auto;justify-content:center}
-.acts .btn.door{justify-self:end;flex:none;min-height:58px;padding:6px 18px;border-radius:18px;gap:10px;text-align:left;line-height:1.15}.btn.door small{display:block;font-size:var(--t-cap);color:var(--muted)}.btn.door.ok{border-color:rgba(245,184,61,.6)}.btn.door.ok .ic{color:var(--amber);opacity:1}
+.acts{align-items:center}.relrow{flex:1 0 100%;display:flex;justify-content:center;align-items:center;gap:12px}.relrow .slide{flex:0 1 300px;min-width:0}
+.acts .btn.door{flex:none;min-height:58px;padding:6px 18px;border-radius:18px;gap:10px;text-align:left;line-height:1.15}.btn.door small{display:block;font-size:var(--t-cap);color:var(--muted)}.btn.door.ok{border-color:rgba(245,184,61,.6)}.btn.door.ok .ic{color:var(--amber);opacity:1}
 .acts p.dst{flex:0 1 auto;display:flex;align-items:center;gap:8px;color:var(--text)}
 .slide{--sp:cubic-bezier(.3,1.45,.45,1);position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:center;justify-content:center;width:100%;height:58px;padding:0 16px 0 58px;border:1px solid #67728a;border-radius:999px;background:rgba(23,30,41,.58);box-shadow:inset 0 1px 0 rgba(255,255,255,.14),inset 0 0 0 1px rgba(255,255,255,.05),0 12px 32px rgba(0,0,0,.3);line-height:1.1;text-align:center;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .slide::before{content:'';position:absolute;z-index:-1;left:4px;top:4px;bottom:4px;width:calc(48px + var(--x,0px));border-radius:999px;background:rgba(79,140,255,.3);transition:width .45s var(--sp)}
@@ -330,7 +330,7 @@ fieldset{border-radius:14px}.fgrid+p,.chk+p,.f+p{margin-top:14px}
 .dhold.go{transform:scale(.97)}.dhold.go .rp{opacity:1;stroke-dashoffset:0;transition:stroke-dashoffset 3s linear}.dhold:is(.busy,.ok) .rp{opacity:1;stroke-dashoffset:0;transition:none}.dhold.ok .rp{stroke:var(--amber)}.dhold.ok .ic{color:var(--amber)}
 .call.time .btn{min-width:56px}.call.time.still{animation:none}.call.doors .cb{background:rgba(26,19,6,.14);color:#1a1306}
 .call.new{animation:drop .3s var(--ease),alarm 1s ease-in-out .3s 3}@keyframes alarm{50%{background-color:rgba(255,87,87,.32);border-color:var(--sos);box-shadow:0 0 0 4px rgba(255,87,87,.24)}}
-@media(max-width:600px){.relrow{grid-template-columns:auto minmax(0,1fr);gap:10px}.acts .btn.door{padding:6px 12px;gap:8px}.slide{padding:0 12px 0 56px}
+@media(max-width:600px){.relrow{gap:10px}.relrow .slide{flex:1 1 0}.acts .btn.door{padding:6px 12px;gap:8px}.slide{padding:0 12px 0 56px}
  .call .btn{flex:1 1 0}#doord{padding:20px}#doorb{padding-top:8px}#doord h3{font-size:1.25rem;margin-bottom:10px}.dgrid{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1px auto;gap:22px}.dor span{padding:0 12px}.dwhen{margin:10px 0 12px}.dgrid section:last-child .dwhen{margin-bottom:0}.ta,.tw{width:92px}.tw{height:84px}.tw b,.tw i{font-size:3.25rem}.tw[data-w=a] b,.tw[data-w=a] i{font-size:2rem}.dhold{width:172px;height:172px}}
 @media(max-width:22em){.acts .btn.door{flex-direction:column;gap:2px;text-align:center;font-size:var(--t-cap);padding:6px 10px}.ta,.tw{width:76px}.tbs{gap:4px}}
 @media(max-height:780px) and (max-width:600px){.dhold{width:148px;height:148px}.tw{height:68px}#doord{padding:16px 20px}.dgrid{gap:18px}}
@@ -932,7 +932,7 @@ function fullHTML(){if(cur.cleared||!seatsOK)return'';const T=ALL()||1,n=nTaken(
 const waiting=()=>[...res].filter(k=>{const [s,r,i]=k.split(':');return st[s]?.[r]?.[i]===0});
 const isTaken=k=>{const [s,r,i]=k.split(':');return!!st[s]?.[r]?.[i]},backable=()=>[...cur.released].filter(k=>{const [s,r,i]=k.split(':');return raw.r[s+'_'+r+'_'+i]&&st[s]?.[r]?.[i]===0});
 function actsHTML(){if(!seatsOK||cur.cleared)return'';const n=waiting().length,h=hd(),b=h?backable().length:0,d=doorsHere(),t=d&&clock(d.due),on=d&&d.due<=Date.now(),back=`<button class="btn" data-act="unrelease">Bring back ${plural(b,'released seat')}</button>`;
- return (h?`<div class="relrow${n||b?'':' solo'}"><button class="btn door${on?' ok':''}" data-act="doors">${ic('door',22)}<span>Doors open${d?`<small>${on?'Since':'Set for'} ${t}</small>`:''}</span></button>${n?`<div class="slide"><span>Slide to release all (${n})</span><button type="button" class="slide-knob" aria-label="Release ${plural(n,'reserved seat')}">${ic('ret',22)}</button></div>`:b?back:''}</div>`
+ return (h?`<div class="relrow"><button class="btn door${on?' ok':''}" data-act="doors">${ic('door',22)}<span>Doors open${d?`<small>${on?'Since':'Set for'} ${t}</small>`:''}</span></button>${n?`<div class="slide"><span>Slide to release all (${n})</span><button type="button" class="slide-knob" aria-label="Release ${plural(n,'reserved seat')}">${ic('ret',22)}</button></div>`:b?back:''}</div>`
   :d?`<p class="dst">${ic('door',18)}${on?'Doors opened at':'Doors open at'} ${t}</p>`:'')+(b&&n?back:'')}
 const drawActs=()=>calm('acts',()=>{if(view.n==='ses'&&$('#acts'))keep(()=>{$('#acts').innerHTML=actsHTML()})});
 

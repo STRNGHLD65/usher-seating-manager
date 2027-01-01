@@ -244,7 +244,7 @@ window.usherBackend = (() => {
     const [title, text, fields, ok, links] = SCREENS[name];
     box.innerHTML = `<form><h2 id="acctt">${title}</h2><p class="muted">${esc(sub || text)}</p>${fields}<p class="warn" role="alert"${warn ? '' : ' hidden'}>${esc(warn || '')}</p>
       <div class="dfoot">${links.map(([k, t]) => `<button type="button" class="btn" data-go="${k}">${t}</button>`).join('')}${ok ? `<button class="btn pri">${ok}</button>` : ''}</div>
-      ${name === 'in' ? '<p class="demo"><button type="button" class="btn" data-go="demo">Try the demo</button></p>' : ''}</form>`;
+      ${name === 'in' && !SHARED_EMAIL ? '<p class="demo"><button type="button" class="btn" data-go="demo">Try the demo</button></p>' : ''}</form>`;
     if (!box.open) box.showModal();
     box.querySelector('input')?.focus();
   }

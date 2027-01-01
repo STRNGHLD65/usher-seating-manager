@@ -8,8 +8,9 @@ The same app as the Claude artifact, running on Supabase. The artifact in the fo
 |---|---|---|
 | `SUPABASE_URL` | `https://<project>.supabase.co` | No |
 | `SUPABASE_PUBLISHABLE_KEY` | starts with `sb_publishable_` | No |
+| `SUPABASE_SHARED_EMAIL` | confirmed account email used by the shared-password screen (optional) | No |
 
-That is all. Both are in `.env.example`. They end up in the page, which is safe: the rules in the database decide who sees what.
+The optional `SUPABASE_SHARED_EMAIL` removes the email field and lets everyone enter one shared account password. All password holders use that Supabase account and inherit its role. It is not a password stored in the site. The values end up in the page, which is safe: the rules in the database decide who sees what.
 Never use the secret key, the `service_role` key or the database password here. The build stops if the key is not a publishable one.
 
 ## Set up, once
@@ -21,7 +22,7 @@ Never use the secret key, the `service_role` key or the database password here. 
    insert into public.team_emails (church_id, id, role) select id, lower('YOU@EXAMPLE.COM'), 'leader' from c;
    ```
 3. **Email service.** In Authentication, Emails, SMTP Settings, add an email provider. Supabase's built-in email only reaches members of your Supabase organisation, at 2 emails an hour, so ushers could not confirm their accounts. The provider's password is stored in Supabase, never in this project.
-4. **Hosting.** Any static host works. Folder `standalone`, build command `node build.mjs`, output folder `dist`, plus the two variables above. Needs Node 22 or later.
+4. **Hosting.** Any static host works. Folder `standalone`, build command `node build.mjs`, output folder `dist`, plus the two required variables above. Set the optional shared email to remove individual email entry. Needs Node 22 or later.
 5. **Address.** In Authentication, URL Configuration, set Site URL to the address of the site and add the same address under Redirect URLs.
 6. **First sign-in.** Open the site, create an account with the email from step 2, then Settings, First set-up. Add everyone else under "Who can sign in".
 

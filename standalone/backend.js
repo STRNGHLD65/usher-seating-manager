@@ -2,7 +2,7 @@
    The app keeps talking in paths ("seats/<session>/s/C_0_4"); this file turns them into tables. */
 window.usherBackend = (() => {
   const meta = n => (document.querySelector(`meta[name="${n}"]`)?.content || '').trim();
-  const URL_ = meta('supabase-url'), KEY = meta('supabase-publishable-key');
+  const URL_ = meta('supabase-url'), KEY = meta('supabase-publishable-key'), SHARED_EMAIL = meta('supabase-shared-email');
   const api = { live: false, email: '', connect, signOut };
   let sb, church, role, me;
 
@@ -220,7 +220,9 @@ window.usherBackend = (() => {
   const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
   const field = (n, label, type, auto, more = '') => `<label class="f">${label}<input name="${n}" type="${type}" autocomplete="${auto}" required ${more}></label>`;
   const SCREENS = {
-    in: ['Sign in', 'Use the email your usher leader has for you.', field('email', 'Email', 'email', 'username') + field('pw', 'Password', 'password', 'current-password'), 'Sign in', [['up', 'Create account'], ['lost', 'Forgot password']]],
+    in: SHARED_EMAIL
+      ? ['Open the board', 'Enter the shared password to continue.', field('pw', 'Shared password', 'password', 'current-password'), 'Continue', []]
+      : ['Sign in', 'Use the email your usher leader has for you.', field('email', 'Email', 'email', 'username') + field('pw', 'Password', 'password', 'current-password'), 'Sign in', [['up', 'Create account'], ['lost', 'Forgot password']]],
     up: ['Create account', 'Use the email your usher leader has for you. We send a link to confirm it.', field('email', 'Email', 'email', 'username') + field('pw', 'Password (at least 8 characters)', 'password', 'new-password', 'minlength="8"'), 'Create account', [['in', 'I have an account']]],
     lost: ['Forgot password', 'We send you a link to choose a new one.', field('email', 'Email', 'email', 'username'), 'Send link', [['in', 'Back to sign in']]],
     fresh: ['New password', 'Choose a new password for your account.', field('pw', 'New password (at least 8 characters)', 'password', 'new-password', 'minlength="8"'), 'Save password', []],
@@ -228,7 +230,7 @@ window.usherBackend = (() => {
     wait: ['Almost there', '', '', 'Check again', [['out', 'Sign out']]],
     off: ['Can’t connect', 'Check the wifi, then try again. Nothing was lost.', '', 'Try again', [['out', 'Sign out']]],
   };
-  const SAID = { invalid_credentials: 'That email and password do not match.', email_not_confirmed: 'Open the link in your email first, then sign in.', weak_password: 'Choose a longer or less common password.', same_password: 'Choose a password you have not used here before.', over_email_send_rate_limit: 'Too many emails were sent just now. Try again in an hour.', over_request_rate_limit: 'Too many tries. Wait a few minutes.', email_address_not_authorized: 'Emails cannot be sent to this address yet. Tell the app owner: the email service is not set up.' };
+  const SAID = { invalid_credentials: SHARED_EMAIL ? 'That shared password did not match.' : 'That email and password do not match.', email_not_confirmed: 'Open the link in your email first, then sign in.', weak_password: 'Choose a longer or less common password.', same_password: 'Choose a password you have not used here before.', over_email_send_rate_limit: 'Too many emails were sent just now. Try again in an hour.', over_request_rate_limit: 'Too many tries. Wait a few minutes.', email_address_not_authorized: 'Emails cannot be sent to this address yet. Tell the app owner: the email service is not set up.' };
   let box, screen, answer;
   function draw(name, sub, warn) {
     if (!box) {
@@ -276,7 +278,7 @@ window.usherBackend = (() => {
       if (go !== 'go') { draw(go); continue; }
       if (screen === 'wait' || screen === 'off') { const s = await sb.auth.getSession(); session = s.data.session; if (!session) draw(s.error ? 'off' : 'in'); continue; }
       let r;
-      if (screen === 'in') r = await sb.auth.signInWithPassword({ email: v.email.trim(), password: v.pw });
+      if (screen === 'in') r = await sb.auth.signInWithPassword({ email: SHARED_EMAIL || v.email.trim(), password: v.pw });
       else if (screen === 'up') r = await sb.auth.signUp({ email: v.email.trim(), password: v.pw, options: { emailRedirectTo: back() } });
       else if (screen === 'lost') r = await sb.auth.resetPasswordForEmail(v.email.trim(), { redirectTo: back() });
       else r = await sb.auth.updateUser({ password: v.pw });

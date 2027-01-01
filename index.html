@@ -305,7 +305,7 @@ fieldset{border-radius:14px}.fgrid+p,.chk+p,.f+p{margin-top:14px}
 @media(prefers-contrast:more){:root{--line:#56647c;--muted:#c3ccda}}
 @media(prefers-reduced-motion:reduce){#calld[open],#posd[open],#ask[open]{animation:none}}
 /* under the map: doors open on the left, the release slider in the centre */
-.acts{align-items:center}.relrow{flex:1 0 100%;display:flex;justify-content:center;align-items:center;gap:12px}.relrow .slide{flex:0 1 300px;min-width:0}
+.acts{align-items:center}.relrow{flex:1 0 100%;display:flex;justify-content:center;align-items:center;gap:12px}.relrow .slide{flex:0 1 300px;min-width:0}.relrow.pair{flex:0 1 auto;display:grid;grid-template-columns:1fr 1fr;align-items:stretch}.btn.back.in{animation:fade 2s ease-in both}
 .acts .btn.door{flex:none;min-height:58px;padding:6px 18px;border-radius:18px;gap:10px;text-align:left;line-height:1.15}.btn.door small{display:block;font-size:var(--t-cap);color:var(--muted)}.btn.door.ok{border-color:rgba(245,184,61,.6)}.btn.door.ok .ic{color:var(--amber);opacity:1}
 .acts p.dst{flex:0 1 auto;display:flex;align-items:center;gap:8px;color:var(--text)}
 .slide{--sp:cubic-bezier(.3,1.45,.45,1);position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:center;justify-content:center;width:100%;height:58px;padding:0 16px 0 58px;border:1px solid #67728a;border-radius:999px;background:rgba(23,30,41,.58);box-shadow:inset 0 1px 0 rgba(255,255,255,.14),inset 0 0 0 1px rgba(255,255,255,.05),0 12px 32px rgba(0,0,0,.3);line-height:1.1;text-align:center;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
@@ -328,15 +328,15 @@ fieldset{border-radius:14px}.fgrid+p,.chk+p,.f+p{margin-top:14px}
 .dhold{appearance:none;position:relative;width:220px;height:220px;border:0;border-radius:50%;background:radial-gradient(circle at 50% 30%,#22304a,#141c29 72%);color:var(--text);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;font-size:var(--t-body);line-height:1.15;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 16px 36px -14px rgba(0,0,0,.8);transition:transform .3s var(--ease),background-color .3s}.dhold .ic{color:#9dc0ff}
 .dhold svg:first-child{position:absolute;inset:0;transform:rotate(-90deg)}.dhold circle{fill:none;stroke:var(--taken);stroke-width:6}.dhold .rp{stroke:var(--blue);stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1;opacity:0;transition:stroke-dashoffset .35s var(--ease),opacity .1s .3s}
 .dhold.go{transform:scale(.97)}.dhold.go .rp{opacity:1;stroke-dashoffset:0;transition:stroke-dashoffset 3s linear}.dhold:is(.busy,.ok) .rp{opacity:1;stroke-dashoffset:0;transition:none}.dhold.ok .rp{stroke:var(--amber)}.dhold.ok .ic{color:var(--amber)}
-.call.time .btn{min-width:56px}.call.time.still{animation:none}.call.doors .cb{background:rgba(26,19,6,.14);color:#1a1306}
+.call.time .btn{min-width:56px}.call.time.still{animation:none}.call.free{background:var(--green);border-color:var(--green)}.call:is(.doors,.free) .cb{background:rgba(26,19,6,.14);color:#1a1306}
 .call.new{animation:drop .3s var(--ease),alarm 1s ease-in-out .3s 3}@keyframes alarm{50%{background-color:rgba(255,87,87,.32);border-color:var(--sos);box-shadow:0 0 0 4px rgba(255,87,87,.24)}}
 @media(max-width:600px){.relrow{gap:10px}.relrow .slide{flex:1 1 0}.acts .btn.door{padding:6px 12px;gap:8px}.slide{padding:0 12px 0 56px}
  .call .btn{flex:1 1 0}#doord{padding:20px}#doorb{padding-top:8px}#doord h3{font-size:1.25rem;margin-bottom:10px}.dgrid{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1px auto;gap:22px}.dor span{padding:0 12px}.dwhen{margin:10px 0 12px}.dgrid section:last-child .dwhen{margin-bottom:0}.ta,.tw{width:92px}.tw{height:84px}.tw b,.tw i{font-size:3.25rem}.tw[data-w=a] b,.tw[data-w=a] i{font-size:2rem}.dhold{width:172px;height:172px}}
 @media(max-width:22em){.acts .btn.door{flex-direction:column;gap:2px;text-align:center;font-size:var(--t-cap);padding:6px 10px}.ta,.tw{width:76px}.tbs{gap:4px}}
 @media(max-height:780px) and (max-width:600px){.dhold{width:148px;height:148px}.tw{height:68px}#doord{padding:16px 20px}.dgrid{gap:18px}}
 @media(prefers-reduced-transparency:reduce){.slide{background:var(--panel2)}}
-@media(prefers-reduced-motion:reduce){.slide>span{background:none;color:var(--text);animation:none}.slide::before,.slide-knob,.dhold{transition:none}.slide.going .ic,.call.new,.born{animation:none}}
-#edge{position:fixed;inset:0;z-index:60;pointer-events:none;opacity:0;transition:opacity .6s}#edge.on{--c:245,184,61;opacity:.5;box-shadow:inset 0 0 0 2px rgba(var(--c),.95),inset 0 0 22px rgba(var(--c),.75),inset 0 0 90px rgba(var(--c),.42);animation:edge 1s ease-in-out 3}#edge.sos{--c:255,70,70}@keyframes edge{50%{opacity:1}}
+@media(prefers-reduced-motion:reduce){.slide>span{background:none;color:var(--text);animation:none}.slide::before,.slide-knob,.dhold{transition:none}.slide.going .ic,.call.new,.born,.btn.back.in{animation:none}}
+#edge{position:fixed;inset:0;z-index:60;pointer-events:none;opacity:0;transition:opacity .6s}#edge.on{--c:245,184,61;opacity:.5;box-shadow:inset 0 0 0 2px rgba(var(--c),.95),inset 0 0 22px rgba(var(--c),.75),inset 0 0 90px rgba(var(--c),.42);animation:edge 1s ease-in-out 3}#edge.sos{--c:255,70,70}#edge.free{--c:52,211,153}@keyframes edge{50%{opacity:1}}
 @media(prefers-reduced-motion:reduce){#edge{transition:none}#edge.on{animation:none}}
 /* ---- positions (from parts/positions.css) ---- */
 .pos-body{color:var(--text,#e7ebf1);line-height:1.45;min-width:0}
@@ -383,7 +383,7 @@ fieldset{border-radius:14px}.fgrid+p,.chk+p,.f+p{margin-top:14px}
 <dialog id="doord" aria-labelledby="doordt"><button class="btn dx" data-act="doorx" aria-label="Close">✕</button><h2 id="doordt">Doors open</h2><div id="doorb"></div></dialog>
 <dialog id="posd" aria-label="Position duties"><button class="btn dx" data-act="pclose" aria-label="Close">✕</button><div id="posb"></div></dialog>
 <dialog id="pwd" aria-labelledby="pwdt"><form data-form="pwd"><h2 id="pwdt"></h2><p id="pwdm" class="muted"></p><div id="pwdf"></div><p class="warn" id="pwde" role="alert" hidden></p><div class="dfoot"><button type="button" class="btn" data-act="pwdx">Cancel</button><button class="btn pri" id="pwdok"></button></div></form></dialog>
-<dialog id="rens" aria-labelledby="renst"><form data-form="renses"><h2 id="renst">Rename session</h2><label class="f">Session name<input name="n" maxlength="60" autocomplete="off" required></label><div class="dfoot"><button type="button" class="btn danger" data-act="delses">Delete session</button><div class="fend"><button type="button" class="btn" data-act="rensx">Cancel</button><button class="btn pri">Save</button></div></div></form></dialog>
+<dialog id="rens" aria-labelledby="renst"><form data-form="renses"><h2 id="renst">Name and date</h2><div class="fgrid"><label class="f">Session name<input name="n" maxlength="60" autocomplete="off" required></label><label class="f">Date<input type="date" name="d" required></label></div><div class="dfoot"><button type="button" class="btn danger" data-act="delses">Delete session</button><div class="fend"><button type="button" class="btn" data-act="rensx">Cancel</button><button class="btn pri">Save</button></div></div></form></dialog>
 <dialog id="ppl" aria-labelledby="pplt"><button class="btn dx" data-act="pplx" aria-label="Close">✕</button><h2 id="pplt">People Work</h2><div id="pplb"></div></dialog>
 <div class="rtip" id="rtip" role="tooltip" hidden></div>
 <script>
@@ -514,7 +514,7 @@ const SPN={w:'Wheelchair space',f:'Family seat',b:'Blocked'};
 const parseRel=t=>new Set((typeof t==='string'?t.slice(0,2e4):'').split(',').filter(x=>/^[LCR]2?_\d{1,2}_\d{1,2}$/.test(x)).map(x=>x.replace(/_/g,':')));
 const parseSpec=t=>new Map((typeof t==='string'?t.slice(0,2e4):'').split(',').map(x=>/^([LCR]2?_\d{1,2}_\d{1,2}):([wfb])$/.exec(x)).filter(Boolean).map(m=>[m[1].replace(/_/g,':'),m[2]]));
 const relStr=a=>[...a].map(k=>k.replace(/:/g,'_')).join(','),specStr=m=>[...m].map(([k,t])=>k.replace(/:/g,'_')+':'+t).join(',');
-const cleanSes=(d,id)=>Object.assign(cleanLay(d,id),{released:parseRel(d.released),spec:parseSpec(d.spec),name:txt(d.name)||'Untitled session',date:DATE.test(d.date)?d.date:'',cleared:d.cleared===true,taken:+d.taken||0});
+const cleanSes=(d,id)=>Object.assign(cleanLay(d,id),{released:parseRel(d.released),spec:parseSpec(d.spec),name:txt(d.name)||'Untitled session',date:DATE.test(d.date)?d.date:'',cleared:d.cleared===true,taken:+d.taken||0,relAt:+d.relAt||0,relBy:txt(d.relBy,80),relN:clamp(Math.round(+d.relN)||0,0,9999)});
 const cleanWall=(d,id)=>ASSET.test(d.asset)?{id,asset:d.asset,by:d.by,at:+d.at||0}:null;
 const DEF=cleanLay({name:'Main hall (default)',L:'8,9,10,11,12,12,12,13,13,14,15,16,16,17,17,18,18,18,7,7',C:'12,12,12,12,12,12,12,12,12,12,12,12,12,12,12,5+4',R:'7,9,10,11,11,12,14,12,13,14,15,15,16,16,14,13,13,13'},'default');
 const cnt=r=>Array.isArray(r)?r[0]+r[1]:r;
@@ -931,13 +931,13 @@ function fullHTML(){if(cur.cleared||!seatsOK)return'';const T=ALL()||1,n=nTaken(
 /* ---------- actions under the map ---------- */
 const waiting=()=>[...res].filter(k=>{const [s,r,i]=k.split(':');return st[s]?.[r]?.[i]===0});
 const isTaken=k=>{const [s,r,i]=k.split(':');return!!st[s]?.[r]?.[i]},backable=()=>[...cur.released].filter(k=>{const [s,r,i]=k.split(':');return raw.r[s+'_'+r+'_'+i]&&st[s]?.[r]?.[i]===0});
-function actsHTML(){if(!seatsOK||cur.cleared)return'';const n=waiting().length,h=hd(),b=h?backable().length:0,d=doorsHere(),t=d&&clock(d.due),on=d&&d.due<=Date.now(),back=`<button class="btn" data-act="unrelease">Bring back ${plural(b,'released seat')}</button>`;
- return (h?`<div class="relrow"><button class="btn door${on?' ok':''}" data-act="doors">${ic('door',22)}<span>Doors open${d?`<small>${on?'Since':'Set for'} ${t}</small>`:''}</span></button>${n?`<div class="slide"><span>Slide to release all (${n})</span><button type="button" class="slide-knob" aria-label="Release ${plural(n,'reserved seat')}">${ic('ret',22)}</button></div>`:b?back:''}</div>`
+function actsHTML(){if(!seatsOK||cur.cleared)return'';const n=waiting().length,h=hd(),b=h?backable().length:0,d=doorsHere(),t=d&&clock(d.due),on=d&&d.due<=Date.now(),age=Date.now()-freedAt,back=`<button class="btn door back${age<2e3?' in" style="animation-delay:-'+age+'ms':''}" data-act="unrelease" aria-label="Bring back ${plural(b,'released seat')}">${ic('ret',22)}<span>Bring back<small>${plural(b,'seat')}</small></span></button>`;
+ return (h?`<div class="relrow${b&&!n?' pair':''}"><button class="btn door${on?' ok':''}" data-act="doors">${ic('door',22)}<span>Doors open${d?`<small>${on?'Since':'Set for'} ${t}</small>`:''}</span></button>${n?`<div class="slide"><span>Slide to release all (${n})</span><button type="button" class="slide-knob" aria-label="Release ${plural(n,'reserved seat')}">${ic('ret',22)}</button></div>`:b?back:''}</div>`
   :d?`<p class="dst">${ic('door',18)}${on?'Doors opened at':'Doors open at'} ${t}</p>`:'')+(b&&n?back:'')}
 const drawActs=()=>calm('acts',()=>{if(view.n==='ses'&&$('#acts'))keep(()=>{$('#acts').innerHTML=actsHTML()})});
 
 /* ---------- slide to release: the slider from Production House Manager, then its particles set the reserved seats free ---------- */
-let sl=null,fxN=0; // sl: a finger is on the slider. fxN: the particles are in the air. Live redraws wait for both
+let sl=null,fxN=0,freedAt=0; // sl: a finger is on the slider. fxN: the particles are in the air. Live redraws wait for both
 const slideMax=el=>el.clientWidth-el.lastElementChild.offsetWidth-8,slideTo=(el,x)=>el.style.setProperty('--x',x+'px');
 document.addEventListener('pointerdown',e=>{const k=e.target.closest('.slide-knob'),el=k&&k.parentElement;if(!el||sl||e.button||el.matches('.going,.done'))return;sl={el,x:e.clientX,id:e.pointerId};el.classList.add('dragging');k.setPointerCapture(e.pointerId)});
 document.addEventListener('pointermove',e=>{if(sl&&e.pointerId===sl.id)slideTo(sl.el,clamp(e.clientX-sl.x,0,slideMax(sl.el)))});
@@ -946,10 +946,16 @@ document.addEventListener('click',e=>{const k=e.target.closest('.slide-knob');if
 // a release is one save on the session: the reservations and their names stay, so it can be taken back
 async function release(el){const id=sid(),ks=waiting(),say=(t,i)=>{el.firstElementChild.textContent=t;el.lastElementChild.innerHTML=ic(i,22)};if(!hd()||!ks.length||fxN||el.matches('.going,.done'))return;
  fxN=1;el.classList.add('going');say('Releasing…','ret');slideTo(el,slideMax(el));
- try{await Store.editSes(id,d=>({released:relStr(new Set([...parseRel(d.released),...ks]))}))}catch(e){el.classList.remove('going');say(`Slide to release all (${ks.length})`,'ret');slideTo(el,0);thaw();return wfail(e)}
- el.classList.replace('going','done');say('Released','tick');if(sid()===id&&view.n==='ses')await freeFx(el);thaw();
+ try{await Store.editSes(id,d=>({released:relStr(new Set([...parseRel(d.released),...ks])),relAt:Date.now(),relBy:me,relN:ks.length}))}catch(e){el.classList.remove('going');say(`Slide to release all (${ks.length})`,'ret');slideTo(el,0);thaw();return wfail(e)}
+ el.classList.replace('going','done');say('Released','tick');if(sid()===id&&view.n==='ses')await freeFx(el);freedAt=Date.now();thaw();
  if(sid()===id){undo={rel:id};toast(plural(ks.length,'reserved seat')+' released',true)}}
-const thaw=()=>{fxN=0;settle()};
+const thaw=()=>{fxN=0;settle();drawCalls()};
+/* seats released: kept on the session, so bringing them back takes the alert away everywhere. It waits for the particles, as it would push the seats down */
+let relOff=0,relSeen=[0,0];
+function relNow(){const c=cur;if(!c||c.cleared||!c.relAt||c.relAt===relOff||fxN)return null;
+ // phone clocks differ, so a release under 90 seconds old counts as just now
+ if(relSeen[0]!==c.relAt)relSeen=[c.relAt,Math.abs(Date.now()-c.relAt)<9e4?Date.now():c.relAt];const t=relSeen[1];return Date.now()-t<DOORMIN*6e4?{k:c.relAt,t}:null}
+function relHTML(){const r=relNow();return r?`<div class="call time free${Date.now()-r.t<12e3?'':' still'}"><span class="cb">${ic('tick',24)}</span><div><b>Reserved seats are free</b><small>${plural(cur.relN,'seat')} · ${clock(r.t)} · from ${esc(who(cur.relBy))}</small></div><button class="btn" data-act="relok">OK</button></div>`:''}
 function freeFx(el){return new Promise(end=>{const seats=[...document.querySelectorAll('#ov .s-rsv')].map(e=>({e,b:e.getBoundingClientRect()})).sort((a,b)=>b.b.left-a.b.left);
  if(!seats.length||document.hidden||matchMedia('(prefers-reduced-motion:reduce)').matches)return end();
  const c=document.createElement('canvas'),x=c.getContext('2d'),q=Math.min(2,devicePixelRatio||1),W=innerWidth,Hh=innerHeight,y0=scrollY,rnd=Math.random,dots=[],box=el.getBoundingClientRect(),n=seats.length,LAST=1180,BACK=620;
@@ -971,7 +977,7 @@ function freeFx(el){return new Promise(end=>{const seats=[...document.querySelec
    x.fillStyle=`rgba(${mix(k)},${o*.22})`;x.beginPath();x.arc(X,Y,d.r*2.6,0,7);x.fill();x.fillStyle=`rgba(${mix(k)},${o})`;x.beginPath();x.arc(X,Y,d.r,0,7);x.fill()});
   requestAnimationFrame(f)})})}
 // seats that someone else has sat in meanwhile stay theirs
-function unrelease(){const id=sid(),n=backable().length;if(!hd())return;Store.editSes(id,d=>({released:relStr([...parseRel(d.released)].filter(isTaken))})).then(()=>toast(plural(n,'seat')+' reserved again'),wfail)}
+function unrelease(){const id=sid(),n=backable().length;if(!hd())return;Store.editSes(id,d=>({released:relStr([...parseRel(d.released)].filter(isTaken)),relAt:0})).then(()=>toast(plural(n,'seat')+' reserved again'),wfail)}
 const unrel=(id,ks)=>ks.length?Store.editSes(id,d=>({released:relStr([...parseRel(d.released)].filter(k=>!ks.includes(k)))})):Promise.resolve();
 const syncRes=()=>{res=new Set();for(const id in raw.r)if(raw.r[id]){const [s,r,i]=id.split('_'),k=key(s,r,i);if(st[s]?.[r]?.[i]!==undefined&&!cur.released.has(k))res.add(k)}};
 function setSpec(s,r,i){const k=key(s,r,i),t=spec(k)===smode?'':smode,id=sid();
@@ -988,20 +994,21 @@ const callPos=(id,c)=>{const n=callNm[id];return n&&n.by===c.by?n.pos:''};
 const calling=()=>new Set(openCalls().map(([id,c])=>callPos(id,c)).filter(Boolean)); // positions with an open call: lit on the map and in Today's team
 const caller=(id,c)=>{if(c.by===me)return'You';const n=callNm[id];if(n&&n.by===c.by)return short(n.name);const w=who(c.by);return w==='someone'?'An usher':w};
 function onCallNames(ch){ch.forEach(({id,data:d})=>{const n=d&&txt(d.name);n?callNm[id]={name:n,by:txt(d.by,80),pos:typeof d.pos==='string'&&Object.hasOwn(POS_BY,d.pos)?d.pos:''}:delete callNm[id]});drawCalls()}
-/* an unanswered call for a runner keeps the edge red; any other alert lights it for 15 seconds. Red wins over yellow */
-const EDGE=15e3;let edgeK='';
+/* an unanswered call for a runner keeps the edge red; any other alert lights it for 15 seconds, a short message for 6. Red wins, then the newest */
+const EDGE=15e3;let edgeK='',lit=null;const light=c=>{lit={t:Date.now(),c};edge()};
 function edge(){const t=Date.now(),e=$('#edge'),c=openCalls().filter(([,c])=>c.kind==='run'?!c.go:t-c.t<EDGE).map(([id,c])=>id+c.t),d=doors&&doors.key!==doorsOff&&t>=doors.due&&t-doors.due<EDGE,n=notice&&notice.at!==noticeOff&&t-(notice.end-notice.min*6e4)<EDGE,
- k=c.length?'sos '+c:d?'d'+doors.key:n?'n'+notice.at:'';if(k===edgeK)return;const more=k&&(!k.startsWith('sos')||!edgeK.startsWith('sos')||c.some(x=>!edgeK.includes(x)));edgeK=k;if(!k)return e.classList.remove('on');
- if(more){e.className='';void e.offsetWidth}e.className=c.length?'on sos':'on'}
+ r=relNow(),[,lk='',lc='']=[d&&[doors.due,'d'+doors.key],n&&[notice.end-notice.min*6e4,'n'+notice.at],r&&t-r.t<EDGE&&[r.t,'r'+r.k,' free'],lit&&t-lit.t<6e3&&[lit.t,'l'+lit.t,lit.c]].filter(Boolean).sort((a,b)=>b[0]-a[0])[0]||[],
+ k=c.length?'sos '+c:lk;if(k===edgeK)return;const more=k&&(!k.startsWith('sos')||!edgeK.startsWith('sos')||c.some(x=>!edgeK.includes(x)));edgeK=k;if(!k)return e.classList.remove('on');
+ if(more){e.className='';void e.offsetWidth}e.className=c.length?'on sos':'on'+lc}
 function drawCalls(){const e=$('#calls');if(!e)return;edge();const L=openCalls(),k=[...calling()].join();
  if(k!==callK){callK=k;calm('callmap',()=>{if(cur&&view.n==='ses'&&$('#ov'))keep(()=>{$('#ov').innerHTML=ovHTML();$('#ros').innerHTML=rosterHTML()})})}
- const h=doorsHTML()+noticeHTML()+L.map(([id,c])=>{const pos=callPos(id,c);return `<div class="call${c.by!==me&&!c.go&&Date.now()-c.t<12e3?' new':''}"><span class="cb">${pos&&pos===POS_BY[pos].label?esc(pos):ic('call',22)}</span><div><b>${esc(caller(id,c))}</b><small>${esc(callText(c))}${pos&&pos!==POS_BY[pos].label?' · '+esc(POS_BY[pos].label):''} · ${ago(c.t)}${c.go?` · ${c.go===me?'you are':esc(who(c.go))+' is'} going`:''}</small></div>${canTap()?`${c.kind==='run'&&!c.go?`<button class="btn go" data-act="callgo" data-id="${id}">I’ll go</button>`:''}<button class="btn" data-act="calldone" data-id="${id}">${c.kind==='run'?'Done':'Clear'}</button>`:''}</div>`}).join('');
+ const h=doorsHTML()+relHTML()+noticeHTML()+L.map(([id,c])=>{const pos=callPos(id,c);return `<div class="call${c.by!==me&&!c.go&&Date.now()-c.t<12e3?' new':''}"><span class="cb">${pos&&pos===POS_BY[pos].label?esc(pos):ic('call',22)}</span><div><b>${esc(caller(id,c))}</b><small>${esc(callText(c))}${pos&&pos!==POS_BY[pos].label?' · '+esc(POS_BY[pos].label):''} · ${ago(c.t)}${c.go?` · ${c.go===me?'you are':esc(who(c.go))+' is'} going`:''}</small></div>${canTap()?`${c.kind==='run'&&!c.go?`<button class="btn go" data-act="callgo" data-id="${id}">I’ll go</button>`:''}<button class="btn" data-act="calldone" data-id="${id}">${c.kind==='run'?'Done':'Clear'}</button>`:''}</div>`}).join('');
  if(e.dataset.h!==h){e.dataset.h=h;calm('calls',()=>keep(()=>{e.innerHTML=e.dataset.h}))}}
 let callsOn=false;
 function onCalls(ch,fc){ch.forEach(({id,data:d})=>{const old=calls[id],m=/^(run|full)_([LCR]2?|F)$/.exec(id);if(!d||!m){delete calls[id];return}const [,kind,at]=m;
   const c=calls[id]={kind,at,by:txt(d.by,80),t:+d.at||0,go:txt(d.go,80)};
   if(!callsOn||!place(at))return;if((!old||old.t!==c.t)&&c.by!==me){if(authed()){chime('help');buzz([200,100,200])}else buzz(200);setTimeout(()=>{if(calls[id]===c){const p=callPos(id,c);toast(`${caller(id,c)}${p?` · ${POS_BY[p].label}`:''} · ${callText(c)}`)}},250)} // the name is a separate doc: give it a moment
-  else if(old&&!old.go&&c.go&&c.go!==me&&c.by===me)nameP(c.go).then(n=>toast(n+' is on the way'))});if(!fc)callsOn=true;drawCalls()}
+  else if(old&&!old.go&&c.go&&c.go!==me&&c.by===me)nameP(c.go).then(n=>{toast(n+' is on the way');light(' free')})});if(!fc)callsOn=true;drawCalls()}
 const callFail=e=>toast(e&&e.code==='invalid_argument'?'Not allowed with your access':'Not sent: check your connection');
 function callDraw(){$('#calldb').innerHTML=`<p>Where?</p><div class="acts">${[...SEC.map(s=>s.id),'F'].map(k=>`<button class="btn${callAt===k?' on':''}" data-act="callat" data-k="${k}" aria-pressed="${callAt===k}">${esc(place(k))}</button>`).join('')}</div><p>What do you need?</p><div class="acts"><button class="btn pri" data-act="callsend" data-k="run">Need a runner</button><button class="btn" data-act="callsend" data-k="full">${callAt==='F'?'Foyer':'Section'} full</button></div>`}
 function sendCall(kind){const id=kind+'_'+callAt,c=calls[id];closeDlg($('#calld'),null);if(!canTap())return;if(c&&Date.now()-c.t<CALLMIN*6e4)return toast('Already called: '+callText(c));
@@ -1117,14 +1124,14 @@ async function saveLay(){const n=nw,id=sid();if(!n||n.busy||!id||!hd()||cur.clea
  if(nw!==n||sid()!==id||!hd())return;n.busy=true;n.msg='';render();
  const has=k=>{const [q,r,i]=k.split(':');return n[q]?.[r]!==undefined&&i<cnt(n[q][r])};
  try{await Store.editSes(id,d=>({...lay,released:relStr([...parseRel(d.released)].filter(has)),spec:specStr([...parseSpec(d.spec)].filter(([k])=>has(k)))}))}catch(e){n.busy=false;n.msg=e&&e.code==='invalid_argument'?'Not allowed with your access.':'Not saved: check your connection and try again.';if(nw===n)render();return}
- let m='Layout saved';if(sid()===id)relayout(cleanSes({name:cur.name,date:cur.date,createdAt:cur.createdAt,cleared:cur.cleared,taken:cur.taken,released:relStr(cur.released),spec:specStr(cur.spec),...lay},id));
+ let m='Layout saved';if(sid()===id)relayout(cleanSes({name:cur.name,date:cur.date,createdAt:cur.createdAt,cleared:cur.cleared,taken:cur.taken,released:relStr(cur.released),relAt:cur.relAt,relBy:cur.relBy,relN:cur.relN,spec:specStr(cur.spec),...lay},id));
  // a removed chair takes its mark with it, or the mark would return if the chair is added back
  try{await wipeMarks(id,x=>{const [k,r,i]=x.split('_'),has=a=>a[r]!==undefined&&i<cnt(a[r]);return has(nl[k]||[])||sid()===id&&has(cur[k]||[])})}catch(e){m='Layout saved, but some marks on removed seats could not be cleared'}
  if(n.save)try{await Store.addLayout({name:txt(cur&&sid()===id?cur.name+' layout':'New layout'),...layDoc(nl)})}catch(e){m='Layout saved for this session, but not to the saved layouts'}
  if(nw===n){nw=null;if(view.n==='lay')view={n:'ses'};render();scrollTo(0,0)}toast(m)}
 function setSec(s){const two=has2(s);SEC=ALL6.filter(k=>k[1]===undefined||s[k].length).map(k=>({id:k,short:SECN[k[0]],up:!!k[1],name:(two?s[k[1]?'f2':'f1']+' · ':'')+SECN[k[0]],rows:s[k]}));byId=Object.fromEntries(SEC.map(x=>[x.id,x]))}
 // the open session changed, here or on another device: keep every mark that still has a seat
-function relayout(s){const same=layKey(s)===layKey(cur),nm=s.f1!==cur.f1||s.f2!==cur.f2,x=nm||relStr(s.released)+specStr(s.spec)!==relStr(cur.released)+specStr(cur.spec);cur=s;if(same){if(nm)setSec(s);bar();if(x){syncRes();calm('sesx',()=>{if(INSES.includes(view.n))soft()});pplSync()}return}const o=st;setSec(s);st={};res=new Set();undo=null;lastW=null;
+function relayout(s){const same=layKey(s)===layKey(cur),nm=s.f1!==cur.f1||s.f2!==cur.f2,x=nm||relStr(s.released)+specStr(s.spec)!==relStr(cur.released)+specStr(cur.spec);cur=s;drawCalls();if(same){if(nm)setSec(s);bar();if(x){syncRes();calm('sesx',()=>{if(INSES.includes(view.n))soft()});pplSync()}return}const o=st;setSec(s);st={};res=new Set();undo=null;lastW=null;
  SEC.forEach(x=>{st[x.id]=x.rows.map((r,ri)=>Array.from({length:cnt(r)},(_,i)=>{const id=x.id+'_'+ri+'_'+i;if(raw.r[id]&&!cur.released.has(key(x.id,ri,i)))res.add(key(x.id,ri,i));return o[x.id]?.[ri]?.[i]??(raw.s[id]?1:0)}))});
  if(view.n==='sec'&&!byId[view.sec])view={n:'ses'};if(INSES.includes(view.n))soft();pplSync()}
 
@@ -1464,6 +1471,11 @@ function openSes(id){const s=sessions[id];if(!s)return;at(id);stopSim();sesU.for
  const err=e=>{onErr(e);note()};w(Store.watchSeats,(x,f)=>{onSeats(x,f,rd);rd=1},err);w(Store.watchRes,onRes,err);w(Store.watchNames,onNames,()=>{});w(Store.watchHolds,onHolds,()=>{});w(Store.watchCalls,onCalls,()=>{});w(Store.watchCallNames,onCallNames,()=>{});
  w(Store.watchRoster,onRoster,()=>{rosterOff=true;drawRos()})}
 function goHome(){at(null);stopSim();undo=null;clearTimeout(tt);$('#toast').classList.remove('on');sesU.forEach(f=>f());sesU=[];cur=null;nw=null;view={n:'home'};render();scrollTo(0,0)}
+// the date is sent only when the person changed it, so a rename never moves a session
+async function saveNameDate(name,date,was,id){if(!name||!DATE.test(date)||!hd())return;closeDlg($('#rens'),null);const moved=date!==was;
+ // a past date puts the session in the weekly stats, and after a month its seat marks are cleared
+ if(moved&&daysOld(date)>0&&!await ask(`${fmtDate(date)} has already passed. This session will count as a past gathering: it goes into the weekly stats, and its seat marks and reserved names are cleared once it is a month old. Use this date?`,'Use this date')||!hd())return;
+ Store.updSes(id,moved?{name,date}:{name}).then(()=>toast(moved?'Saved. The date is now '+fmtDate(date):'Renamed'),wfail)}
 async function delSes(id){const s=sessions[id];if(!s||!hd()||!await ask(`Delete "${s.name}" (${fmtDate(s.date)}) for everyone? Its seat marks, reserved names and team are deleted too. This cannot be undone.`,'Delete')||!hd())return;
  if(sid()===id)goHome();toast('Deleting…');
  // the session itself goes last, so a failed delete can be tried again
@@ -1564,7 +1576,7 @@ const clock=ms=>new Date(ms).toLocaleTimeString('en-US',{hour:'numeric',minute:'
 const doorsHere=()=>doors&&doors.sid===sid()&&Date.now()-doors.due<432e5?doors:null;
 function onDoors(d){const at=d?+d.at:0,old=doors;if(!(at>0&&at<8e15))doors=null;else if(!old||old.key!==at){
   // opened just now: phone clocks differ, so it counts from when it arrives
-  const now=d.now===true&&Math.abs(Date.now()-at)<9e4;doors={key:at,due:now?Date.now():at,by:txt(d.by,80),sid:txt(d.sid,80)};if(noticeOn&&doors.by!==me&&doors.due>Date.now())toast('Doors open at '+clock(at))}
+  const now=d.now===true&&Math.abs(Date.now()-at)<9e4;doors={key:at,due:now?Date.now():at,by:txt(d.by,80),sid:txt(d.sid,80)};if(noticeOn&&doors.due>Date.now()){light('');if(doors.by!==me)toast('Doors open at '+clock(at))}}
  drawActs();doorTick();drawCalls()}
 function doorTick(){edge();if($('#doord').open)doorShow();const d=doors;if(!d||rang===d.key)return;const late=Date.now()-d.due;if(late<0)return;rang=d.key;if(late<9e4){chime('doors');buzz([300,150,300,150,300])}drawActs();drawCalls()}
 setInterval(doorTick,1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)doorTick()});
@@ -1735,6 +1747,7 @@ document.addEventListener('click',async e=>{if(e.target.tagName==='DIALOG'){cons
   case 'doorok':if(doors)doorsOff=doors.key;drawCalls();break;
   case 'notice':if(hd())Store.put('notices/now',{min:+d.m,at:Date.now(),by:me}).then(()=>toast('Sent to every usher: '+minT(+d.m).toLowerCase()),callFail);break;
   case 'notback':if(hd())Store.del('notices/now').then(()=>toast('Taken back'),callFail);break;
+  case 'relok':relOff=cur?cur.relAt:0;drawCalls();break;
   case 'notok':if(notice)noticeOff=notice.at;drawCalls();break;
   case 'settings':if(view.n==='set')break;view={n:'set',from:view.n==='home'?null:view};render();scrollTo(0,0);break;
   case 'team':renaming=null;view={n:'team',k:d.k,from:view};render();scrollTo(0,0);break;
@@ -1750,7 +1763,7 @@ document.addEventListener('click',async e=>{if(e.target.tagName==='DIALOG'){cons
   case 'editlay':if(hd()&&cur&&!cur.cleared){nw={...rowsOf(cur),cnt:{},base:layKey(cur),edit:true,step:2,save:false,msg:''};view={n:'lay'};render();scrollTo(0,0)}break;
   case 'laycancel':nw=null;view={n:'ses'};render();scrollTo(0,0);break;
   case 'people':openPpl();break;
-  case 'renses':if(hd()&&cur){const f=$('#rens form');f.n.value=cur.name;f.dataset.sid=cur.id;openDlg($('#rens'));f.n.select()}break;
+  case 'renses':if(hd()&&cur){const f=$('#rens form');f.n.value=cur.name;f.d.value=f.dataset.was=cur.date;f.dataset.sid=cur.id;openDlg($('#rens'));f.n.select()}break;
   case 'delses':{const id=$('#rens form').dataset.sid;closeDlg($('#rens'),null);delSes(id);break}
   case 'rensx':closeDlg($('#rens'),null);break;
   case 'archive':archive();break;
@@ -1820,7 +1833,7 @@ document.addEventListener('submit',e=>{e.preventDefault();const f=e.target,k=f.d
  else if(f.dataset.form==='plan')plnSave(f);
  else if(f.dataset.form==='lay')saveLay();
  else if(f.dataset.form==='pwd')pwSubmit(f);
- else if(f.dataset.form==='renses'){const n=txt(f.n.value);if(!n||!hd())return;closeDlg($('#rens'),null);Store.updSes(f.dataset.sid,{name:n}).then(()=>toast('Renamed'),wfail)}
+ else if(f.dataset.form==='renses')saveNameDate(txt(f.n.value),f.d.value,f.dataset.was,f.dataset.sid)
  else if(f.dataset.form==='ren')rename(f.dataset.n,f.n.value);
  else if(f.dataset.form==='addl'){const raw=f.n.value,t=txt(raw);if(!t)return;
   const n=everyone().find(x=>x.toLowerCase()===t.toLowerCase())||t; // the same person keeps one spelling

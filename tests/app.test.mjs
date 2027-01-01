@@ -399,8 +399,20 @@ test('usher core renames a session; others cannot', () => w$(SES, async w => {
   const p = await w.open('leader'), u = await w.open('usher');
   await openSes(p); await openSes(u);
   assert.equal(await count(u, '[data-act=renses]'), 0);
-  await act(p, 'renses'); await p.fill('#rens input', 'Easter gathering'); await p.press('#rens input', 'Enter');
-  await u.waitForFunction(() => document.querySelector('#bar').textContent.includes('Easter gathering'));
+  await act(p, 'renses'); assert.equal(await p.inputValue('#rens [name=d]'), '2027-01-03'); await p.fill('#rens [name=n]', 'Easter gathering');
+  w.data.get('sessions/s1').date = '2027-01-17'; // someone else moves it while the box is open
+  await p.press('#rens [name=n]', 'Enter'); await u.waitForFunction(() => document.querySelector('#bar').textContent.includes('Easter gathering'));
+  assert.equal(w.get('sessions/s1').date, '2027-01-17', 'a rename leaves the date alone');
+}));
+
+test('the date of a session can be changed with its name; a past date asks first', () => w$({ 'sessions/s1': { ...SES['sessions/s1'], date: '2099-03-01' } }, async w => {
+  const p = await w.open('leader'), u = await w.open('usher'); await openSes(p); await openSes(u); const date = () => w.get('sessions/s1').date;
+  const set = async d => { await act(p, 'renses'); await p.fill('#rens [name=d]', d); await p.click('#rens .pri'); };
+  await set('2099-03-08'); await until(() => date() === '2099-03-08', 'moved'); assert.equal(w.get('sessions/s1').name, 'Test Sunday'); await toastIs(p, 'The date is now .*2099');
+  await u.waitForFunction(() => /2099/.test(document.querySelector('#bar').textContent) && /8/.test(document.querySelector('#bar .xs').textContent));
+  await set('2020-03-01'); assert.match(await p.textContent('#askm'), /already passed/); await act(p, 'ano'); await sleep(200); assert.equal(date(), '2099-03-08');
+  await set('2020-03-01'); await act(p, 'ayes'); await until(() => date() === '2020-03-01', 'a past date after asking');
+  await act(p, 'renses'); await p.fill('#rens [name=d]', ''); await p.click('#rens .pri'); await sleep(200); assert.equal(await count(p, '#rens[open]'), 1); assert.equal(date(), '2020-03-01'); // an empty date is not saved
 }));
 
 test('full names in pickers; first two names once picked, unless two people share them', () => w$({ ...SES, 'lists/all': { names: ['Test Alpha Bravo Carol', 'Test Delta One', 'Test Delta Two'] }, 'rosters/s1/p/A1': { names: ['Test Alpha Bravo Carol', 'Test Delta One'] } }, async w => {
@@ -479,7 +491,7 @@ test('release all reserved seats: arrived ones stay, names come back with the se
   await slide(p); await p.waitForSelector('canvas.fx'); await until(() => w.get('sessions/s1').released, 'released');
   await openSec(u); await skipWho(u); await has(u, seat('L', 0, 0), '!rsv'); await u.click(seat('L', 0, 0)); await until(() => w.get('seats/s1/s/L_0_0')?.st === 1, 'anyone can sit');
   assert.equal(w.paths('resnames/').length, 3); assert.equal(await count(u, '[data-act=unrelease]'), 0);
-  await p.waitForFunction(() => document.querySelector('[data-act=unrelease]')?.textContent === 'Bring back 1 released seat');
+  await p.waitForFunction(() => document.querySelector('[data-act=unrelease]')?.getAttribute('aria-label') === 'Bring back 1 released seat');
   await act(p, 'unrelease'); await until(() => w.get('sessions/s1').released === 'L_0_0', 'only the free seat comes back');
   await openSec(p, 'C'); await has(p, seat('C', 0, 1), 'rsv'); assert.match(await p.getAttribute(seat('C', 0, 1), 'aria-label'), /Test Two/);
 }));
@@ -488,6 +500,16 @@ test('release: Undo in the message brings the reservations back; reserving one s
   const p = await w.open('leader'); await openSes(p); const rel = async () => { await p.focus('.slide-knob'); await p.keyboard.press('Enter'); await until(() => w.get('sessions/s1').released === 'L_0_0,L_0_1', 'released'); };
   await rel(); await p.click('#tundo'); await until(() => w.get('sessions/s1').released === '', 'undone'); await p.waitForSelector('.slide:not(.done)'); assert.equal(await count(p, 'canvas.fx'), 0);
   await rel(); await p.waitForSelector('[data-act=unrelease]'); await openSec(p); await act(p, 'rsvmode'); await p.click(seat('L', 0, 0)); await until(() => w.get('sessions/s1').released === 'L_0_1', 'one is reserved again'); await has(p, seat('L', 0, 0), 'rsv');
+}));
+
+test('released seats: a green alert and glow on every device after the particles; Bring back fades in at the size of Doors open and takes the alert away', () => w$({ ...SES, ...RSV('L', 0, 0), ...RSV('L', 0, 1) }, async w => {
+  const p = await w.open('leader'), u = await w.open('usher'); await openSes(p); await openSes(u); await slide(p); await p.waitForSelector('canvas.fx'); assert.equal(await count(p, '.call.free'), 0, 'not while the particles fly');
+  await u.waitForSelector('.call.free'); assert.match(await u.textContent('.call.free'), /Reserved seats are free2 seats/); assert.equal(await u.getAttribute('#edge', 'class'), 'on free');
+  await p.waitForSelector('[data-act=unrelease]'); assert.ok(await p.evaluate(() => +getComputedStyle(document.querySelector('[data-act=unrelease]')).opacity < .6), 'starts faint'); await p.waitForSelector('.call.free'); assert.equal(await p.getAttribute('#edge', 'class'), 'on free');
+  const [a, b] = await p.evaluate(() => [...document.querySelectorAll('.relrow .btn')].map(e => [e.offsetWidth, e.offsetHeight])); assert.ok(Math.abs(a[0] - b[0]) < 2); assert.equal(a[1], b[1]); await p.waitForFunction(() => getComputedStyle(document.querySelector('[data-act=unrelease]')).opacity === '1');
+  await act(u, 'relok'); await until(async () => await count(u, '.call.free') === 0, 'dismissed'); assert.equal(await u.getAttribute('#edge', 'class'), 'free', 'the glow goes with the popup');
+  const n = await w.open('usher'); await openSes(n); await n.waitForSelector('.call.free'); // someone who opens the session later still sees it
+  await act(p, 'unrelease'); for (const x of [p, n]) { await until(async () => await count(x, '.call.free') === 0, 'gone everywhere'); assert.ok(!/on/.test(await x.getAttribute('#edge', 'class'))); }
 }));
 
 const ears = p => p.evaluate(() => { window.__ch = []; chime = k => __ch.push(k); }), heard = p => p.evaluate(() => __ch.join());
@@ -513,14 +535,14 @@ test('doors open: the time starts at now, arrows, keys and swipes change it, and
   await l.click('.ta[data-w=a][data-n="1"]'); assert.equal(await box('a'), 'PM'); await l.focus('.tw[data-w=m]'); await l.keyboard.press('ArrowDown'); assert.equal(await box('m'), '59');
   const b = await l.locator('.tw[data-w=h]').boundingBox(); await l.mouse.move(b.x + 40, b.y + 70); await l.mouse.down(); await l.mouse.move(b.x + 40, b.y - 22, { steps: 8 }); await sleep(120); await l.mouse.up(); await until(async () => await box('h') === '10', 'swiped up two');
   await until(async () => await l.evaluate(() => document.querySelector('.tw[data-w=h]>div').style.transform) === 'translateY(0%)', 'settled');
-  await w.op(l, 'set', 'notices/doors', { at: Date.now() + 2500, by: 'x', sid: 's1', now: false }); await u.waitForSelector('.dst'); assert.match(await u.textContent('.dst'), /Doors open at/); assert.equal(await heard(u), '');
+  await w.op(l, 'set', 'notices/doors', { at: Date.now() + 2500, by: 'x', sid: 's1', now: false }); await u.waitForSelector('.dst'); assert.match(await u.textContent('.dst'), /Doors open at/); assert.equal(await u.getAttribute('#edge', 'class'), 'on'); assert.equal(await heard(u), '');
   await l.waitForSelector('#dset:not([hidden])'); await u.waitForSelector('.call.doors'); assert.equal(await heard(u), 'doors');
 }));
 
 test('a call chimes on usher core devices only, and the message names the usher and position', () => w$({ ...SES, 'rosters/s1/p/A2': { names: ['Test Bravo'] } }, async w => {
   const l = await w.open('leader'), u = await w.open('usher'), c = await w.open('usher'); for (const p of [l, u, c]) { await openSes(p); await ears(p); } await c.evaluate(() => { meName = 'Test Bravo'; });
   await openSec(c, 'L'); await act(c, 'call'); await act(c, 'callsend', '[data-k="run"]'); await toastIs(l, 'Test Bravo.*A2|Test Bravo.*Runner'); await l.waitForSelector('.call.new'); assert.equal(await l.getAttribute('#edge', 'class'), 'on sos'); assert.equal(await heard(l), 'help'); assert.equal(await heard(u), ''); assert.equal(await heard(c), '');
-  await l.evaluate(() => { Object.values(calls)[0].t -= 60e3; edge(); }); assert.equal(await l.getAttribute('#edge', 'class'), 'on sos'); await act(u, 'callgo'); await until(async () => !/on/.test(await l.getAttribute('#edge', 'class')), 'someone is going: the glow ends');
+  await l.evaluate(() => { Object.values(calls)[0].t -= 60e3; edge(); }); assert.equal(await l.getAttribute('#edge', 'class'), 'on sos'); await act(u, 'callgo'); await until(async () => !/on/.test(await l.getAttribute('#edge', 'class')), 'someone is going: the glow ends'); await until(async () => await c.getAttribute('#edge', 'class') === 'on free', 'the caller sees green');
 }));
 
 test('call for help: everyone sees it, one usher goes, done clears it; old and odd calls are ignored; no names stored', () => w$({ ...SES, 'seats/s1/c/run_R': { by: 'x', at: Date.now() - 36e5, pos: '', go: '' }, 'seats/s1/c/evil': { by: EVIL, at: Date.now() }, 'seats/s1/c/full_R': { by: 'x', at: Date.now() - 6e4, pos: '__proto__', go: 7 } }, async w => {

@@ -18,7 +18,7 @@ const AUTH = mkAuth(PW);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 /* ---------- platform stub (runs in the page; data lives in node) ---------- */
-function stub({ role, uid }) {
+function stub({ role, uid, shared }) {
   const subs = new Set();
   const freeze = d => (d && typeof d === 'object' && (Object.values(d).forEach(freeze), Object.freeze(d)), d);
   const call = async (op, path, data) => {
@@ -70,7 +70,7 @@ function stub({ role, uid }) {
     user: { id: async () => uid, canEdit: async () => role === 'leader', can: async () => role !== 'viewer', profiles: async ids => Object.fromEntries(ids.map(i => [i, { name: window.__profile || 'Test User ' + i }])) },
     assets: role === 'viewer' ? { _url: a => '/_blob/' + a } : { upload: async () => { const id = 'asset' + Math.random().toString(36).slice(2); return { id }; }, _url: a => '/_blob/' + a, delete: async a => { (window.__gone ||= []).push(a); } },
   };
-  window.usherBackend = { live: true, email: 'test@example.test', connect: async () => api };
+  window.usherBackend = { live: true, email: 'test@example.test', shared, setSharedPassword: async () => '', signOut: async () => {}, connect: async () => api };
 }
 
 /* ---------- node side ---------- */
@@ -120,7 +120,7 @@ class World {
     return { v: op === 'swap' ? true : null };
   }
 
-  async open(role = 'leader', { size = [820, 1180], live = true, label = role, core = 'Test Lead', touch = false } = {}) {
+  async open(role = 'leader', { size = [820, 1180], live = true, label = role, core = 'Test Lead', touch = false, shared = false } = {}) {
     const ctx = await browser.newContext({ viewport: { width: size[0], height: size[1] }, hasTouch: touch });
     ctx.setDefaultTimeout(6000);
     await ctx.route('**/*', route => {
@@ -135,7 +135,7 @@ class World {
     });
     const page = await ctx.newPage();
     const tag = label + ++this.n;
-    page.who = { role, uid: 'u-' + tag };
+    page.who = { role, uid: shared ? 'u-shared' : 'u-' + tag, shared };
     page.on('console', m => { if (m.type() === 'error' || m.type() === 'assert') errors.push(`${tag}: ${m.text()} ${m.location().url}`); });
     page.on('pageerror', e => errors.push(`${tag}: ${e.stack || e.message}`));
     if (live) {
@@ -682,6 +682,61 @@ test('two core adding names or team members at once: both are kept; a rename fol
 
 test('a cleared gathering cannot be refilled', () => w$({ 'sessions/s1': { ...SES['sessions/s1'], date: '2026-01-04', cleared: true, taken: 9 } }, async w => {
   const p = await w.open('leader'); await openSes(p); assert.equal(await count(p, '[data-act=emon],[data-act=editlay],[data-act=find]'), 0); assert.doesNotMatch(await p.textContent('#ov'), /free/);
+}));
+
+// one shared password: every device is the same account, so the usher core password is what separates core from ushers
+const noAuth = () => { const w = new World(SES); w.data.delete('settings/auth'); return w; };
+const pwFill = async (p, ...v) => { const f = p.locator('#pwdf input'); for (let i = 0; i < v.length; i++) await f.nth(i).fill(v[i]); await p.click('#pwdok'); };
+test('shared password: asks for an usher core password once, then other devices need it for the leader controls', async () => {
+  const w = noAuth();
+  try {
+    const p = await w.open('leader', { shared: true, core: null });
+    await p.waitForSelector('#pwd[open]');
+    assert.equal(await p.textContent('#pwdt'), 'Set Usher Core password');
+    await pwFill(p, 'short', 'short');
+    await p.waitForSelector('#pwde:not([hidden])'); assert.equal(w.get('settings/auth'), undefined);
+    await pwFill(p, PW, PW);
+    await until(() => w.get('settings/auth'), 'password saved');
+    assert.deepEqual(Object.keys(w.get('settings/auth')).sort(), ['hash', 'salt']); assert.ok(!JSON.stringify([...w.data]).includes(PW));
+    await act(p, 'new'); await act(p, 'home');
+    const other = await w.open('leader', { shared: true, core: null });
+    await other.waitForSelector('[data-act=ses]');
+    assert.equal(await count(other, '[data-act=new]'), 0); assert.equal(await count(other, '#pwd[open]'), 0);
+    await act(other, 'settings'); assert.equal(await count(other, '[data-act=chpw]'), 0);
+    await act(other, 'unlock'); await pwFill(other, 'wrong-password');
+    await other.waitForSelector('#pwde:not([hidden])'); assert.equal(await count(other, '[data-act=chpw]'), 0);
+    await pwFill(other, PW);
+    await other.waitForSelector('[data-act=chpw]');
+    await act(other, 'me'); await other.click('#pickl [data-act=pname]'); await other.waitForSelector('[data-act=chpw]'); // choosing a name does not lock
+    await act(other, 'logout'); await other.waitForSelector('[data-act=unlock]'); assert.equal(await count(other, '[data-act=chpw]'), 0);
+  } finally { await w.close(); }
+});
+test('shared password: both passwords sit in one card; changing the usher core one needs the current one and locks other devices', () => w$(SES, async w => {
+  const a = await w.open('leader', { shared: true, core: null }), b = await w.open('leader', { shared: true, core: null });
+  for (const p of [a, b]) { await p.waitForSelector('[data-act=ses]'); assert.equal(await count(p, '#pwd[open]'), 0); await act(p, 'settings'); await act(p, 'unlock'); await pwFill(p, PW); await p.waitForSelector('[data-act=chpw]'); }
+  assert.equal(await count(a, '.pwc [data-act=sharedpw]'), 1); assert.equal(await count(a, '.pwc [data-act=chpw]'), 1);
+  const old = w.get('settings/auth').hash;
+  await act(a, 'chpw'); await pwFill(a, 'not-the-one', 'fake-pass-2', 'fake-pass-2');
+  await a.waitForSelector('#pwde:not([hidden])'); assert.equal(w.get('settings/auth').hash, old);
+  await pwFill(a, PW, 'fake-pass-2', 'fake-pass-2');
+  await until(() => w.get('settings/auth').hash !== old, 'changed');
+  await b.waitForSelector('[data-act=unlock]'); assert.equal(await count(a, '[data-act=chpw]'), 1);
+}));
+test('shared password: an account that is not a leader cannot set the usher core password', async () => {
+  const w = noAuth();
+  try {
+    const p = await w.open('usher', { shared: true });
+    await p.waitForSelector('[data-act=ses]'); await sleep(250); assert.equal(await count(p, '#pwd[open]'), 0);
+    await act(p, 'settings'); assert.equal(await count(p, '[data-act=setcore]'), 0); assert.equal(await count(p, '[data-act=sharedpw]'), 1);
+  } finally { await w.close(); }
+});
+test('phone held sideways: the hall map takes the full width', () => w$(SES, async w => {
+  const p = await w.open('leader', { size: [844, 390], touch: true });
+  await openSes(p);
+  // scale the map is drawn at, against the scale that would fill its full width
+  const [drawn, full] = await p.evaluate(() => { const e = document.querySelector('#ov svg'); return [e.getScreenCTM().a, e.parentElement.getBoundingClientRect().width / e.viewBox.baseVal.width]; });
+  assert.ok(Math.abs(drawn - full) < 0.01, `drawn ${drawn}, full width ${full}`);
+  assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 }));
 
 test('first set-up: a new church names its first core member and password; then emails can be added', () => w$({}, async w => {

@@ -10,7 +10,7 @@ The same app as the Claude artifact, running on Supabase. The artifact in the fo
 | `SUPABASE_PUBLISHABLE_KEY` | starts with `sb_publishable_` | No |
 | `SUPABASE_SHARED_EMAIL` | confirmed account email used by the shared-password screen (optional) | No |
 
-The optional `SUPABASE_SHARED_EMAIL` removes the email field and lets everyone enter one shared account password. All password holders use that Supabase account and inherit its role. It is not a password stored in the site. The values end up in the page, which is safe: the rules in the database decide who sees what.
+The optional `SUPABASE_SHARED_EMAIL` removes the email field and lets everyone enter one shared account password. All password holders use that Supabase account and inherit its role. It is not a password stored in the site. With one shared account, the Usher Core password (Settings, Passwords) is what unlocks the leader controls on a device. It is checked in the page, like before, so it does not stop someone who knows the shared password from reaching the database directly. The values end up in the page, which is safe: the rules in the database decide who sees what.
 Never use the secret key, the `service_role` key or the database password here. The build stops if the key is not a publishable one.
 
 ## Set up, once

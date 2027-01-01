@@ -739,6 +739,30 @@ test('phone held sideways: the hall map takes the full width', () => w$(SES, asy
   assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 }));
 
+test('a tap on a small seat marks it straight away; two fingers still zoom a section', () => w$({ 'sessions/s1': { ...SES['sessions/s1'], L: '18,18,18' } }, async w => {
+  const p = await w.open('leader', { size: [390, 844], touch: true });
+  await openSes(p); await openSec(p);
+  const size = () => p.$eval(seat('L', 0, 4), e => e.getBoundingClientRect().width);
+  const small = await size(); assert.ok(small < 30, 'seat width ' + small);
+  await p.tap(seat('L', 0, 4));
+  await until(() => w.get('seats/s1/s/L_0_4')?.st === 1, 'marked on the first tap');
+  assert.equal(await size(), small, 'no zoom on a tap');
+  assert.equal(await count(p, '[data-act=zoom]'), 0, 'no zoom button');
+  // a real two-finger spread over the seats
+  const cdp = await p.context().newCDPSession(p), box = await p.locator('.rows').boundingBox(), x = box.x + box.width / 2, y = box.y + box.height / 2;
+  const at = d => [{ x: x - d, y, id: 1 }, { x: x + d, y, id: 2 }];
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(30) });
+  for (let d = 40; d <= 120; d += 10) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(d) }); await sleep(30); }
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await until(async () => await size() > small * 2, 'pinch zoomed in');
+  await sleep(300); assert.deepEqual(w.paths('seats/s1/'), ['seats/s1/s/L_0_4'], 'the pinch marked nothing');
+  // pinching back in returns to the whole section, now that there is no button for it
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(120) });
+  for (let d = 100; d >= 10; d -= 10) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(d) }); await sleep(30); }
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await until(async () => await size() === small, 'pinched back to all seats');
+}));
+
 test('first set-up: a new church names its first core member and password; then emails can be added', () => w$({}, async w => {
   for (const k of ['settings/auth', 'lists/all', 'lists/supervisor', 'lists/leader', 'lists/asst']) w.data.delete(k);
   const p = await w.open('leader', { core: '' }); await act(p, 'settings'); await p.fill('#fsn', 'Test First'); await p.fill('[name=p1]', PW); await p.fill('[name=p2]', PW + 'x');

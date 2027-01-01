@@ -982,7 +982,7 @@ const CALLBTN=`<button class="btn help" data-act="call">${ic('call',18)}Call for
 function stoolsHTML(){return emode?'':(hd()?`<button class="btn${rmode?' on':''}" data-act="rsvmode" aria-pressed="${rmode}">${ic('rsv',18)}Reserve</button><button class="btn${smode?' on':''}" data-act="spmode" aria-pressed="${!!smode}">${smode?'Finish special seats':'Special seats'}</button>`:'')+(canTap()?CALLBTN:'')+(smode?`<p>Choose a type, then tap seats. Tap a seat again to make it ordinary.</p>${Object.keys(SPN).map(t=>`<button class="btn spt" data-act="sptype" data-sp="${t}" data-t="${t}" aria-pressed="${smode===t}">${SPN[t]}</button>`).join('')}`:'')}
 function secHTML(s){const T=total(s.id)||1;
  const max=Math.max(1,...s.rows.map(r=>slots(r).length)),just=s.id[0]==='L'?'end':s.id[0]==='C'?'center':'start';
- let h=cur.cleared?'':!seatsOK?'<p class="muted">Loading seats…</p>':`<div class="sechd"><div class="summary"><b id="sfree">${free(s.id)}</b><span class="muted">free of ${total(s.id)}<span id="sres">${rv(s.id)}</span></span></div><div class="acts sec"><button class="btn" id="zb" data-act="zoom"></button><div class="acts sec" id="stools">${stoolsHTML()}</div></div></div><div class="meter"><i id="smeter" style="width:${100*(total(s.id)-free(s.id))/T}%"></i></div><div class="who" id="who" aria-live="polite"></div>`;
+ let h=cur.cleared?'':!seatsOK?'<p class="muted">Loading seats…</p>':`<div class="sechd"><div class="summary"><b id="sfree">${free(s.id)}</b><span class="muted">free of ${total(s.id)}<span id="sres">${rv(s.id)}</span></span></div><div class="acts sec"><div class="acts sec" id="stools">${stoolsHTML()}</div></div></div><div class="meter"><i id="smeter" style="width:${100*(total(s.id)-free(s.id))/T}%"></i></div><div class="who" id="who" aria-live="polite"></div>`;
  h+=`<svg class="stage" viewBox="0 0 520 50" aria-hidden="true"><defs><linearGradient id="stg2" x1="0" x2="1"><stop offset="0" stop-color="#4f8cff" stop-opacity="0"/><stop offset=".5" stop-color="#9dc0ff"/><stop offset="1" stop-color="#4f8cff" stop-opacity="0"/></linearGradient></defs><path d="M20 30 Q260 0 500 30" fill="none" stroke="url(#stg2)" stroke-width="3" stroke-linecap="round"/><text x="260" y="45" text-anchor="middle" fill="#8d98aa" font-size="17" letter-spacing="2.5">STAGE</text></svg><div class="rows"><div class="track">`;
  // same alignment as the overview: left block hugs the right aisle, right hugs the left, centre stays centred
  s.rows.forEach((r,ri)=>{
@@ -1335,7 +1335,7 @@ function fitSec(){const el=$('.rows'),s=byId[view.sec];if(!el||!s||!el.querySele
  const n=Math.max(1,...s.rows.map(r=>slots(r).length)),R=s.rows.length,ph=innerWidth<=600,gp=ph?2:4,rg=4,lb=ph?52:64,top=el.getBoundingClientRect().top+scrollY;
  const fw=(el.clientWidth-lb-2-(n-1)*gp)/n,fh=(innerHeight-top-14)/R-rg,w=Math.min(fw,clamp(fh*1.2,38,60)),h=w<30?clamp(fh,w*.95,w*1.15):clamp(fh,w*.86,w*.95);
  seatW=Math.floor(w*zoom*10)/10;const H=zoom>1?seatW*.86:h;el.style.cssText=`--s:${seatW}px;--h:${H.toFixed(1)}px;--gp:${gp}px;--rg:${rg}px;--lb:${ph?20:26}px;--f:${Math.min(13,seatW*.62).toFixed(1)}px`;
- el.classList.toggle('sm',seatW<26||H<26);el.classList.toggle('zm',zoom>1.01);const z=$('#zb');if(z){z.innerHTML=ic(zoom>1.01?'out':'in',18)+(zoom>1.01?'All seats':'Zoom in')}
+ el.classList.toggle('sm',seatW<26||H<26);el.classList.toggle('zm',zoom>1.01)
  s.rows.forEach((_,ri)=>tagRow(ri))}
 function zoomTo(z,x,y){const el=$('.rows');if(!el)return;const a=el.getBoundingClientRect();x??=a.left+a.width/2;y??=clamp(innerHeight/2,a.top,a.bottom);
  const fx=(el.scrollLeft+x-a.left)/el.scrollWidth,fy=(y-a.top)/a.height,w1=seatW/zoom;zoom=clamp(z,1,Math.max(1.6,90/w1));fitSec();
@@ -2035,9 +2035,8 @@ document.addEventListener('click',async e=>{if(e.target.tagName==='DIALOG'){cons
   case 'fold':unfold.has(d.g)?unfold.delete(d.g):unfold.add(d.g);drawRos();break;
   case 'back':view={n:'ses'};sel.clear();rmode=false;smode='';render();scrollTo(0,0);break;
   case 'find':view={n:'find'};find.k=0;find.cur=null;find.gone=false;render();break;
-  case 'seat':if(e.detail&&seatW<30&&matchMedia('(pointer:coarse)').matches){zoomTo(ZIN/seatW*zoom);a.scrollIntoView({block:'center',inline:'center'});toast('Zoomed in. Tap the chair to choose it.')}else tap(d.s,+d.r,+d.i);break;
+  case 'seat':tap(d.s,+d.r,+d.i);break;
   case 'mini':{const T=$('.top'),a=T.offsetHeight;mini=!mini;document.body.classList.toggle('mini',mini);if(view.n==='sec')fitSec();scrollBy(0,T.offsetHeight-a);(mini?$('#unmini'):$('.mb'))?.focus({preventScroll:true});break}
-  case 'zoom':zoom>1.01?zoomTo(1):zoomTo(Math.max(1.6,ZIN/seatW));break;
   case 'emon':if(canPW()&&cur&&!cur.cleared){emode=true;rmode=false;smode='';hl=new Set();render();scrollTo(0,0)}break;
   case 'emoff':emode=false;sel.clear();view={n:'ses'};render();scrollTo(0,0);break;
   case 'emclr':emPick([],true);break;

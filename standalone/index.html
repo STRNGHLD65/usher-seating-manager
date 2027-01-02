@@ -909,6 +909,13 @@ const nextSunday=()=>{const d=new Date();d.setDate(d.getDate()+(7-d.getDay())%7)
 const nameP=id=>np[id]||(np[id]=Store.names([id]).then(m=>nm[id]=two(m[id]||'Someone'),()=>nm[id]='Someone').then(n=>(relabel(),n)));
 let rl;const relabel=()=>{clearTimeout(rl);rl=setTimeout(()=>{document.querySelectorAll('.seat').forEach(b=>paint(b.dataset.s,+b.dataset.r,+b.dataset.i));whoLine();drawCalls()},60)};
 const who=id=>id===me?'you':!id?'someone':np[id]?nm[id]||'someone':(nameP(id).then(relabel),'someone');
+let phoneNm={}; // "phone|name" entries, kept with the name lists so that only ushers can read them
+const setPhones=a=>{phoneNm=Object.fromEntries(cleanNames(a).map(x=>/^([0-9a-f]{8}-[0-9a-f]{4})\|(.+)$/.exec(x)).filter(Boolean).map(m=>[m[1],m[2]]))};
+function tellName(){const n=meName.slice(0,46);if(!sharedAccess||!n||!head||ro||!hd()||phoneNm[PHONE]===n)return;
+ Store.editList('phones',a=>[...a.filter(x=>!x.startsWith(PHONE+'|')),PHONE+'|'+n]).catch(()=>{})}
+// the name shown on an alert. Own accounts: the account's name. Shared password: the sending phone's chosen name
+const sender=(by,ph)=>{if(!sharedAccess)return who(by);const n=ph===PHONE&&meName||phoneNm[ph];return n?short(n):ph===PHONE?'you':'an usher'};
+const REL='-4000-8000-000000000000',relPhone=v=>v&&v.endsWith(REL)?v.slice(0,13):''; // a released-by id that names the phone
 const ago=t=>{const s=(Date.now()-t)/1e3;return s<45?'just now':s<3600?Math.round(s/60)+' min ago':Math.round(s/3600)+' h ago'};
 function lab(s,r,i){const k=key(s,r,i),v=st[s][r][i],m=meta[k],R=res.has(k);
  return `Row ${r+1}, seat ${i+1}, ${v?'taken':R?'reserved':blk(k)?'blocked':'free'}${spec(k)&&!blk(k)?', '+SPN[spec(k)].toLowerCase():''}${R&&rname[k]?(v?', reserved':'')+' for '+rname[k]:''}`+(v&&m?`, taken by ${who(m.by)}, ${ago(m.at)}`:'')}
@@ -1020,7 +1027,7 @@ document.addEventListener('click',e=>{const k=e.target.closest('.slide-knob');if
 // a release is one save on the session: the reservations and their names stay, so it can be taken back
 async function release(el){let ks=waiting();const id=sid(),say=(t,i)=>{el.firstElementChild.textContent=t;el.lastElementChild.innerHTML=ic(i,22)};if(!hd()||!ks.length||fxN||el.matches('.going,.done'))return;
  fxN=1;el.classList.add('going');say('Releasing…','ret');slideTo(el,slideMax(el));
- try{await Store.editSes(id,d=>{const sp=parseSpec(d.spec);ks=ks.filter(k=>!sp.has(k));return{released:relStr(new Set([...parseRel(d.released),...ks])),relAt:Date.now(),relBy:me,relN:ks.length}})}catch(e){el.classList.remove('going');say(`Slide to release all (${ks.length})`,'ret');slideTo(el,0);thaw();return wfail(e)}
+ try{await Store.editSes(id,d=>{const sp=parseSpec(d.spec);ks=ks.filter(k=>!sp.has(k));return{released:relStr(new Set([...parseRel(d.released),...ks])),relAt:Date.now(),relBy:sharedAccess?PHONE+REL:me,relN:ks.length}})}catch(e){el.classList.remove('going');say(`Slide to release all (${ks.length})`,'ret');slideTo(el,0);thaw();return wfail(e)}
  el.classList.replace('going','done');say('Released','tick');if(sid()===id&&view.n==='ses')await freeFx(el);freedAt=Date.now();thaw();
  if(sid()===id){undo={rel:id};toast(plural(ks.length,'reserved seat')+' released',true)}}
 const thaw=()=>{fxN=0;settle();drawCalls()};
@@ -1029,7 +1036,7 @@ let relOff=0,relSeen=[0,0];
 function relNow(){const c=cur;if(!c||c.cleared||!c.relAt||c.relAt===relOff||fxN)return null;
  // phone clocks differ, so a release under 90 seconds old counts as just now
  if(relSeen[0]!==c.relAt)relSeen=[c.relAt,Math.abs(Date.now()-c.relAt)<9e4?Date.now():c.relAt];const t=relSeen[1];return Date.now()-t<DOORMIN*6e4?{k:c.relAt,t}:null}
-function relHTML(){const r=relNow();return r?`<div class="call time free${Date.now()-r.t<12e3?'':' still'}" data-card="rel" data-v="${r.k}"><span class="cb">${ic('tick',24)}</span><div><b>Reserved seats are free</b><small>${plural(cur.relN,'seat')} · ${clock(r.t)} · from ${esc(who(cur.relBy))}</small></div><button class="btn" data-act="relok">OK</button></div>`:''}
+function relHTML(){const r=relNow();return r?`<div class="call time free${Date.now()-r.t<12e3?'':' still'}" data-card="rel" data-v="${r.k}"><span class="cb">${ic('tick',24)}</span><div><b>Reserved seats are free</b><small>${plural(cur.relN,'seat')} · ${clock(r.t)} · from ${esc(sender(cur.relBy,relPhone(cur.relBy)))}</small></div><button class="btn" data-act="relok">OK</button></div>`:''}
 // with back, the same flight the other way: the button breaks up and the chairs turn from blue to amber
 function freeFx(el,back){return new Promise(end=>{const seats=(back?[...document.querySelectorAll('#ov [data-k]')].filter(e=>back.has(e.dataset.k)):[...document.querySelectorAll('#ov .s-rsv')]).map(e=>({e,b:e.getBoundingClientRect()})).sort((a,b)=>b.b.left-a.b.left);
  if(!seats.length||document.hidden||matchMedia('(prefers-reduced-motion:reduce)').matches)return end();
@@ -1268,7 +1275,7 @@ async function checkPw(pw,k='auth'){const a=await Store.getAuth(k);if(!a)return 
 const setLogin=v=>{login=v;Store.setLogin(v)};
 async function logIn(n){const C=isCore(n),k=C?'auth':'pwauth';if(!head){toast(n+` is ${C?'an usher core':'a People Work'} name. Ask the app owner for Editor access to log in.`);return false}
  let salt='';const ok=await pwDlg({title:'Log in as '+n,sub:(C?'Usher core members':'People Work')+' need the password.'+(mode==='demo'?' In this demo it is "demo".':''),fields:[['pw','Password','current-password']],ok:'Log in',run:async v=>{const m=await checkPw(v.pw,k);salt=m?'':(C?auth:pwa).salt;return m}});
- if(!ok)return false;setLogin({name:n,uid:me,salt});if(n!==meName){meName=n;Store.setMe(n)}roleSync();soft();toast('Logged in as '+short(n));return true}
+ if(!ok)return false;setLogin({name:n,uid:me,salt});if(n!==meName){meName=n;Store.setMe(n)}roleSync();tellName();soft();toast('Logged in as '+short(n));return true}
 async function changePw(){await pwDlg({title:sharedAccess?'Change Usher Core password':'Change password',sub:'Everyone who is logged in on another device will need the new password.',ok:'Change password',
   fields:[['cur','Current password','current-password'],['n1','New password (at least 8 characters)','new-password'],['n2','New password again','new-password']],
   run:async v=>{if(v.n1.length<8)return'The new password needs at least 8 characters.';if(v.n1!==v.n2)return'The two new passwords do not match.';
@@ -1740,7 +1747,7 @@ function openSes(id){const s=sessions[id];if(!s)return;at(id);stopSim();sesU.for
  for(const k in roster)delete roster[k];rosterOff=false;holdsOn=false;callsOn=false;dead=sesDead?1:0;cs=dead?'off':'w';rmode=false;view={n:'ses'};render();scrollTo(0,0);let rd=0;
  const w=(f,n,e)=>{try{sesU.push(f(id,(x,fc)=>{if(sid()===id)n(x,fc)},e))}catch(er){e(er)}};
  const err=e=>{onErr(e);note()};w(Store.watchSeats,(x,f)=>{onSeats(x,f,rd);rd=1},err);w(Store.watchRes,onRes,err);w(Store.watchNames,onNames,()=>{});w(Store.watchHolds,onHolds,()=>{});w(Store.watchCalls,onCalls,()=>{});w(Store.watchCallNames,onCallNames,()=>{});
- w(Store.watchRoster,onRoster,()=>{rosterOff=true;drawRos()})}
+ w(Store.watchRoster,onRoster,()=>{rosterOff=true;drawRos()});askName()}
 function goHome(){at(null);stopSim();undo=null;clearTimeout(tt);$('#toast').classList.remove('on');sesU.forEach(f=>f());sesU=[];cur=null;nw=null;view={n:'home'};render();scrollTo(0,0);askCorePw()}
 // the date is sent only when the person changed it, so a rename never moves a session
 async function saveNameDate(name,date,was,id){if(!name||!DATE.test(date)||!hd())return;closeDlg($('#rens'),null);const moved=date!==was;
@@ -1760,7 +1767,7 @@ function startHome(){homeU.forEach(f=>f());homeU=[];
  w('wallpapers',walls,cleanWall,()=>{if(view.n==='home')paintWall();else if(view.n==='set')soft()},()=>{});
  elsOK=ecOK=false;w('electives',els,cleanEl,onEls,()=>{});w('elcounts',ecs,cleanEc,(ch,fc)=>{if(!fc||ch.length)ecOK=true;elLive()},()=>{});w('plans',plans,cleanPlan,()=>{if(['el','epl'].includes(view.n))calm('elv',soft)},()=>{});try{homeU.push(Store.watch('notices',onNotice,()=>{}))}catch(e){}
  w('layouts',layouts,cleanLay,()=>{const e=view.n==='new'&&$('#lays');if(e)e.innerHTML=laysHTML()},()=>{});
- w('lists',lists,(d,id)=>LISTS.some(x=>x[0]===id)?cleanNames(d.names):null,()=>{namesOff=false;for(const [k] of LISTS)if(!Array.isArray(lists[k]))lists[k]=[];if(['set','team','home','ses','els','el'].includes(view.n))soft();roleSync()},()=>{namesOff=true;if(['set','team','home','ses','els','el'].includes(view.n))soft()});
+ w('lists',lists,(d,id)=>{if(id==='phones')setPhones(d.names);return LISTS.some(x=>x[0]===id)?cleanNames(d.names):null},()=>{setTimeout(()=>{askName();tellName();drawCalls()});namesOff=false;for(const [k] of LISTS)if(!Array.isArray(lists[k]))lists[k]=[];if(['set','team','home','ses','els','el'].includes(view.n))soft();roleSync()},()=>{namesOff=true;if(['set','team','home','ses','els','el'].includes(view.n))soft()});
  Store.getMe().then(n=>{meName=n;if(view.n==='home'||view.n==='set')soft();roleSync()});}
 async function toDemo(){if(mode==='demo'||confirmed)return;clearTimeout(bt);
  // someone who is signed in must never see made-up data
@@ -1848,12 +1855,12 @@ const clock=ms=>new Date(ms).toLocaleTimeString('en-US',{hour:'numeric',minute:'
 const doorsHere=()=>doors&&doors.sid===sid()&&Date.now()-doors.due<432e5?doors:null;
 function onDoors(d){const at=d?+d.at:0,old=doors;if(!(at>0&&at<8e15))doors=null;else if(!old||old.key!==at){
   // opened just now: phone clocks differ, so it counts from when it arrives
-  const now=d.now===true&&Math.abs(Date.now()-at)<9e4;doors={key:at,due:now?Date.now():at,by:txt(d.by,80),sid:txt(d.sid,80)};if(noticeOn&&doors.due>Date.now()){light('');if(doors.by!==me)toast('Doors open at '+clock(at))}}
+  const now=d.now===true&&Math.abs(Date.now()-at)<9e4,[ses,ph]=txt(d.sid,80).split('|');doors={key:at,due:now?Date.now():at,by:txt(d.by,80),sid:ses,ph};if(noticeOn&&doors.due>Date.now()){light('');if(doors.by!==me)toast('Doors open at '+clock(at))}}
  drawActs();doorTick();drawCalls()}
 function doorTick(){edge();if($('#doord').open)doorShow();const d=doors;if(!d||rang===d.key)return;const late=Date.now()-d.due;if(late<0)return;rang=d.key;if(late<9e4){chime('doors');buzz([300,150,300,150,300])}drawActs();drawCalls()}
 setInterval(doorTick,1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)doorTick()});
 function doorsHTML(){const d=doors,late=d?Date.now()-d.due:-1;if(late<0||late>DOORMIN*6e4||d.key===doorsOff)return'';
- return `<div class="call time doors${late<12e3?'':' still'}" data-card="doors" data-v="${d.key}"><span class="cb">${ic('door',24)}</span><div><b>Doors are open</b><small>${clock(d.due)} · from ${esc(who(d.by))}</small></div>${hd()?'<button class="btn" data-act="doorback">Take back</button>':''}<button class="btn" data-act="doorok">OK</button></div>`}
+ return `<div class="call time doors${late<12e3?'':' still'}" data-card="doors" data-v="${d.key}"><span class="cb">${ic('door',24)}</span><div><b>Doors are open</b><small>${clock(d.due)} · from ${esc(sender(d.by,d.ph))}</small></div>${hd()?'<button class="btn" data-act="doorback">Take back</button>':''}<button class="btn" data-act="doorok">OK</button></div>`}
 /* the box: dt is the chosen time in minutes after midnight */
 const DW={h:t=>(t/60|0)%12||12,m:t=>String(t%60).padStart(2,'0'),a:t=>t<720?'AM':'PM'},DN={h:'Hour',m:'Minute',a:'AM or PM'};
 const dstep=(t,w,n)=>w==='m'?(t/60|0)*60+((t%60+n)%60+60)%60:((t+n*(w==='h'?60:720))%1440+1440)%1440;
@@ -1884,7 +1891,7 @@ let opening=0;const leaveWaiting=()=>{clearTimeout(opening);opening=setTimeout(a
 function arrive(){if(!opening)return;clearTimeout(opening);opening=0;delete $('#doord').dataset.going;settle();drawCalls()}
 const DHOLD=3000,dhWord=t=>{const e=$('#dhold span');if(e)e.textContent=t},dhEnd=()=>{if(!dh)return;clearTimeout(dh);dh=null;$('#dhold')?.classList.remove('go');dhWord('Press and hold')};
 const dhStart=b=>{if(dh||b.classList.contains('ok')||b.classList.contains('busy'))return;b.classList.add('go');dhWord('Keep holding');dh=setTimeout(()=>{dhEnd();doorsNow(b)},DHOLD)};
-async function doorsNow(b){if(!hd()||!cur)return;b.classList.add('busy');dhWord('Opening…');$('#doord').dataset.going=1;leaveWaiting();try{await Store.put('notices/doors',{at:Date.now(),by:me,sid:sid(),now:true})}catch(e){b.classList.remove('busy');dhWord('Press and hold');arrive();return callFail(e)}
+async function doorsNow(b){if(!hd()||!cur)return;b.classList.add('busy');dhWord('Opening…');$('#doord').dataset.going=1;leaveWaiting();try{tellName();await Store.put('notices/doors',{at:Date.now(),by:me,sid:sid()+'|'+PHONE,now:true})}catch(e){b.classList.remove('busy');dhWord('Press and hold');arrive();return callFail(e)}
  b.classList.replace('busy','ok');dhWord('Doors are open');setTimeout(()=>{if(b.isConnected&&$('#doord').open)closeDlg($('#doord'),null);else arrive()},900)}
 document.addEventListener('pointerdown',e=>{const b=e.target.closest('#dhold');if(b&&!e.button)dhStart(b)});
 ['pointerup','pointercancel'].forEach(t=>document.addEventListener(t,dhEnd));document.addEventListener('pointerout',e=>{if(dh&&e.target.closest('#dhold')&&!e.relatedTarget?.closest?.('#dhold'))dhEnd()});
@@ -1897,10 +1904,10 @@ document.addEventListener('keyup',e=>{if(e.key===' '||e.key==='Enter')dhEnd()});
 let notice=null,noticeOff=0,noticeOn=false;
 function onNotice(ch,fc){ch.forEach(({id,data:d})=>{if(id==='doors')return onDoors(d);if(id!=='now')return;const old=notice;if(!d||!Number.isInteger(d.min)||d.min<0||d.min>240||!(+d.at>0)){notice=null;return}
   // phone clocks differ, so a notice that is under 90 seconds old counts as sent just now
-  let age=Date.now()-d.at;if(age<9e4)age=0;notice={min:d.min,at:+d.at,by:txt(d.by,80),end:Date.now()-age+d.min*6e4};
+  let age=Date.now()-d.at;if(age<9e4)age=0;const [t,ph]=txt(d.sid,80).split('|');notice={min:d.min,at:+d.at,by:txt(d.by,80),ph:+t===+d.at?ph:'',end:Date.now()-age+d.min*6e4};
   if(!age&&notice.by!==me&&(!old||old.at!==notice.at)){buzz([300,150,300])}});if(!fc)noticeOn=true;drawCalls()}
 function noticeHTML(){const n=notice;if(!n||n.at===noticeOff)return'';const left=n.end-Date.now();if(left<-18e4)return'';const m=Math.ceil(left/6e4);
- return `<div class="call time${m<=0?' up':''}" data-card="note" data-v="${n.at}"><div><b>${minT(Math.max(0,m))}</b><small>From ${esc(who(n.by))}</small></div>${hd()?'<button class="btn" data-act="notback">Take back</button>':''}<button class="btn" data-act="notok">OK</button></div>`}
+ return `<div class="call time${m<=0?' up':''}" data-card="note" data-v="${n.at}"><div><b>${minT(Math.max(0,m))}</b><small>From ${esc(sender(n.by,n.ph))}</small></div>${hd()?'<button class="btn" data-act="notback">Take back</button>':''}<button class="btn" data-act="notok">OK</button></div>`}
 setInterval(()=>{if(notice&&!document.hidden)drawCalls()},5000);
 
 /* ---------- floor plans and the way to a room ---------- */
@@ -1985,10 +1992,11 @@ function pickName({title,sub='',names,skip=false}){const d=$('#pick'),q=$('#pick
  const p=openDlg(d);q.focus();return p}
 const ask=(msg,yes='Remove')=>{$('#askm').textContent=msg;$('#askok').textContent=yes;return openDlg($('#ask')).then(v=>v===true)};
 function showPos(k){if(!Object.hasOwn(POS_BY,k))return;const d=$('#posd');$('#posb').innerHTML=posBodyHTML(k);openDlg(d);d.scrollTop=0;posAfterOpen(d)}
+function askName(){if(!sharedAccess||meName||skipWho||namesOff||!cur||!lists.all?.length||document.querySelector('dialog[open]'))return;skipWho=true;chooseMe('Who are you?',true)}
 async function chooseMe(title,skip){const n=await pickName({title,sub:`Pick your name once. It stays ${sharedAccess?'on this phone':'with your account'}, and you can change it in Settings.`,names:everyone(),skip});
- if(n&&n===meName&&(authed()||pwOK()))return n;if(n&&(isCore(n)||isPW(n)))return await logIn(n)?n:null;
+ if(n&&n===meName&&(authed()||pwOK()))return n;if(n&&(isCore(n)||isPW(n))&&!(sharedAccess&&authed()))return await logIn(n)?n:null; // a phone that is already unlocked only needs the name
  if(n){meName=n;setLogin(sharedAccess&&auth&&login&&login.salt===auth.salt?login:null);roleSync(); // with one shared password the unlock is not tied to a name
-  await Store.setMe(n);toast('Saved: you are '+short(n));if(['home','set','ses'].includes(view.n))soft()}return n}
+  await Store.setMe(n);tellName();toast('Saved: you are '+short(n));if(['home','set','ses'].includes(view.n))soft()}return n}
 
 /* ---------- events ---------- */
 document.addEventListener('click',async e=>{if(e.target.tagName==='DIALOG'){const r=e.target.getBoundingClientRect(); // a tap on the backdrop, not the dialog's padding
@@ -2020,10 +2028,10 @@ document.addEventListener('click',async e=>{if(e.target.tagName==='DIALOG'){cons
   case 'edidel':ediSave(true);break;
   case 'doors':openDoors();break;
   case 'doorx':closeDlg($('#doord'),null);break;
-  case 'doorset':{const at=doorAt();if(!hd()||at<=Date.now()){doorShow();break}$('#doord').dataset.going=1;Store.put('notices/doors',{at,by:me,sid:sid(),now:false}).then(()=>{toast(`Doors open at ${clock(at)}. Every usher gets the alert then.`);if($('#doord').open)closeDlg($('#doord'),null)},e=>{delete $('#doord').dataset.going;callFail(e)});break}
+  case 'doorset':{const at=doorAt();if(!hd()||at<=Date.now()){doorShow();break}$('#doord').dataset.going=1;tellName();Store.put('notices/doors',{at,by:me,sid:sid()+'|'+PHONE,now:false}).then(()=>{toast(`Doors open at ${clock(at)}. Every usher gets the alert then.`);if($('#doord').open)closeDlg($('#doord'),null)},e=>{delete $('#doord').dataset.going;callFail(e)});break}
   case 'doorback':if(hd()&&doors){const past=doors.due<=Date.now();Store.del('notices/doors').then(()=>toast(past?'Taken back':'Time cancelled'),callFail)}break;
   case 'doorok':if(doors)doorsOff=doors.key;drawCalls();break;
-  case 'notice':if(hd())Store.put('notices/now',{min:+d.m,at:Date.now(),by:me}).then(()=>toast('Sent to every usher: '+minT(+d.m).toLowerCase()),callFail);break;
+  case 'notice':if(hd()){const at=Date.now();tellName();Store.put('notices/now',{min:+d.m,at,by:me,sid:at+'|'+PHONE}).then(()=>toast('Sent to every usher: '+minT(+d.m).toLowerCase()),callFail)}break;
   case 'notback':if(hd())Store.del('notices/now').then(()=>toast('Taken back'),callFail);break;
   case 'relok':relOff=cur?cur.relAt:0;drawCalls();break;
   case 'notok':if(notice)noticeOff=notice.at;drawCalls();break;

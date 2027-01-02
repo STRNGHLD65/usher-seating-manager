@@ -3,7 +3,11 @@
 window.usherBackend = (() => {
   const meta = n => (document.querySelector(`meta[name="${n}"]`)?.content || '').trim();
   const URL_ = meta('supabase-url'), KEY = meta('supabase-publishable-key'), SHARED_EMAIL = meta('supabase-shared-email');
-  const api = { live: false, email: '', shared: !!SHARED_EMAIL, connect, signOut, setSharedPassword };
+  // with one shared password every phone is the same account, so each phone also has an id of its own
+  let phone = '';
+  try { phone = localStorage.getItem('usher.phone') || ''; } catch (e) {}
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}$/.test(phone)) { phone = crypto.randomUUID().slice(0, 13); try { localStorage.setItem('usher.phone', phone); } catch (e) {} }
+  const api = { live: false, email: '', shared: !!SHARED_EMAIL, phone, connect, signOut, setSharedPassword };
   let sb, church, role, me;
 
   /* ---------- paths to tables. tier = the role needed to read, same as the rules in the database ---------- */
@@ -193,7 +197,7 @@ window.usherBackend = (() => {
     // refused with code "theirs" when another usher marked the seat since this screen last saw it
     mark(sid, s, r, i, st) {
       const id = s + '_' + r + '_' + i, R = watched.get(place('reservations/' + sid + '/s').key);
-      return together('mark_seats', sid, true, { sec: s, r, i, st, base: seen(place('seats/' + sid + '/s'), id)?.version ?? null, mark: crypto.randomUUID(), saw_reserved: R?.ready ? R.rows.has(id) : null });
+      return together('mark_seats', sid, true, { sec: s, r, i, st, base: seen(place('seats/' + sid + '/s'), id)?.version ?? null, mark: phone + crypto.randomUUID().slice(13), saw_reserved: R?.ready ? R.rows.has(id) : null });
     },
     reserve: (sid, s, r, i, on, name) => together('reserve_seats', sid, on, { sec: s, r, i, ...(name ? { name, base: seen(place('resnames/' + sid + '/s'), s + '_' + r + '_' + i)?.version ?? null } : {}) }),
   };

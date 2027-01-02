@@ -15,7 +15,7 @@ Never use the secret key, the `service_role` key or the database password here. 
 
 ## Set up, once
 
-1. **Database.** In Supabase, open SQL Editor, paste all of `supabase/migrations/20270101000000_usher_seating.sql` and run it. It keeps the `wallpapers` bucket, limits it to 5 MB pictures, and adds a private `floor-plans` bucket.
+1. **Database.** In Supabase, open SQL Editor, paste all of `supabase/migrations/20270101000000_usher_seating.sql` and run it. Then do the same with `20270102000000_seat_lock.sql`. It keeps the `wallpapers` bucket, limits it to 5 MB pictures, and adds a private `floor-plans` bucket.
 2. **Your church and first leader.** In SQL Editor, with your own church name and email:
    ```sql
    with c as (insert into public.churches (name) values ('YOUR CHURCH') returning id)
@@ -41,7 +41,7 @@ Someone not on the email list sees nothing, and nobody sees another church. The 
 
 ## Two people, one seat
 
-Seats can only be saved through `mark_seats()` and `reserve_seats()` in the database. Each save says which version of the seat was on that screen. Saves for one session take turns, so the second person is refused and told. Lists, teams and special seats are saved only if nobody else saved in between, otherwise the change is made again on the newest copy.
+Seats can only be saved through `mark_seats()` and `reserve_seats()` in the database. Each save says which version of the seat was on that screen. Saves for one session take turns, so the second person is refused and told. After a change, that one seat ignores other phones for a second; other seats are not affected. Lists, teams and special seats are saved only if nobody else saved in between, otherwise the change is made again on the newest copy.
 
 ## Tests (local only)
 

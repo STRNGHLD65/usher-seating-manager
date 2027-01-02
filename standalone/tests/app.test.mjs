@@ -564,7 +564,7 @@ test('doors open: the time starts at now, arrows, keys and swipes change it, and
 test('a call chimes on usher core devices only, and the message names the usher and position', () => w$({ ...SES, 'rosters/s1/p/A2': { names: ['Test Bravo'] } }, async w => {
   const l = await w.open('leader'), u = await w.open('usher'), c = await w.open('usher'); for (const p of [l, u, c]) { await openSes(p); await ears(p); } await c.evaluate(() => { meName = 'Test Bravo'; });
   await openSec(c, 'L'); await act(c, 'call'); await act(c, 'callsend', '[data-k="run"]'); await toastIs(l, 'Test Bravo.*A2|Test Bravo.*Runner'); await l.waitForSelector('.call.new'); assert.equal(await l.getAttribute('#edge', 'class'), 'on sos'); assert.equal(await heard(l), 'help'); assert.equal(await heard(u), ''); assert.equal(await heard(c), '');
-  await l.evaluate(() => { Object.values(calls)[0].t -= 60e3; edge(); }); assert.equal(await l.getAttribute('#edge', 'class'), 'on sos'); await act(u, 'callgo'); await until(async () => !/on/.test(await l.getAttribute('#edge', 'class')), 'someone is going: the glow ends'); await until(async () => await c.getAttribute('#edge', 'class') === 'on free', 'the caller sees green');
+  await l.evaluate(() => { Object.values(calls)[0].t -= 60e3; edge(); }); assert.equal(await l.getAttribute('#edge', 'class'), 'on sos'); await act(u, 'callgo'); await u.fill('#pickq', 'Test Delta'); await act(u, 'pname', '[data-n="Test Delta"]'); await l.waitForFunction(() => /Test Delta is going/.test(document.querySelector('#calls').textContent)); await until(async () => !/on/.test(await l.getAttribute('#edge', 'class')), 'someone is going: the glow ends'); await until(async () => await c.getAttribute('#edge', 'class') === 'on free', 'the caller sees green');
 }));
 
 test('call for help: everyone sees it, one usher goes, done clears it; old and odd calls are ignored; no names stored', () => w$({ ...SES, 'seats/s1/c/run_R': { by: 'x', at: Date.now() - 36e5, pos: '', go: '' }, 'seats/s1/c/evil': { by: EVIL, at: Date.now() }, 'seats/s1/c/full_R': { by: 'x', at: Date.now() - 6e4, pos: '__proto__', go: 7 } }, async w => {
@@ -574,7 +574,7 @@ test('call for help: everyone sees it, one usher goes, done clears it; old and o
   await act(p, 'call'); await act(p, 'callat', '[data-k="C"]'); await act(p, 'callsend', '[data-k="run"]');
   await o.waitForFunction(() => /Runner needed: Centre/.test(document.querySelector('#calls').textContent)); await toastIs(o, 'Runner needed: Centre');
   assert.deepEqual({ ...w.get('seats/s1/c/run_C'), at: 0 }, { by: p.who.uid, at: 0, go: '' });
-  await act(o, 'callgo'); await toastIs(p, 'is on the way'); await p.waitForFunction(() => /is going/.test(document.querySelector('#calls').textContent));
+  await act(o, 'callgo'); await toastIs(p, 'Test Lead is on the way'); await p.waitForFunction(() => /Test Lead is going/.test(document.querySelector('#calls').textContent));
   await act(p, 'call'); await act(p, 'callat', '[data-k="C"]'); await act(p, 'callsend', '[data-k="run"]'); await toastIs(p, 'Already called');
   await act(p, 'calldone', '[data-id="run_C"]'); await until(() => !w.get('seats/s1/c/run_C'), 'cleared'); await until(async () => await count(o, '.call') === 1, 'gone for all');
   w.fails = [{ prefix: 'seats/s1/c', code: 'unavailable', times: 9 }]; await act(p, 'call'); await act(p, 'callsend', '[data-k="full"]'); await toastIs(p, 'Not sent');

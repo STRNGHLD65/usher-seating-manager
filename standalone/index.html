@@ -785,6 +785,8 @@ function fakes(){const m=new Map(),subs=new Set(),urls=new Map(),tick=()=>sleep(
    const blob=await new Promise(res=>c.toBlob(res,'image/jpeg',.85));const {id}=await assets.upload(blob);put('wallpapers/demo'+i,{asset:id,by:'demo-me',at:i})}};
  return{db,user,assets,seed}}
 
+/* one shared password: every phone is the same account, so "mine" has to mean "this phone" */
+const sharedBoard=()=>!!window.usherBackend?.shared,meKey=()=>sharedBoard()?'usher.me.phone':'usher.me',PHONE=window.usherBackend?.phone||(crypto.randomUUID?.()||'00000000-0000').slice(0,13);
 /* ---------- Store: the ONLY code that talks to the database (backend.js, or the demo fakes) ---------- */
 const Store=(()=>{let nq=Promise.resolve(),db,user,assets,id=null,demo=false;
  const retry=async f=>{try{return await f()}catch(e){if(e&&e.code==='unavailable'){await sleep(300+Math.random()*700);return f()}throw e}};
@@ -807,6 +809,7 @@ const Store=(()=>{let nq=Promise.resolve(),db,user,assets,id=null,demo=false;
   watchCallNames:(sid,n,e)=>sub('callnames/'+sid+'/c',n,e),
   setCallName:(sid,cid,d)=>retry(()=>{const x=db.doc('callnames/'+sid+'/c/'+cid);return d?x.set(d):x.delete()}).catch(()=>{}),
   setCall:(sid,cid,d)=>retry(()=>{const x=db.doc('seats/'+sid+'/c/'+cid);return d?x.set(d):x.delete()}),
+  goCall:(sid,cid,at,go)=>retry(()=>db.doc('seats/'+sid+'/c/'+cid).change(d=>d&&+d.at===at&&!d.go?{go}:null)),
   async getSeat(sid,s,r,i){const x=await Promise.race([db.doc('seats/'+sid+'/s/'+did(s,r,i)).get(),sleep(10000).then(()=>{throw{code:'unavailable'}})]);if(x.metadata&&x.metadata.fromCache)throw{code:'unavailable'};return x.exists?x.data():null},
   watchRes:(sid,n,e)=>sub('reservations/'+sid+'/s',n,e),
   watchNames:(sid,n,e)=>sub('resnames/'+sid+'/s',n,e),
@@ -842,10 +845,10 @@ const Store=(()=>{let nq=Promise.resolve(),db,user,assets,id=null,demo=false;
   url:a=>assets?assets._url(a):'',
 
   // the copy on this device names its account, so the next person to sign in here never gets it
-  keepMe(n){if(!demo)try{localStorage.setItem('usher.me',JSON.stringify({u:id,n}))}catch(e){}},
-  async getMe(){let n='';if(id)try{const s=await db.doc('data/users/'+id+'/me').get();if(s.exists)n=s.data().name}catch(e){}
-   if(n)Store.keepMe(n);else if(!demo)try{const v=JSON.parse(localStorage.getItem('usher.me'));if(v.u===id)n=v.n}catch(e){}return txt(n)},
-  async setMe(n){Store.keepMe(n);if(id)try{await retry(()=>db.doc('data/users/'+id+'/me').set({name:n}))}catch(e){}},
+  keepMe(n){if(!demo)try{localStorage.setItem(meKey(),JSON.stringify({u:id,n}))}catch(e){}},
+  async getMe(){let n='';if(id&&!sharedBoard())try{const s=await db.doc('data/users/'+id+'/me').get();if(s.exists)n=s.data().name}catch(e){}
+   if(n)Store.keepMe(n);else if(!demo)try{const v=JSON.parse(localStorage.getItem(meKey()));if(v.u===id)n=v.n}catch(e){}return txt(n)},
+  async setMe(n){Store.keepMe(n);if(id&&!sharedBoard())try{await retry(()=>db.doc('data/users/'+id+'/me').set({name:n}))}catch(e){}},
   async names(ids){try{const p=await user.profiles(ids),o={};ids.forEach(x=>{if(p&&p[x]&&p[x].name)o[x]=txt(p[x].name)});return o}catch(e){return{}}}
  }})();
 
@@ -1070,7 +1073,14 @@ const callText=c=>c.kind==='run'?'Runner needed: '+place(c.at):place(c.at)+' is 
 const openCalls=()=>cur?Object.entries(calls).filter(([,c])=>place(c.at)&&Date.now()-c.t<CALLMIN*6e4).sort((a,b)=>b[1].t-a[1].t):[];
 const callPos=(id,c)=>{const n=callNm[id];return n&&n.by===c.by?n.pos:''};
 const calling=()=>new Set(openCalls().map(([id,c])=>callPos(id,c)).filter(Boolean)); // positions with an open call: lit on the map and in Today's team
-const caller=(id,c)=>{if(c.by===me)return'You';const n=callNm[id];if(n&&n.by===c.by)return short(n.name);const w=who(c.by);return w==='someone'?'An usher':w};
+// calls sent from this phone, remembered through a reload
+const SENT='usher.calls',sentCalls=new Set((()=>{try{const v=JSON.parse(localStorage.getItem(SENT));return Array.isArray(v)?v:[]}catch(e){return[]}})());
+const sentCall=(id,at)=>{sentCalls.add(id+'@'+at);try{localStorage.setItem(SENT,JSON.stringify([...sentCalls].slice(-40)))}catch(e){}};
+const ownCall=(id,c)=>sentCalls.has(id+'@'+c.t)||!sharedAccess&&c.by===me;
+// who tapped I'll go is saved as "phone|name"; an older page saved only the account
+const goer=c=>{const m=/^([0-9a-f]{8}-[0-9a-f]{4})\|(.*)$/.exec(c.go);if(m)return{mine:m[1]===PHONE,name:m[2]?short(m[2]):''};const mine=!sharedAccess&&c.go===me,w=mine||c.go===me?'someone':who(c.go);return{mine,name:w==='someone'?'':w}};
+const goText=c=>{const g=goer(c);return g.mine?'you are':esc(g.name||'an usher')+' is'};
+const caller=(id,c)=>{if(ownCall(id,c))return'You';const n=callNm[id];if(n&&n.by===c.by)return short(n.name);const w=sharedAccess&&c.by===me?'someone':who(c.by);return w==='someone'?'An usher':w};
 function onCallNames(ch){ch.forEach(({id,data:d})=>{const n=d&&txt(d.name);n?callNm[id]={name:n,by:txt(d.by,80),pos:typeof d.pos==='string'&&Object.hasOwn(POS_BY,d.pos)?d.pos:''}:delete callNm[id]});drawCalls()}
 /* ---------- smooth changes: nothing pops in, and nothing below jumps ---------- */
 const still=()=>matchMedia('(prefers-reduced-motion:reduce)').matches,EASE='cubic-bezier(.4,0,.2,1)';
@@ -1111,17 +1121,20 @@ function edge(){const t=Date.now(),e=$('#edge'),c=openCalls().filter(([,c])=>c.k
  let x=e;if(more&&e.classList.contains('on')){x=e.cloneNode();x.className='';e.removeAttribute('id');e.after(x);dim(e);setTimeout(()=>e.remove(),800)}else if(more){x.fading?.cancel();x.className='';void x.offsetWidth}x.className=c.length?'on sos':'on'+lc}
 function drawCalls(){const e=$('#calls');if(!e||fxN)return;edge();const L=openCalls(),k=[...calling()].join();
  if(k!==callK){callK=k;calm('callmap',()=>{if(cur&&view.n==='ses'&&$('#ov'))keep(()=>{$('#ov').innerHTML=ovHTML();$('#ros').innerHTML=rosterHTML()});glowIn()})}
- const h=doorsHTML()+relHTML()+noticeHTML()+L.map(([id,c])=>{const pos=callPos(id,c);return `<div class="call${c.by!==me&&!c.go&&Date.now()-c.t<12e3?' new':''}" data-card="${id}" data-v="${c.t}"><span class="cb">${pos&&pos===POS_BY[pos].label?esc(pos):ic('call',22)}</span><div><b>${esc(caller(id,c))}</b><small>${esc(callText(c))}${pos&&pos!==POS_BY[pos].label?' · '+esc(POS_BY[pos].label):''} · ${ago(c.t)}${c.go?` · ${c.go===me?'you are':esc(who(c.go))+' is'} going`:''}</small></div>${canTap()?`${c.kind==='run'&&!c.go?`<button class="btn go" data-act="callgo" data-id="${id}">I’ll go</button>`:''}<button class="btn" data-act="calldone" data-id="${id}">${c.kind==='run'?'Done':'Clear'}</button>`:''}</div>`}).join('');
+ const h=doorsHTML()+relHTML()+noticeHTML()+L.map(([id,c])=>{const pos=callPos(id,c);return `<div class="call${!ownCall(id,c)&&!c.go&&Date.now()-c.t<12e3?' new':''}" data-card="${id}" data-v="${c.t}"><span class="cb">${pos&&pos===POS_BY[pos].label?esc(pos):ic('call',22)}</span><div><b>${esc(caller(id,c))}</b><small>${esc(callText(c))}${pos&&pos!==POS_BY[pos].label?' · '+esc(POS_BY[pos].label):''} · ${ago(c.t)}${c.go?` · ${goText(c)} going`:''}</small></div>${canTap()?`${c.kind==='run'&&!c.go?`<button class="btn go" data-act="callgo" data-id="${id}">I’ll go</button>`:''}<button class="btn" data-act="calldone" data-id="${id}">${c.kind==='run'?'Done':'Clear'}</button>`:''}</div>`}).join('');
  if(e.dataset.h!==h){e.dataset.h=h;calm('calls',()=>keep(()=>paintCalls(e)))}}
 let callsOn=false;
 function onCalls(ch,fc){ch.forEach(({id,data:d})=>{const old=calls[id],m=/^(run|full)_([LCR]2?|F)$/.exec(id);if(!d||!m){delete calls[id];return}const [,kind,at]=m;
   const c=calls[id]={kind,at,by:txt(d.by,80),t:+d.at||0,go:txt(d.go,80)};
-  if(!callsOn||!place(at))return;if((!old||old.t!==c.t)&&c.by!==me){if(authed()){chime('help');buzz([200,100,200])}else buzz(200);setTimeout(()=>{if(calls[id]===c){const p=callPos(id,c);toast(`${caller(id,c)}${p?` · ${POS_BY[p].label}`:''} · ${callText(c)}`)}},250)} // the name is a separate doc: give it a moment
-  else if(old&&!old.go&&c.go&&c.go!==me&&c.by===me)nameP(c.go).then(n=>{toast(n+' is on the way');light(' free')})});if(!fc)callsOn=true;drawCalls()}
+  if(!callsOn||!place(at))return;if((!old||old.t!==c.t)&&!ownCall(id,c)){if(authed()){chime('help');buzz([200,100,200])}else buzz(200);setTimeout(()=>{if(calls[id]===c){const p=callPos(id,c);toast(`${caller(id,c)}${p?` · ${POS_BY[p].label}`:''} · ${callText(c)}`)}},250)} // the name is a separate doc: give it a moment
+  else if(old&&!old.go&&c.go&&ownCall(id,c)&&!goer(c).mine){toast((goer(c).name||'An usher')+' is on the way');light(' free')}});if(!fc)callsOn=true;drawCalls()}
 const callFail=e=>toast(e&&e.code==='invalid_argument'?'Not allowed with your access':'Not sent: check your connection');
+// asks for a name first on a phone that has none, so everyone can see who is going
+async function goCall(id){const c=calls[id],s=sid();if(!c||!canTap())return;if(!meName&&!namesOff&&everyone().length)await chooseMe('Who is going?',false);
+ const now=calls[id];if(!now||now.t!==c.t||now.go||s!==sid()||!canTap())return;Store.goCall(s,id,c.t,PHONE+'|'+meName.slice(0,60)).catch(callFail)}
 function callDraw(){$('#calldb').innerHTML=`<p>Where?</p><div class="acts">${[...SEC.map(s=>s.id),'F'].map(k=>`<button class="btn${callAt===k?' on':''}" data-act="callat" data-k="${k}" aria-pressed="${callAt===k}">${esc(place(k))}</button>`).join('')}</div><p>What do you need?</p><div class="acts"><button class="btn pri" data-act="callsend" data-k="run">Need a runner</button><button class="btn" data-act="callsend" data-k="full">${callAt==='F'?'Foyer':'Section'} full</button></div>`}
 function sendCall(kind){const id=kind+'_'+callAt,c=calls[id];closeDlg($('#calld'),null);if(!canTap())return;if(c&&Date.now()-c.t<CALLMIN*6e4)return toast('Already called: '+callText(c));
- const P=meName?POS.filter(p=>(roster[p.k]||[]).includes(meName)):[],p=P.find(p=>AISLE.test(p.k))||P[0];if(meName)Store.setCallName(sid(),id,{name:meName,by:me,pos:p?p.k:''});Store.setCall(sid(),id,{by:me,at:Date.now(),go:''}).then(()=>toast('Sent to every usher'),callFail)}
+ const P=meName?POS.filter(p=>(roster[p.k]||[]).includes(meName)):[],p=P.find(p=>AISLE.test(p.k))||P[0];const at=Date.now();sentCall(id,at);Store.setCallName(sid(),id,meName?{name:meName,by:me,pos:p?p.k:''}:null);Store.setCall(sid(),id,{by:me,at,go:''}).then(()=>toast('Sent to every usher'),callFail)}
 
 /* ---------- find ---------- */
 function cands(n,used,need='*',fl=''){const out=[];['C','L','R','C2','L2','R2'].forEach(id=>{if(!byId[id]||fl&&(fl==='2')!==byId[id].up)return;byId[id].rows.forEach((r,ri)=>{
@@ -1628,7 +1641,7 @@ setInterval(()=>{if(!document.hidden){whoLine();drawCalls()}},30000);document.ad
 function counts(){const a=$('#allfree');if(a)a.textContent=allFree();const fu=$('#full');if(fu)fu.innerHTML=fullHTML();document.querySelectorAll('[data-free]').forEach(e=>e.textContent=free(e.dataset.free));
  if(view.n==='sec'){const id=view.sec,f=$('#sfree');if(f){f.textContent=free(id);$('#sres').textContent=rv(id);$('#smeter').style.width=100*(total(id)-free(id))/(total(id)||1)+'%'}}}
 function whoLine(){const e=$('#who');if(!e)return;const w=lastW,k=w&&key(w.s,w.r,w.i),m=w&&meta[k];
- e.textContent=m&&view.n==='sec'&&view.sec===w.s?`Row ${w.r+1} · seat ${w.i+1}: `+(res.has(k)&&!st[w.s][w.r][w.i]?'reserved by the usher leader':`${st[w.s][w.r][w.i]?'taken':'freed'} by ${who(m.by)} · ${ago(m.at)}`):''}
+ e.textContent=m&&view.n==='sec'&&view.sec===w.s?`Row ${w.r+1} · seat ${w.i+1}: `+(res.has(k)&&!st[w.s][w.r][w.i]?'reserved by the usher leader':`${st[w.s][w.r][w.i]?'taken':'freed'} by ${sharedAccess?m.mine?'you':'an usher':who(m.by)} · ${ago(m.at)}`):''}
 /* live redraws wait while a finger is down: replacing a button mid-press loses the tap */
 let down=0,late=new Map(),trk=null; // trk: the path to a chair is being drawn, so live redraws wait
 const calm=(k,f)=>{down||sl||fxN||trk?late.set(k,f):f()},settle=()=>{if(down||sl||fxN||trk)return;const l=[...late.values()];late.clear();l.forEach(f=>f())};
@@ -1645,7 +1658,7 @@ function paint(s,ri,i){const b=document.querySelector(`.seat[data-s="${s}"][data
 /* ---------- seat writes (optimistic, reverted on failure) ---------- */
 const wfail=e=>toast(e&&e.code==='rejected'?'Not saved: that is not allowed':e&&e.code==='decode'?'This photo format isn’t supported. Try a JPEG or PNG.':e&&e.code==='invalid_argument'?'Not allowed with your access':'Not saved: check your connection');
 // why the database refused a seat: someone else got there first
-const LOST={reserved:'was just reserved. Choose another seat',blocked:'is blocked',gone:'is no longer in this layout',taken:'was just taken, so it was not reserved',name:'was just given to someone else'};
+const LOST={fresh:'was just changed by another usher. Wait a second, then tap again',reserved:'was just reserved. Choose another seat',blocked:'is blocked',gone:'is no longer in this layout',taken:'was just taken, so it was not reserved',name:'was just given to someone else'};
 const lost=(w,e,v)=>`${w} ${LOST[e.why]||(v===0?'was just changed by another usher, so it stays taken':'was just taken by another usher. Choose another seat')}`;
 // seat and reserve writes only: a refusal means this person cannot mark seats
 const fail=e=>{if(e&&e.code==='invalid_argument'){ro=true;render();toast('View only: you do not have permission to mark seats')}else{cs='off';pill();toast('Not saved: check your connection')}};
@@ -1664,7 +1677,7 @@ function boxShow(){for(const b of box.values())if(b.sid===sid()&&st[b.s]?.[b.r]?
 const theirs=(b,d)=>!d?!!b.base:d.by===me?d.at>b.at:!(b.base&&b.base.by===d.by&&b.base.at===(+d.at||0));
 function put(s,r,i,v){if(!sid())return Promise.resolve();const k=key(s,r,i),path=sid()+'/'+s+'_'+r+'_'+i;let b=box.get(path);
  if(!b){const m=meta[k];b={path,sid:sid(),s,r,i,k,pv:st[s][r][i],pm:m,base:m?{by:m.by,at:m.at}:null};box.set(path,b)}
- pend[k]=b;b.v=v;b.at=Date.now();boxPut(b);if(v)hl.delete(k);st[s][r][i]=v;meta[k]={by:me,at:b.at};lastW={s,r,i};paint(s,r,i);counts();whoLine();return deliver(b)}
+ pend[k]=b;b.v=v;b.at=Date.now();boxPut(b);if(v)hl.delete(k);st[s][r][i]=v;meta[k]={by:me,at:b.at,mine:true};lastW={s,r,i};paint(s,r,i);counts();whoLine();return deliver(b)}
 function deliver(b){if(b.run)return b.run;const name=`Row ${b.r+1} · seat ${b.i+1}`,here=()=>sid()===b.sid&&st[b.s]?.[b.r]?.[b.i]!==undefined;
  const set=(v,m)=>{if(!here())return;st[b.s][b.r][b.i]=v;m?meta[b.k]=m:delete meta[b.k];undo=null;paint(b.s,b.r,b.i);counts();whoLine()};
  if(!b.stuck){clearTimeout(b.slow);b.slow=setTimeout(()=>toast(name+' is still being sent. Keep this page open, or come back to it later.'),10000)}
@@ -1672,7 +1685,7 @@ function deliver(b){if(b.run)return b.run;const name=`Row ${b.r+1} · seat ${b.i
    if(b.check){const d=await Store.getSeat(b.sid,b.s,b.r,b.i);if(theirs(b,d)){if((d&&d.st?1:0)===b.v)return;throw{code:'theirs',d}}b.check=false}
    await Store.setSeat(b.sid,b.s,b.r,b.i,()=>x=b.v);b.pv=x;b.pm={by:me,at:Date.now()}}while(x!==b.v)};
  return b.run=send().then(()=>{b.run=null;boxEnd(b);if(here()){net(false);paint(b.s,b.r,b.i)}return'sent'},e=>{b.run=null;const c=e&&e.code;
-  if(c==='theirs'){boxEnd(b);set(e.d&&e.d.st?1:0,e.d&&{by:e.d.by,at:+e.d.at||0});if(here())toast(e.why?lost(name,e,b.v):name+': another usher changed this seat while you were offline, so theirs was kept');return c}
+  if(c==='theirs'){boxEnd(b);set(e.d&&e.d.st?1:0,e.d&&{by:e.d.by,at:+e.d.at||0});if(here())justChanged(b.s,b.r,b.i,b.k);if(here())toast(e.why?lost(name,e,b.v):name+': another usher changed this seat while you were offline, so theirs was kept');return c}
   if(c==='invalid_argument'){boxEnd(b);if(!here())toast(name+' was not saved in the last gathering. Open it and check.');else{set(b.pv,b.pm);fail(e)}return c}
   // no connection: the mark stays on screen and on this device, and goes when the wifi is back
   if(!b.stuck&&here())toast('No connection. Your mark is kept on this device and will send by itself.');
@@ -1686,7 +1699,8 @@ async function flush(){if(flushing||!confirmed||!stuck())return;flushing=true;cl
   fwait=3000;if(sent&&!lost)toast(plural(sent,'waiting mark')+' sent')}finally{flushing=false;note()}}
 const flushNow=()=>{fwait=3000;flush()};
 addEventListener('online',flushNow);document.addEventListener('visibilitychange',()=>{if(!document.hidden)flushNow()});
-const fresh=k=>Date.now()-(recent[k]||0)<1000; // someone else changed it this very second
+const fresh=k=>Date.now()-(recent[k]||0)<1000; // another phone changed it this very second
+function justChanged(s,r,i,k){const t=recent[k]=Date.now();setTimeout(()=>{if(recent[k]===t){delete recent[k];paint(s,r,i)}},6000)}
 function tap(s,r,i){if(!canTap())return;const k=key(s,r,i);if(emode)return emTap(k);
  if(rmode&&hd())return toggleRes(s,r,i);if(smode&&hd())return setSpec(s,r,i);if(blk(k)&&!st[s][r][i])return toast(`Row ${r+1} · seat ${i+1} is blocked. Usher core can change that.`);
  if(fresh(k)){undo=null;return toast(`Row ${r+1} · seat ${i+1} was just ${st[s][r][i]?'taken':'freed'} by another usher`)}
@@ -1704,14 +1718,14 @@ async function rowRes(s,r){const K=i=>key(s,r,i),can=i=>st[s]?.[r]?.[i]===0&&!bl
  const on=it.some(i=>!res.has(K(i)));let L=it.filter(i=>res.has(K(i))!==on);const n=on?0:L.filter(i=>rname[K(i)]).length;
  if(n&&(!await ask(`Release row ${r+1}? ${plural(n,'reserved name')} will be deleted.`,'Release')||sid()!==id||!hd()))return;
  L=L.filter(i=>can(i)&&res.has(K(i))!==on);if(!L.length)return;undo=n?null:{rsv:id,s,r,L,on};toast(`Row ${r+1}: ${plural(L.length,'seat')} ${on?'reserved':'no longer reserved'}`,!n);saveRes(s,r,L,on)}
-function rowMark(s,r){if(!canRow()||!canTap())return;if(emode)return emRow(s,r);if(rmode)return rowRes(s,r);if(smode)return rowSpec(s,r);if(st[s][r].some((_,i)=>fresh(key(s,r,i))))return toast(`Another usher is marking row ${r+1}. Try again in a moment.`);const it=slots(byId[s].rows[r]).filter(i=>i>=0&&(st[s][r][i]||!res.has(key(s,r,i))&&!blk(key(s,r,i))));
- const v=it.some(i=>!st[s][r][i])?1:0,todo=it.filter(i=>st[s][r][i]!==v);if(!todo.length)return;
- undo={sid:s,ri:r,list:todo.map(i=>({i,v,prev:st[s][r][i]}))};toast(`Row ${r+1} ${v?'marked full':'cleared'}`,true);todo.forEach(i=>put(s,r,i,v))}
+function rowMark(s,r){if(!canRow()||!canTap())return;if(emode)return emRow(s,r);if(rmode)return rowRes(s,r);if(smode)return rowSpec(s,r);const it=slots(byId[s].rows[r]).filter(i=>i>=0&&(st[s][r][i]||!res.has(key(s,r,i))&&!blk(key(s,r,i))));
+ const v=it.some(i=>!st[s][r][i])?1:0,want=it.filter(i=>st[s][r][i]!==v),todo=want.filter(i=>!fresh(key(s,r,i)));if(!todo.length){if(want.length)toast(`Another usher just changed row ${r+1}. Try again in a moment.`);return}
+ undo={sid:s,ri:r,list:todo.map(i=>({i,v,prev:st[s][r][i]}))};toast(`Row ${r+1} ${v?'marked full':'cleared'}${todo.length<want.length?', except seats another usher just changed':''}`,true);todo.forEach(i=>put(s,r,i,v))}
 
 /* ---------- live data in ---------- */
 function onSeats(ch,fc,rd){const got=!seatsOK&&(!fc||ch.length);if(got)seatsOK=true;net(fc);ch.forEach(({id,data})=>{raw.s[id]=!!(data&&data.st);const [s,a,b]=id.split('_'),r=+a,i=+b,row=st[s]&&st[s][r];if(!row||row[i]===undefined)return;
-  const k=key(s,r,i),p=pend[k],own=p&&(data?.by===me||p.base&&data&&data.by===p.base.by&&(+data.at||0)===p.base.at),v=own?p.v:data&&data.st?1:0,old=row[i];row[i]=v;if(v&&hl.delete(k)&&data.by!==me)toast('A seat you were shown was just taken');const was=data?{by:data.by,at:+data.at||0}:undefined;if(p&&data?.by!==me)Object.assign(p,{pv:data&&data.st?1:0,pm:was});if(!own||data.by===me){if(was)meta[k]=was;else delete meta[k]}
-  if(rd&&data&&data.by!==me&&v!==old){const t=recent[k]=Date.now();setTimeout(()=>{if(recent[k]===t){delete recent[k];paint(s,r,i)}},6000);lastW={s,r,i};if(pend[k]||undo&&undo.sid===s&&undo.ri===r&&undo.list.some(x=>x.i===i))nameP(data.by).then(n=>toast(`${n} changed row ${r+1} · seat ${i+1}`))}
+  const k=key(s,r,i),p=pend[k],other=!!data&&(sharedAccess?!p:data.by!==me),own=p&&(data?.by===me||p.base&&data&&data.by===p.base.by&&(+data.at||0)===p.base.at),v=own?p.v:data&&data.st?1:0,old=row[i];row[i]=v;if(v&&hl.delete(k)&&other)toast('A seat you were shown was just taken');const was=data?{by:data.by,at:+data.at||0}:undefined;if(p&&data?.by!==me)Object.assign(p,{pv:data&&data.st?1:0,pm:was});if(!own||data.by===me){if(was){was.mine=!!p;meta[k]=was}else delete meta[k]}
+  if(rd&&other&&(sharedAccess||v!==old)){justChanged(s,r,i,k);lastW={s,r,i};if(pend[k]||undo&&undo.sid===s&&undo.ri===r&&undo.list?.some(x=>x.i===i))(sharedAccess?Promise.resolve('Another usher'):nameP(data.by)).then(n=>toast(`${n} changed row ${r+1} · seat ${i+1}`))}
   paint(s,r,i)});if(got)bar(),view.n==='sec'?render():0;refresh()}
 function onRes(ch,fc){net(fc);ch.forEach(({id,data})=>{raw.r[id]=!!data;const [s,a,b]=id.split('_'),r=+a,i=+b;if(!st[s]||!st[s][r]||st[s][r][i]===undefined)return;if(data&&!cur.released.has(key(s,r,i))){res.add(key(s,r,i));if(hl.delete(key(s,r,i)))toast('A seat you were shown was just reserved')}else res.delete(key(s,r,i));paint(s,r,i)});refresh()}
 function onNames(ch,fc){if(!fc)namesReady=true;ch.forEach(({id,data})=>{if(!/^[LCR]2?_\d+_\d+$/.test(id))return;const [s,r,i]=id.split('_'),k=key(s,r,i),n=data&&txt(data.name);if(n)rname[k]=n;else delete rname[k];if(st[s]?.[r]?.[i]!==undefined)paint(s,+r,+i)});snames();if(!$('#srl').hidden)srDraw();pplSync()}
@@ -1963,7 +1977,7 @@ function pickName({title,sub='',names,skip=false}){const d=$('#pick'),q=$('#pick
  const p=openDlg(d);q.focus();return p}
 const ask=(msg,yes='Remove')=>{$('#askm').textContent=msg;$('#askok').textContent=yes;return openDlg($('#ask')).then(v=>v===true)};
 function showPos(k){if(!Object.hasOwn(POS_BY,k))return;const d=$('#posd');$('#posb').innerHTML=posBodyHTML(k);openDlg(d);d.scrollTop=0;posAfterOpen(d)}
-async function chooseMe(title,skip){const n=await pickName({title,sub:'Pick your name once. It stays with your account, and you can change it in Settings.',names:everyone(),skip});
+async function chooseMe(title,skip){const n=await pickName({title,sub:`Pick your name once. It stays ${sharedAccess?'on this phone':'with your account'}, and you can change it in Settings.`,names:everyone(),skip});
  if(n&&n===meName&&(authed()||pwOK()))return n;if(n&&(isCore(n)||isPW(n)))return await logIn(n)?n:null;
  if(n){meName=n;setLogin(sharedAccess&&auth&&login&&login.salt===auth.salt?login:null);roleSync(); // with one shared password the unlock is not tied to a name
   await Store.setMe(n);toast('Saved: you are '+short(n));if(['home','set','ses'].includes(view.n))soft()}return n}
@@ -2057,7 +2071,7 @@ document.addEventListener('click',async e=>{if(e.target.tagName==='DIALOG'){cons
   case 'callat':callAt=d.k;keep(callDraw);break;
   case 'callsend':sendCall(d.k);break;
   case 'callx':closeDlg($('#calld'),null);break;
-  case 'callgo':{const c=calls[d.id];if(c&&canTap())Store.setCall(sid(),d.id,{by:c.by,at:c.t,go:me}).catch(callFail);break}
+  case 'callgo':goCall(d.id);break;
   case 'calldone':if(canTap()){Store.setCall(sid(),d.id,null).catch(callFail);Store.setCallName(sid(),d.id,null)}break;
   case 'spmode':if(hd()){smode=smode?'':'m';if(smode)rmode=false;bar();legend();keep(()=>{$('#stools').innerHTML=stoolsHTML()})}break;
   case 'sptype':smode=d.t;keep(()=>{$('#stools').innerHTML=stoolsHTML()});break;
@@ -2075,7 +2089,7 @@ document.addEventListener('click',async e=>{if(e.target.tagName==='DIALOG'){cons
   case 'sgo':a.closest('#srl')?walkTo(d.n,d.sec):goName(d.n,d.sec);break;
   case 'rsvmode':rmode=!rmode;smode='';if(rmode)toast('Tap seats to reserve them, or hold a row number for the whole row');keep(()=>{$('#stools').innerHTML=stoolsHTML()});legend();break;
   case 'undo':if(undo){const u=undo;undo=null;if(u.rel){if(u.rel===sid())unrelease();break}if(u.rsv){const L=u.L.filter(i=>st[u.s]?.[u.r]?.[i]===0&&res.has(key(u.s,u.r,i))===u.on);if(u.rsv!==sid()||!hd()||!L.length)break;toast(L.length===u.L.length?'Undone':'Partly undone: some of those seats changed since');saveRes(u.s,u.r,L,!u.on);break}let n=0;
-   if(canTap())for(const {i,v,prev} of u.list){const k=key(u.sid,u.ri,i);if(st[u.sid][u.ri]?.[i]===v&&meta[k]&&meta[k].by===me){put(u.sid,u.ri,i,prev);n++}}
+   if(canTap())for(const {i,v,prev} of u.list){const k=key(u.sid,u.ri,i);if(st[u.sid][u.ri]?.[i]===v&&meta[k]&&meta[k].by===me&&(!sharedAccess||meta[k].mine)&&!fresh(k)){put(u.sid,u.ri,i,prev);n++}}
    toast(n===u.list.length?'Undone':n?'Partly undone: someone changed some of those seats':'Can’t undo: someone changed that seat since')}break;
   case 'inc':find.n=Math.min(8,find.n+1);find.k=0;find.cur=null;find.gone=false;render();break;
   case 'dec':find.n=Math.max(1,find.n-1);find.k=0;find.cur=null;find.gone=false;render();break;

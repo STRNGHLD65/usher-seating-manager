@@ -510,6 +510,31 @@ test('released seats: a green alert and glow on every device after the particles
 }));
 
 const ears = p => p.evaluate(() => { window.__ch = []; chime = k => __ch.push(k); }), heard = p => p.evaluate(() => __ch.join());
+test('alerts fold in and out, frame by frame: the page below never jumps, the glow and buttons ease, reduced motion is instant', async () => {
+  for (const size of [[390, 844], [844, 390]]) await w$({ ...SES, ...RSV('L', 0, 0), ...RSV('L', 0, 1) }, async w => {
+    const p = await w.open('leader', { size, touch: true }), u = await w.open('usher', { size, touch: true }); await openSes(p); await openSes(u);
+    // one sample per painted frame
+    const record = (x, ms) => x.evaluate(ms => new Promise(done => { const out = [], t0 = performance.now(), n = s => document.querySelector(s), op = s => n(s) ? +getComputedStyle(n(s)).opacity : 0;
+      (function f() { const c = n('#calls .call'), t = performance.now() - t0; out.push({ t, cards: document.querySelectorAll('#calls .call').length, h: c ? c.getBoundingClientRect().height : 0, o: c ? op('#calls .call') : 0, below: n('#calls').getBoundingClientRect().height, edge: op('#edge'), toast: op('#toast') }); t < ms ? requestAnimationFrame(f) : done(out); })(); }), ms);
+    const eased = (r, k, from, to, what) => { const mid = r.filter(f => f[k] > Math.min(from, to) + Math.abs(to - from) * .08 && f[k] < Math.max(from, to) - Math.abs(to - from) * .08); assert.ok(mid.length >= 4, what + ': only ' + mid.length + ' frames in between ' + JSON.stringify(r.filter((_, i) => i % 3 === 0).map(f => +f[k].toFixed(2)))); };
+    const land = size[0] > size[1];
+    let rec = record(u, 1500); await w.op(p, 'set', 'seats/s1/c/run_C', { by: p.who.uid, at: Date.now(), go: '' }); let r = await rec; let end = r.at(-1);
+    assert.equal(end.cards, 1); assert.equal(end.o, 1); eased(r, 'below', 0, end.below, 'call folds open'); eased(r, 'o', 0, 1, 'call fades in'); eased(r, 'edge', 0, .5, 'glow fades in');
+    // a redraw of an open card does not replay it
+    await u.evaluate(() => { Object.values(calls)[0].go = 'someone'; drawCalls(); }); await sleep(100); assert.equal(await u.evaluate(() => document.querySelector('#calls .call').getAnimations().filter(a => a.constructor.name === 'Animation').length), 0, 'no replay');
+    rec = record(u, 1200); await w.op(p, 'delete', 'seats/s1/c/run_C'); r = await rec; assert.equal(r.at(-1).cards, 0); eased(r, 'below', r[0].below, 0, 'call folds shut'); eased(r, 'o', 1, 0, 'call fades out');
+    await sleep(900); rec = record(u, 1500); await w.op(p, 'set', 'notices/doors', { at: Date.now(), by: p.who.uid, sid: 's1', now: true }); r = await rec; end = r.at(-1);
+    eased(r, 'below', 0, end.below, 'doors alert folds open'); eased(r, 'edge', 0, end.edge, 'doors glow'); assert.equal(await u.getAttribute('#edge', 'class'), 'on');
+    rec = record(u, 1200); await act(u, 'doorok'); r = await rec; eased(r, 'below', r[0].below, 0, 'OK folds it shut'); eased(r, 'edge', r[0].edge, 0, 'glow fades out');
+    // release: the leader's own slide, then particles, then alert, bubble and buttons
+    await sleep(6000); await p.evaluate(() => { relOff = 0; doorsOff = doors.key; drawCalls(); }); await sleep(800); rec = record(p, 6000); await slide(p); r = await rec; end = r.at(-1);
+    eased(r, 'below', 0, end.below, 'released alert folds open'); eased(r, 'toast', 0, 1, 'bubble fades in');
+    await p.waitForFunction(() => !document.querySelector('#toast.on'), null, { timeout: 8000 }); const gone = await record(p, 600); eased(gone, 'toast', gone[0].toast, 0, 'bubble fades out');
+    await p.emulateMedia({ reducedMotion: 'reduce' }); await w.op(p, 'set', 'seats/s1/c/full_C', { by: 'x', at: Date.now(), go: '' }); await p.waitForFunction(() => /is full/.test(document.querySelector('#calls').textContent));
+    assert.equal(await p.evaluate(() => document.getAnimations().filter(a => a.playState === 'running').length), 0, 'reduced motion: nothing moves'); assert.equal(await count(p, '.call.out'), 0);
+  });
+});
+
 test('doors open: 3-second hold opens at once; every device gets the alert and one chime; core can take it back', () => w$(SES, async w => {
   const l = await w.open('leader'), u = await w.open('usher'), v = await w.open('viewer'); await openSes(l); await openSes(u); for (const p of [l, u, v]) await ears(p);
   await act(l, 'doors'); const b = await l.locator('#dhold').boundingBox(); await l.mouse.move(b.x + 80, b.y + 80);

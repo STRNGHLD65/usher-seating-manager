@@ -510,7 +510,7 @@ test('released seats: a green alert and glow on every device after the particles
 }));
 
 const ears = p => p.evaluate(() => { window.__ch = []; chime = k => __ch.push(k); }), heard = p => p.evaluate(() => __ch.join());
-test('alerts fold in and out, frame by frame: the page below never jumps, the glow and buttons ease, reduced motion is instant', async () => {
+test('alerts fold in and out, frame by frame: the page below never jumps, the glow and buttons ease, reduced motion only fades', async () => {
   for (const size of [[390, 844], [844, 390]]) await w$({ ...SES, ...RSV('L', 0, 0), ...RSV('L', 0, 1) }, async w => {
     const p = await w.open('leader', { size, touch: true }), u = await w.open('usher', { size, touch: true }); await openSes(p); await openSes(u);
     // one sample per painted frame
@@ -531,7 +531,8 @@ test('alerts fold in and out, frame by frame: the page below never jumps, the gl
     eased(r, 'below', 0, end.below, 'released alert folds open'); eased(r, 'toast', 0, 1, 'bubble fades in');
     await p.waitForFunction(() => !document.querySelector('#toast.on'), null, { timeout: 8000 }); const gone = await record(p, 600); eased(gone, 'toast', gone[0].toast, 0, 'bubble fades out');
     await p.emulateMedia({ reducedMotion: 'reduce' }); await w.op(p, 'set', 'seats/s1/c/full_C', { by: 'x', at: Date.now(), go: '' }); await p.waitForFunction(() => /is full/.test(document.querySelector('#calls').textContent));
-    assert.equal(await p.evaluate(() => document.getAnimations().filter(a => a.playState === 'running').length), 0, 'reduced motion: nothing moves'); assert.equal(await count(p, '.call.out'), 0);
+    const props = await p.evaluate(() => document.getAnimations().filter(a => a.playState === 'running').flatMap(a => a.effect.getKeyframes().flatMap(k => Object.keys(k))).filter(k => !['offset', 'computedOffset', 'easing', 'composite'].includes(k)));
+    assert.ok(props.includes('opacity'), 'reduced motion still fades'); assert.deepEqual([...new Set(props)].filter(k => k !== 'opacity' && k !== 'visibility'), [], 'reduced motion: nothing moves'); await until(async () => await count(p, '.call.out') === 0, 'old cards go');
   });
 });
 

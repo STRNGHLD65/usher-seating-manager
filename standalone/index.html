@@ -859,7 +859,7 @@ let SEC=[],byId={};
 let st={},meta={},res=new Set(),pend={},view={n:'home'},hl=new Set(),find={n:3,k:0},recent={},undo=null,tt,simT=null;
 let mode='boot',cs='w',me=null,head=false,ro=false,rmode=false,lastW=null,bt,confirmed=false,dead=0;
 const sharedAccess=!!window.usherBackend?.shared;
-let authKnown=false,askedCorePw=false; // authKnown: the saved usher core password, or its absence, has really been read
+let authKnown=false,listsKnown=false,askedCorePw=false; // authKnown: the saved usher core password, or its absence, has really been read
 let cur=null,sesU=[],homeU=[],meName='',skipWho=false,namesOff=false,rosterOff=false,shownW=null,nw=null;
 const sessions=Object.create(null),layouts=Object.create(null),walls=Object.create(null),roster=Object.create(null);
 const lists={all:[],supervisor:[],leader:[],asst:[],core:[],pw:[]},LISTS=[['all','All ushers'],['supervisor','Usher Supervisor'],['leader','Usher Leader'],['asst','Asst Usher Leader'],['core','Usher Core'],['pw','People Work']];
@@ -894,8 +894,11 @@ const CORE=['supervisor','leader','asst','core'],NK=['all',...CORE,'pw'],conf={}
 const isCore=n=>!!n&&CORE.some(k=>(lists[k]||[]).includes(n)),isPW=n=>!!n&&(lists.pw||[]).includes(n);
 // lists and pickers use full names; once picked, a name shows as its first two, or in full if someone else shares those two
 const two=n=>n.split(' ').slice(0,2).join(' '),short=n=>{const t=two(n),l=t.toLowerCase();return everyone().some(x=>x!==n&&two(x).toLowerCase()===l)?n:t};
-// with one shared password everyone is the same account, so the usher core password (once set) is what unlocks the leader controls on a device
-const authed=()=>sharedAccess?!!(window.usherBackend?.live&&head&&!ro&&authKnown&&(!auth||login&&login.salt===auth.salt&&login.uid===me)):!!(auth&&login&&login.salt===auth.salt&&login.name===meName&&login.uid===me&&isCore(meName));
+// with one shared password everyone is the same account, so the level follows the name picked on this phone:
+// usher core (a core name, then the usher core password) gets everything, People Work (their name, then their password) gets editor mode, everyone else neither.
+// A new church with no core name yet has nobody to pick, so it stays open until there is one
+const coreName=()=>listsKnown&&(isCore(meName)||!CORE.some(k=>(lists[k]||[]).length));
+const authed=()=>sharedAccess?!!(window.usherBackend?.live&&head&&!ro&&authKnown&&coreName()&&(!auth||login&&login.salt===auth.salt&&login.uid===me)):!!(auth&&login&&login.salt===auth.salt&&login.name===meName&&login.uid===me&&isCore(meName));
 // People Work has its own password, and it opens editor mode only
 const pwOK=()=>!!(pwa&&login&&login.salt===pwa.salt&&login.name===meName&&login.uid===me&&isPW(meName)),canPW=()=>head&&!ro&&(authed()||pwOK());
 const needLogin=()=>!ro&&!namesOff&&authReady&&(isCore(meName)||isPW(meName))&&!authed()&&!pwOK();
@@ -1283,7 +1286,7 @@ async function changePw(){await pwDlg({title:sharedAccess?'Change Usher Core pas
    try{await Store.setAuth(a)}catch(e){auth=oa;setLogin(ol);throw e}toast('Password changed');return''}})}
 async function changeSharedPassword(){await pwDlg({title:'Set universal password',sub:'Everyone uses this one password to open the board.',ok:'Save password',
  fields:[['n1','Universal password (at least 8 characters)','new-password'],['n2','Password again','new-password']],
- run:async v=>{if(v.n1.length<8)return'The password needs at least 8 characters.';if(v.n1!==v.n2)return'The two passwords do not match.';return window.usherBackend.setSharedPassword(v.n1)}})}
+ run:async v=>{if(v.n1.length<8)return'The password needs at least 8 characters.';if(v.n1!==v.n2)return'The two passwords do not match.';if(!hd())return'Unlock the leader controls first.';return window.usherBackend.setSharedPassword(v.n1)}})}
 const setCorePw=()=>pwDlg({title:'Set Usher Core password',sub:'It unlocks the leader controls. Share it with usher core only, and make it different from the universal password.',ok:'Save password',
  fields:[['n1','Usher Core password (at least 8 characters)','new-password'],['n2','Password again','new-password']],
  run:async v=>{if(v.n1.length<8)return'The password needs at least 8 characters.';if(v.n1!==v.n2)return'The two passwords do not match.';
@@ -1546,11 +1549,13 @@ async function accAdd(f){const role=f.role.value,bad=[],ok=[];for(const x of new
 function wallHTML(){const W=wallList(),canW=!ro&&Store.canUpload();
  return `<section class="card" aria-label="Wallpaper"><h2>Wallpaper <span class="muted">(${W.length})</span></h2><p class="muted">The home screen cycles through these.</p><ul class="walls">${W.map((w,i)=>`<li><img src="${esc(Store.url(w.asset))}" alt="Wallpaper ${i+1}">${canW&&(hd()||w.by===me)?`<button class="btn" data-act="wdel" data-id="${esc(w.id)}" aria-label="Remove wallpaper ${i+1}">Remove</button>`:''}</li>`).join('')}</ul>${canW?'<input type="file" accept="image/*" id="wfile" class="sr" data-in="wall"><label class="btn" for="wfile">Add wallpaper</label>':'<p class="muted">You can view wallpapers but not change them.</p>'}</section>`}
 function passHTML(){
- const core=!head||ro?'<p class="muted">Only a leader account can set this.</p>':!authKnown?'<p class="muted">Checking…</p>'
-  :!auth?'<p class="muted">Not set yet. Until it is, everyone with the universal password has the leader controls.</p><button class="btn pri" data-act="setcore">Set Usher Core password</button>'
+ // only usher core sees or changes a password. A core phone that is still locked gets the unlock button and nothing else
+ if(!head||ro||!authKnown||!coreName())return'';
+ const universal=hd()?'<h3>Universal password</h3><p class="muted">Opens the board on every device.</p><button class="btn" data-act="sharedpw">Set or change universal password</button>':'';
+ const core=!auth?'<p class="muted">Not set yet. Until it is, everyone with the universal password has the leader controls.</p><button class="btn pri" data-act="setcore">Set Usher Core password</button>'
   :authed()?`<p class="muted">Leader controls are unlocked on this device.</p><div class="hrow"><button class="btn" data-act="chpw">Change Usher Core password</button><button class="btn" data-act="pwpw">${pwa?'Change':'Set'} People Work password</button><button class="btn" data-act="logout">Lock leader controls</button></div>`
   :'<p class="muted">Enter it to use the leader controls on this device.</p><button class="btn pri" data-act="unlock">Unlock leader controls</button>';
- return `<section class="card pwc" aria-label="Passwords"><h2>Passwords</h2><h3>Universal password</h3><p class="muted">Opens the board on every device.</p><button class="btn" data-act="sharedpw">Set or change universal password</button><h3>Usher Core password</h3>${core}</section>`}
+ return `<section class="card pwc" aria-label="Passwords"><h2>Passwords</h2>${universal}<h3>Usher Core password</h3>${core}</section>`}
 function setHTML(){
  let h=`<div class="set two"><h1 class="sr">Settings</h1>${firstHTML()}<section class="card"><h2>Your name</h2><p>${meName?esc(short(meName)):'<span class="muted">Not chosen yet</span>'}</p>${namesOff?'':`<button class="btn${meName?'':' pri'}" data-act="me">${meName?'Change your name':'Choose your name'}</button>`}</section>`;
  if(sharedAccess&&signedIn())h+=passHTML();
@@ -1747,7 +1752,7 @@ function openSes(id){const s=sessions[id];if(!s)return;at(id);stopSim();sesU.for
  for(const k in roster)delete roster[k];rosterOff=false;holdsOn=false;callsOn=false;dead=sesDead?1:0;cs=dead?'off':'w';rmode=false;view={n:'ses'};render();scrollTo(0,0);let rd=0;
  const w=(f,n,e)=>{try{sesU.push(f(id,(x,fc)=>{if(sid()===id)n(x,fc)},e))}catch(er){e(er)}};
  const err=e=>{onErr(e);note()};w(Store.watchSeats,(x,f)=>{onSeats(x,f,rd);rd=1},err);w(Store.watchRes,onRes,err);w(Store.watchNames,onNames,()=>{});w(Store.watchHolds,onHolds,()=>{});w(Store.watchCalls,onCalls,()=>{});w(Store.watchCallNames,onCallNames,()=>{});
- w(Store.watchRoster,onRoster,()=>{rosterOff=true;drawRos()});askName()}
+ w(Store.watchRoster,onRoster,()=>{rosterOff=true;drawRos()});skipWho=false;askName()}
 function goHome(){at(null);stopSim();undo=null;clearTimeout(tt);$('#toast').classList.remove('on');sesU.forEach(f=>f());sesU=[];cur=null;nw=null;view={n:'home'};render();scrollTo(0,0);askCorePw()}
 // the date is sent only when the person changed it, so a rename never moves a session
 async function saveNameDate(name,date,was,id){if(!name||!DATE.test(date)||!hd())return;closeDlg($('#rens'),null);const moved=date!==was;
@@ -1767,7 +1772,7 @@ function startHome(){homeU.forEach(f=>f());homeU=[];
  w('wallpapers',walls,cleanWall,()=>{if(view.n==='home')paintWall();else if(view.n==='set')soft()},()=>{});
  elsOK=ecOK=false;w('electives',els,cleanEl,onEls,()=>{});w('elcounts',ecs,cleanEc,(ch,fc)=>{if(!fc||ch.length)ecOK=true;elLive()},()=>{});w('plans',plans,cleanPlan,()=>{if(['el','epl'].includes(view.n))calm('elv',soft)},()=>{});try{homeU.push(Store.watch('notices',onNotice,()=>{}))}catch(e){}
  w('layouts',layouts,cleanLay,()=>{const e=view.n==='new'&&$('#lays');if(e)e.innerHTML=laysHTML()},()=>{});
- w('lists',lists,(d,id)=>{if(id==='phones')setPhones(d.names);return LISTS.some(x=>x[0]===id)?cleanNames(d.names):null},()=>{setTimeout(()=>{askName();tellName();drawCalls()});namesOff=false;for(const [k] of LISTS)if(!Array.isArray(lists[k]))lists[k]=[];if(['set','team','home','ses','els','el'].includes(view.n))soft();roleSync()},()=>{namesOff=true;if(['set','team','home','ses','els','el'].includes(view.n))soft()});
+ w('lists',lists,(d,id)=>{if(id==='phones')setPhones(d.names);return LISTS.some(x=>x[0]===id)?cleanNames(d.names):null},(ch,fc)=>{if(!fc)listsKnown=true;setTimeout(()=>{askName();tellName();drawCalls();askCorePw()});namesOff=false;for(const [k] of LISTS)if(!Array.isArray(lists[k]))lists[k]=[];if(['set','team','home','ses','els','el'].includes(view.n))soft();roleSync()},()=>{namesOff=true;if(['set','team','home','ses','els','el'].includes(view.n))soft()});
  Store.getMe().then(n=>{meName=n;if(view.n==='home'||view.n==='set')soft();roleSync()});}
 async function toDemo(){if(mode==='demo'||confirmed)return;clearTimeout(bt);
  // someone who is signed in must never see made-up data
@@ -1994,8 +1999,8 @@ const ask=(msg,yes='Remove')=>{$('#askm').textContent=msg;$('#askok').textConten
 function showPos(k){if(!Object.hasOwn(POS_BY,k))return;const d=$('#posd');$('#posb').innerHTML=posBodyHTML(k);openDlg(d);d.scrollTop=0;posAfterOpen(d)}
 function askName(){if(!sharedAccess||meName||skipWho||namesOff||!cur||!lists.all?.length||document.querySelector('dialog[open]'))return;skipWho=true;chooseMe('Who are you?',true)}
 async function chooseMe(title,skip){const n=await pickName({title,sub:`Pick your name once. It stays ${sharedAccess?'on this phone':'with your account'}, and you can change it in Settings.`,names:everyone(),skip});
- if(n&&n===meName&&(authed()||pwOK()))return n;if(n&&(isCore(n)||isPW(n))&&!(sharedAccess&&authed()))return await logIn(n)?n:null; // a phone that is already unlocked only needs the name
- if(n){meName=n;setLogin(sharedAccess&&auth&&login&&login.salt===auth.salt?login:null);roleSync(); // with one shared password the unlock is not tied to a name
+ if(n&&n===meName&&(authed()||pwOK()))return n;if(n&&(isCore(n)||isPW(n))&&!(sharedAccess&&isCore(n)&&(authed()||authKnown&&!auth)))return await logIn(n)?n:null; // no password for a core name when none is set yet, or on a phone already unlocked as usher core
+ if(n){meName=n;setLogin(sharedAccess&&isCore(n)&&auth&&login&&login.salt===auth.salt?login:null);roleSync(); // the unlock stays only while the name is a core name
   await Store.setMe(n);tellName();toast('Saved: you are '+short(n));if(['home','set','ses'].includes(view.n))soft()}return n}
 
 /* ---------- events ---------- */
@@ -2044,9 +2049,9 @@ document.addEventListener('click',async e=>{if(e.target.tagName==='DIALOG'){cons
   case 'unset':view=view.from||{n:'home'};render();scrollTo(0,0);break;
   case 'login':sharedAccess&&isCore(meName)&&auth?unlockCore():logIn(meName);break;
   case 'setcore':if(sharedAccess&&hd()&&!auth)setCorePw();break;
-  case 'unlock':if(sharedAccess&&head&&!ro&&auth)unlockCore();break;
+  case 'unlock':if(sharedAccess&&head&&!ro&&auth&&coreName())unlockCore();break;
   case 'signout':setLogin(null);window.usherBackend.signOut();break;
-  case 'sharedpw':if(sharedAccess&&signedIn())changeSharedPassword();break;
+  case 'sharedpw':if(sharedAccess&&signedIn()&&hd())changeSharedPassword();break;
   case 'accdel':if(hd()&&await ask(`Remove ${d.n}? They can no longer open the app.`)&&hd())Store.del('access/'+d.n).then(()=>toast('Removed'),accFail);break;
   case 'logout':setLogin(null);roleSync();toast(sharedAccess&&!isPW(meName)?'Leader controls locked':'Logged out');break;
   case 'chpw':if(authed()&&auth)changePw();break;

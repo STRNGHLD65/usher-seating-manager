@@ -143,7 +143,8 @@ class World {
       if (role === 'leader' && core) { // already logged in on this device
         this.data.set(`data/users/${page.who.uid}/me`, { name: core });
         const v = JSON.stringify({ name: core, uid: page.who.uid, salt: this.get('settings/auth')?.salt });
-        await page.addInitScript(v => { try { if (!sessionStorage.seeded) { sessionStorage.seeded = 1; localStorage.setItem('usher.login', v); } } catch {} }, v);
+        const mine = shared ? JSON.stringify({ u: page.who.uid, n: core }) : null; // with one shared password the name lives on the phone
+        await page.addInitScript(([v, mine]) => { try { if (!sessionStorage.seeded) { sessionStorage.seeded = 1; localStorage.setItem('usher.login', v); if (mine) localStorage.setItem('usher.me.phone', mine); } } catch {} }, [v, mine]);
       }
       await page.addInitScript(stub, page.who);
       this.pages.push(page);
@@ -726,13 +727,69 @@ test('a cleared gathering cannot be refilled', () => w$({ 'sessions/s1': { ...SE
   const p = await w.open('leader'); await openSes(p); assert.equal(await count(p, '[data-act=emon],[data-act=editlay],[data-act=find]'), 0); assert.doesNotMatch(await p.textContent('#ov'), /free/);
 }));
 
-// one shared password: every device is the same account, so the usher core password is what separates core from ushers
+// one shared password: every device is the same account, so the name picked on a phone, and that level's password, decide what it can do
 const noAuth = () => { const w = new World(SES); w.data.delete('settings/auth'); return w; };
 const pwFill = async (p, ...v) => { const f = p.locator('#pwdf input'); for (let i = 0; i < v.length; i++) await f.nth(i).fill(v[i]); await p.click('#pwdok'); };
-test('shared password: asks for an usher core password once, then other devices need it for the leader controls', async () => {
+const pickName = async (p, n) => { await p.waitForSelector('#pick[open]'); await act(p, 'pname', `[data-n="${n}"]`); };
+const levelButtons = async p => [await count(p, '[data-act=emon]'), await count(p, '[data-act=editlay]'), await count(p, '[data-act=renses]')];
+const settingsButtons = async p => { await act(p, 'settings'); return [await count(p, '[data-act=sharedpw]'), await count(p, '[data-act=chpw]'), await count(p, '[data-act=pwpw]'), await count(p, '[data-act=unlock]')]; };
+const LEVELS = { ...SES, 'settings/pwauth': mkAuth('people-pass-1'), 'lists/pw': { names: ['Test Bravo'] } };
+
+test('shared password: a phone with no name is asked who it is each time it opens a gathering', () => w$(LEVELS, async w => {
+  const p = await w.open('leader', { shared: true, core: null });
+  await p.waitForSelector('[data-act=ses]');
+  assert.equal(await count(p, '[data-act=new]'), 0);
+  await openSes(p); await skipWho(p);
+  assert.deepEqual(await levelButtons(p), [0, 0, 0]);
+  await act(p, 'home'); await openSes(p); await p.waitForSelector('#pick[open]'); // asked again
+  await pickName(p, 'Test Carol'); // anyone else: no password, no extra buttons
+  await p.waitForSelector('#pick:not([open])', { state: 'attached' });
+  assert.equal(await count(p, '#pwd[open]'), 0); assert.deepEqual(await levelButtons(p), [0, 0, 0]);
+  assert.deepEqual(await settingsButtons(p), [0, 0, 0, 0]);
+  await act(p, 'unset'); await act(p, 'home'); await openSes(p); await sleep(300); assert.equal(await count(p, '#pick[open]'), 0); // not asked once named
+}));
+test('shared password: People Work needs their password and gets editor mode only', () => w$(LEVELS, async w => {
+  const p = await w.open('leader', { shared: true, core: null });
+  await openSes(p); await pickName(p, 'Test Bravo');
+  await p.waitForSelector('#pwd[open]'); await pwFill(p, PW); // the usher core password does not open People Work
+  await p.waitForSelector('#pwde:not([hidden])'); assert.deepEqual(await levelButtons(p), [0, 0, 0]);
+  await pwFill(p, 'people-pass-1'); await p.waitForSelector('[data-act=emon]');
+  assert.deepEqual(await levelButtons(p), [1, 0, 0]);
+  await act(p, 'home'); assert.equal(await count(p, '[data-act=new]'), 0);
+  assert.deepEqual(await settingsButtons(p), [0, 0, 0, 0]);
+}));
+test('shared password: usher core needs their password and gets everything; picking another name locks it again', () => w$(LEVELS, async w => {
+  const p = await w.open('leader', { shared: true, core: null });
+  await openSes(p); await pickName(p, 'Test Lead');
+  await p.waitForSelector('#pwd[open]'); await pwFill(p, 'people-pass-1');
+  await p.waitForSelector('#pwde:not([hidden])'); await pwFill(p, PW); await p.waitForSelector('[data-act=editlay]');
+  assert.deepEqual(await levelButtons(p), [1, 1, 1]);
+  await act(p, 'home'); assert.equal(await count(p, '[data-act=new]'), 1);
+  assert.deepEqual(await settingsButtons(p), [1, 1, 1, 0]);
+  await act(p, 'me'); await pickName(p, 'Test Sup'); await p.waitForSelector('[data-act=chpw]'); assert.equal(await count(p, '#pwd[open]'), 0); // another core name: no password
+  await act(p, 'me'); await pickName(p, 'Test Carol'); await p.waitForSelector('[data-act=chpw]', { state: 'detached' });
+  assert.equal(await count(p, '[data-act=sharedpw],[data-act=unlock]'), 0);
+  await act(p, 'me'); await pickName(p, 'Test Lead'); await p.waitForSelector('#pwd[open]'); // the password again
+  await p.keyboard.press('Escape'); assert.equal(await count(p, '[data-act=chpw]'), 0);
+  await act(p, 'home'); await openSes(p); assert.deepEqual(await levelButtons(p), [0, 0, 0]);
+}));
+test('shared password: a core name that takes another name cannot be unlocked by the old login', () => w$(LEVELS, async w => {
+  const p = await w.open('leader', { shared: true }); // Test Lead, already unlocked
+  await p.waitForSelector('[data-act=new]'); await act(p, 'settings');
+  await act(p, 'me'); await pickName(p, 'Test Bravo'); await p.waitForSelector('#pwd[open]'); await pwFill(p, 'people-pass-1'); // handing over to People Work asks for theirs
+  await p.waitForSelector('#pwd:not([open])', { state: 'attached' });
+  assert.equal(await count(p, '[data-act=chpw],[data-act=sharedpw]'), 0);
+  await act(p, 'home'); await openSes(p); assert.deepEqual(await levelButtons(p), [1, 0, 0]);
+}));
+test('shared password: until the usher core password is set, only a core name is offered it', async () => {
   const w = noAuth();
   try {
-    const p = await w.open('leader', { shared: true, core: null });
+    const guest = await w.open('leader', { shared: true, core: null });
+    await guest.waitForSelector('[data-act=ses]'); await sleep(250);
+    assert.equal(await count(guest, '#pwd[open]'), 0); assert.equal(await count(guest, '[data-act=new]'), 0);
+    await act(guest, 'me'); await pickName(guest, 'Test Lead'); // there is no password to ask for yet
+    await guest.waitForSelector('[data-act=new]');
+    const p = await w.open('leader', { shared: true });
     await p.waitForSelector('#pwd[open]');
     assert.equal(await p.textContent('#pwdt'), 'Set Usher Core password');
     await pwFill(p, 'short', 'short');
@@ -740,36 +797,25 @@ test('shared password: asks for an usher core password once, then other devices 
     await pwFill(p, PW, PW);
     await until(() => w.get('settings/auth'), 'password saved');
     assert.deepEqual(Object.keys(w.get('settings/auth')).sort(), ['hash', 'salt']); assert.ok(!JSON.stringify([...w.data]).includes(PW));
-    await act(p, 'new'); await act(p, 'home');
-    const other = await w.open('leader', { shared: true, core: null });
-    await other.waitForSelector('[data-act=ses]');
-    assert.equal(await count(other, '[data-act=new]'), 0); assert.equal(await count(other, '#pwd[open]'), 0);
-    await act(other, 'settings'); assert.equal(await count(other, '[data-act=chpw]'), 0);
-    await act(other, 'unlock'); await pwFill(other, 'wrong-password');
-    await other.waitForSelector('#pwde:not([hidden])'); assert.equal(await count(other, '[data-act=chpw]'), 0);
-    await pwFill(other, PW);
-    await other.waitForSelector('[data-act=chpw]');
-    await act(other, 'me'); await other.click('#pickl [data-act=pname]'); await other.waitForSelector('[data-act=chpw]'); // choosing a name does not lock
-    await act(other, 'logout'); await other.waitForSelector('[data-act=unlock]'); assert.equal(await count(other, '[data-act=chpw]'), 0);
   } finally { await w.close(); }
 });
 test('shared password: both passwords sit in one card; changing the usher core one needs the current one and locks other devices', () => w$(SES, async w => {
-  const a = await w.open('leader', { shared: true, core: null }), b = await w.open('leader', { shared: true, core: null });
-  for (const p of [a, b]) { await p.waitForSelector('[data-act=ses]'); assert.equal(await count(p, '#pwd[open]'), 0); await act(p, 'settings'); await act(p, 'unlock'); await pwFill(p, PW); await p.waitForSelector('[data-act=chpw]'); }
+  const a = await w.open('leader', { shared: true }), b = await w.open('leader', { shared: true });
+  for (const p of [a, b]) { await p.waitForSelector('[data-act=new]'); assert.equal(await count(p, '#pwd[open]'), 0); await act(p, 'settings'); await p.waitForSelector('[data-act=chpw]'); }
   assert.equal(await count(a, '.pwc [data-act=sharedpw]'), 1); assert.equal(await count(a, '.pwc [data-act=chpw]'), 1);
   const old = w.get('settings/auth').hash;
   await act(a, 'chpw'); await pwFill(a, 'not-the-one', 'fake-pass-2', 'fake-pass-2');
   await a.waitForSelector('#pwde:not([hidden])'); assert.equal(w.get('settings/auth').hash, old);
   await pwFill(a, PW, 'fake-pass-2', 'fake-pass-2');
   await until(() => w.get('settings/auth').hash !== old, 'changed');
-  await b.waitForSelector('[data-act=unlock]'); assert.equal(await count(a, '[data-act=chpw]'), 1);
+  await b.waitForSelector('[data-act=unlock]'); assert.equal(await count(b, '[data-act=sharedpw]'), 0); assert.equal(await count(a, '[data-act=chpw]'), 1);
 }));
-test('shared password: an account that is not a leader cannot set the usher core password', async () => {
+test('shared password: an account that is not a leader gets no password controls', async () => {
   const w = noAuth();
   try {
     const p = await w.open('usher', { shared: true });
     await p.waitForSelector('[data-act=ses]'); await sleep(250); assert.equal(await count(p, '#pwd[open]'), 0);
-    await act(p, 'settings'); assert.equal(await count(p, '[data-act=setcore]'), 0); assert.equal(await count(p, '[data-act=sharedpw]'), 1);
+    await act(p, 'settings'); assert.equal(await count(p, '[data-act=setcore],[data-act=sharedpw]'), 0);
   } finally { await w.close(); }
 });
 test('phone held sideways: the hall map takes the full width', () => w$(SES, async w => {

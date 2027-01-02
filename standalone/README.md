@@ -10,7 +10,7 @@ The same app as the Claude artifact, running on Supabase. The artifact in the fo
 | `SUPABASE_PUBLISHABLE_KEY` | starts with `sb_publishable_` | No |
 | `SUPABASE_SHARED_EMAIL` | confirmed account email used by the shared-password screen (optional) | No |
 
-The optional `SUPABASE_SHARED_EMAIL` removes the email field and lets everyone enter one shared account password. All password holders use that Supabase account and inherit its role. It is not a password stored in the site. With one shared account, the Usher Core password (Settings, Passwords) is what unlocks the leader controls on a device. It is checked in the page, like before, so it does not stop someone who knows the shared password from reaching the database directly. The values end up in the page, which is safe: the rules in the database decide who sees what.
+The optional `SUPABASE_SHARED_EMAIL` removes the email field and lets everyone enter one shared account password. All password holders use that Supabase account and inherit its role. It is not a password stored in the site. With one shared account, what a phone can do follows the name picked on it (see "Levels on the shared password"). This is checked in the page, so it does not stop someone who knows the shared password from reaching the database directly. The values end up in the page, which is safe: the rules in the database decide who sees what.
 Never use the secret key, the `service_role` key or the database password here. The build stops if the key is not a publishable one.
 
 ## Set up, once
@@ -38,6 +38,16 @@ Keep **Confirm email** switched on. Membership is given by email address, so wit
 | Sessions, layouts, reserving, floor plans, emails, passwords | | | Change |
 
 Someone not on the email list sees nothing, and nobody sees another church. The usher core password in the app works as before, on top of the Leader role.
+
+### Levels on the shared password
+
+Opening a gathering on a phone with no name asks who you are.
+
+| Name picked | Password asked | Gets |
+|---|---|---|
+| Anyone else, or skipped | none | Seats, help calls, today's team |
+| A People Work name | People Work password | The above, plus editor mode |
+| A Supervisor, Leader, Asst Leader or Core name | Usher Core password | Everything, including layouts, adding and deleting gatherings, and every password |
 
 ## Two people, one seat
 

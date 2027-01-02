@@ -323,6 +323,8 @@ fieldset{border-radius:14px}.fgrid+p,.chk+p,.f+p{margin-top:14px}
 .slide.done{border-color:var(--green)}.slide.done::before{background:rgba(52,211,153,.3)}.slide.done>span{background:none;color:var(--text);animation:none}.slide.done .slide-knob{background:var(--green);border-color:var(--green)}.slide.leaving{opacity:0;filter:blur(3px);transition:opacity .55s ease-out .12s,filter .55s ease-out .12s}
 .fx{position:fixed;inset:0;width:100%;height:100%;z-index:6;pointer-events:none}.born{transform-box:fill-box;transform-origin:center;animation:born .42s var(--ease)}@keyframes born{from{transform:scale(.2);fill:#dbe8ff}55%{transform:scale(1.5)}}
 /* doors open */
+#doord[open].shut{animation:shut .32s ease forwards;pointer-events:none}#doord[open].shut::backdrop{animation:unfade .32s ease forwards}@keyframes shut{to{opacity:0;transform:translateY(10px) scale(.98)}}@keyframes unfade{to{opacity:0}}
+@media(prefers-reduced-motion:reduce){#doord[open].shut{animation:unfade .32s ease forwards}}
 #doord{width:min(860px,calc(100vw - 24px));padding:28px;border-radius:24px}#doord .dx{margin:0}#doord h2{line-height:44px;margin:0}#doorb{clear:both;padding-top:16px}#doord h3{font-size:1.375rem;margin:0 0 16px}
 .dset{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 8px 8px 16px;margin:0 0 20px;border:1px solid rgba(245,184,61,.45);border-radius:14px;background:rgba(245,184,61,.1)}.dset[hidden]{display:none}
 .dgrid{display:grid;grid-template-columns:minmax(0,1.2fr) 1px minmax(0,1fr);gap:32px}.dgrid section{display:flex;flex-direction:column;align-items:center;text-align:center;min-width:0}
@@ -1116,7 +1118,7 @@ function glowIn(){const hot=calling();for(const k of hot)if(!hotWas.has(k)){fade
 const EDGE=15e3;let edgeK='',lit=null;const light=c=>{lit={t:Date.now(),c};edge()};
 // a stylesheet cannot fade out a glow that is mid-pulse, so this does it from wherever the pulse has got to
 const dim=e=>{if(!e.classList.contains('on'))return;const o=getComputedStyle(e).opacity;e.classList.remove('on');e.fading=e.animate([{opacity:o},{opacity:0}],{duration:700,easing:'ease'})};
-function edge(){const t=Date.now(),e=$('#edge'),c=openCalls().filter(([,c])=>c.kind==='run'?!c.go:t-c.t<EDGE).map(([id,c])=>id+c.t),d=doors&&doors.key!==doorsOff&&t>=doors.due&&t-doors.due<EDGE,n=notice&&notice.at!==noticeOff&&t-(notice.end-notice.min*6e4)<EDGE,
+function edge(){if(opening)return;const t=Date.now(),e=$('#edge'),c=openCalls().filter(([,c])=>c.kind==='run'?!c.go:t-c.t<EDGE).map(([id,c])=>id+c.t),d=doors&&doors.key!==doorsOff&&t>=doors.due&&t-doors.due<EDGE,n=notice&&notice.at!==noticeOff&&t-(notice.end-notice.min*6e4)<EDGE,
  r=relNow(),[,lk='',lc='']=[d&&[doors.due,'d'+doors.key],n&&[notice.end-notice.min*6e4,'n'+notice.at],r&&t-r.t<EDGE&&[r.t,'r'+r.k,' free'],lit&&t-lit.t<6e3&&[lit.t,'l'+lit.t,lit.c]].filter(Boolean).sort((a,b)=>b[0]-a[0])[0]||[],
  k=c.length?'sos '+c:lk;if(k===edgeK)return;const more=k&&(!k.startsWith('sos')||!edgeK.startsWith('sos')||c.some(x=>!edgeK.includes(x)));edgeK=k;if(!k)return dim(e);
  let x=e;if(more&&e.classList.contains('on')){x=e.cloneNode();x.className='';e.removeAttribute('id');e.after(x);dim(e);setTimeout(()=>e.remove(),800)}else if(more){x.fading?.cancel();x.className='';void x.offsetWidth}x.className=c.length?'on sos':'on'+lc}
@@ -1645,7 +1647,7 @@ function whoLine(){const e=$('#who');if(!e)return;const w=lastW,k=w&&key(w.s,w.r
  e.textContent=m&&view.n==='sec'&&view.sec===w.s?`Row ${w.r+1} · seat ${w.i+1}: `+(res.has(k)&&!st[w.s][w.r][w.i]?'reserved by the usher leader':`${st[w.s][w.r][w.i]?'taken':'freed'} by ${sharedAccess?m.mine?'you':'an usher':who(m.by)} · ${ago(m.at)}`):''}
 /* live redraws wait while a finger is down: replacing a button mid-press loses the tap */
 let down=0,late=new Map(),trk=null; // trk: the path to a chair is being drawn, so live redraws wait
-const calm=(k,f)=>{down||sl||fxN||trk?late.set(k,f):f()},settle=()=>{if(down||sl||fxN||trk)return;const l=[...late.values()];late.clear();l.forEach(f=>f())};
+const calm=(k,f)=>{down||sl||fxN||trk||opening?late.set(k,f):f()},settle=()=>{if(down||sl||fxN||trk||opening)return;const l=[...late.values()];late.clear();l.forEach(f=>f())};
 const lift=()=>{clearTimeout(down);down=setTimeout(()=>{down=0;settle()},60)};
 document.addEventListener('pointerdown',()=>{clearTimeout(down);down=setTimeout(lift,3000)},true);
 ['pointerup','pointercancel'].forEach(t=>document.addEventListener(t,()=>down&&lift(),true));
@@ -1857,13 +1859,13 @@ const DW={h:t=>(t/60|0)%12||12,m:t=>String(t%60).padStart(2,'0'),a:t=>t<720?'AM'
 const dstep=(t,w,n)=>w==='m'?(t/60|0)*60+((t%60+n)%60+60)%60:((t+n*(w==='h'?60:720))%1440+1440)%1440;
 // the time is on the day of the gathering, or today once that day has come
 const doorAt=()=>{const t=isoLocal(new Date()),[y,m,d]=(cur&&cur.date>t?cur.date:t).split('-').map(Number);return new Date(y,m-1,d,dt/60|0,dt%60).getTime()};
-function openDoors(){if(!hd()||!cur||cur.cleared)return;const n=new Date();dt=n.getHours()*60+n.getMinutes();
+function openDoors(){if(!hd()||!cur||cur.cleared)return;shutNow($('#doord'));delete $('#doord').dataset.going;const n=new Date();dt=n.getHours()*60+n.getMinutes();
  $('#doorb').innerHTML=`<p class="dset" id="dset" hidden><span></span><button class="btn" data-act="doorback">Cancel</button></p><div class="dgrid"><section><h3>Set a time</h3><div class="tbs">${['h','m','a'].map(w=>`<div class="tb"><button type="button" class="ta" data-w="${w}" data-n="1" aria-label="${DN[w]}: up">${ic('up',22)}</button><div class="tw" data-w="${w}" role="spinbutton" tabindex="0" aria-label="${DN[w]}"><div><i></i><b></b><i></i></div></div><button type="button" class="ta" data-w="${w}" data-n="-1" aria-label="${DN[w]}: down">${ic('dn',22)}</button></div>`).join('<span class="tc" aria-hidden="true">:</span>').replace(/(<span class="tc"[^>]*>:<\/span>)(?![\s\S]*<span class="tc")/,'')}</div><p class="dwhen" id="dwhen"></p><button class="btn pri" id="dgo" data-act="doorset"></button></section><div class="dor"><span>or</span></div><section><h3>Open now</h3><button type="button" class="dhold" id="dhold"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="55"/><circle class="rp" cx="60" cy="60" r="55" pathLength="1"/></svg>${ic('door',40)}<span>Press and hold</span></button><p class="dwhen">Hold for 3 seconds. Every usher gets an alert and a chime.</p></section></div>`;
  doorShow();openDlg($('#doord'))}
 function doorShow(){const put=(e,t)=>{if(e&&e.textContent!==t)e.textContent=t};document.querySelectorAll('#doorb .tw').forEach(e=>{const w=e.dataset.w,[a,b,c]=e.firstElementChild.children,v=String(DW[w](dt));put(a,String(DW[w](dstep(dt,w,-1))));put(b,v);put(c,String(DW[w](dstep(dt,w,1))));e.setAttribute('aria-valuetext',v);e.setAttribute('aria-valuenow',w==='h'?DW.h(dt):w==='m'?dt%60:dt<720?0:1)});
  const at=doorAt(),m=Math.ceil((at-Date.now())/6e4),ok=at>Date.now(),g=$('#dgo'),d=doorsHere(),day=isoLocal(new Date(at)),far=day!==isoLocal(new Date());put(g,'Set for '+clock(at));if(g)g.disabled=!ok;
  put($('#dwhen'),!ok?'Pick a later time, or open the doors now.':far?fmtDate(day):`Today, in ${m<60?plural(m,'minute'):plural(m/60|0,'hour')+(m%60?` ${m%60} min`:'')}`);
- const s=$('#dset');if(s){s.hidden=!d;if(d)put(s.firstElementChild,(d.due>Date.now()?'Set for ':'Opened at ')+clock(d.due))}}
+ const s=$('#dset');if(s&&!$('#doord').dataset.going){s.hidden=!d;if(d)put(s.firstElementChild,(d.due>Date.now()?'Set for ':'Opened at ')+clock(d.due))}}
 const dmove=(w,n)=>{dt=dstep(dt,w,n);doorShow()};
 /* arrows step once, and keep going while held. The boxes roll under a finger, and a flick runs on */
 let tp=null,tw=null;const tpEnd=()=>{clearTimeout(tp);tp=null},STEP=46;
@@ -1877,10 +1879,13 @@ document.addEventListener('pointermove',e=>{if(!tw||e.pointerId!==tw.id||!tw.b.i
 document.addEventListener('click',e=>{const a=e.target.closest('.ta');if(a&&e.detail===0)dmove(a.dataset.w,+a.dataset.n)});
 document.addEventListener('wheel',e=>{const b=e.target.closest&&e.target.closest('.tw');if(!b)return;e.preventDefault();b._w=(b._w||0)+e.deltaY;while(Math.abs(b._w)>40){const n=Math.sign(b._w);b._w-=n*40;dmove(b.dataset.w,-n)}},{passive:false});
 /* press and hold for three seconds */
+// set from the moment Open now is held until its box has gone. The timer is for a save that never answers
+let opening=0;const leaveWaiting=()=>{clearTimeout(opening);opening=setTimeout(arrive,6000)};
+function arrive(){if(!opening)return;clearTimeout(opening);opening=0;delete $('#doord').dataset.going;settle();drawCalls()}
 const DHOLD=3000,dhWord=t=>{const e=$('#dhold span');if(e)e.textContent=t},dhEnd=()=>{if(!dh)return;clearTimeout(dh);dh=null;$('#dhold')?.classList.remove('go');dhWord('Press and hold')};
 const dhStart=b=>{if(dh||b.classList.contains('ok')||b.classList.contains('busy'))return;b.classList.add('go');dhWord('Keep holding');dh=setTimeout(()=>{dhEnd();doorsNow(b)},DHOLD)};
-async function doorsNow(b){if(!hd()||!cur)return;b.classList.add('busy');dhWord('Opening…');try{await Store.put('notices/doors',{at:Date.now(),by:me,sid:sid(),now:true})}catch(e){b.classList.remove('busy');dhWord('Press and hold');return callFail(e)}
- b.classList.replace('busy','ok');dhWord('Doors are open');setTimeout(()=>{if(b.isConnected&&$('#doord').open)closeDlg($('#doord'),null)},1100)}
+async function doorsNow(b){if(!hd()||!cur)return;b.classList.add('busy');dhWord('Opening…');$('#doord').dataset.going=1;leaveWaiting();try{await Store.put('notices/doors',{at:Date.now(),by:me,sid:sid(),now:true})}catch(e){b.classList.remove('busy');dhWord('Press and hold');arrive();return callFail(e)}
+ b.classList.replace('busy','ok');dhWord('Doors are open');setTimeout(()=>{if(b.isConnected&&$('#doord').open)closeDlg($('#doord'),null);else arrive()},900)}
 document.addEventListener('pointerdown',e=>{const b=e.target.closest('#dhold');if(b&&!e.button)dhStart(b)});
 ['pointerup','pointercancel'].forEach(t=>document.addEventListener(t,dhEnd));document.addEventListener('pointerout',e=>{if(dh&&e.target.closest('#dhold')&&!e.relatedTarget?.closest?.('#dhold'))dhEnd()});
 document.addEventListener('contextmenu',e=>{if(e.target.closest('#dhold,.tw,.ta,.slide'))e.preventDefault()});
@@ -1968,7 +1973,9 @@ function elPage(){const need=['eed','pln','edi'].includes(view.n),core=need||vie
 /* ---------- dialogs: one shared resolver, one modal at a time ---------- */
 let dres=null;
 const openDlg=d=>new Promise(r=>{dres=r;d.onclose=()=>{if(dres===r){dres=null;r(null)}};d.showModal()});
-const closeDlg=(d,v)=>{const f=dres;dres=null;f&&f(v);d.close()};
+// the Doors open box fades away before it closes; the others close at once
+const closeDlg=(d,v)=>{const f=dres;dres=null;f&&f(v);if(d.id!=='doord'||!d.open)return d.close();if(d.shutting)return;d.classList.add('shut');d.shutting=setTimeout(()=>shutNow(d),320)};
+const shutNow=d=>{clearTimeout(d.shutting);d.shutting=0;d.classList.remove('shut');if(d.open)d.close();if(d.dataset.going)arrive()};
 const plain=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[’‘`]/g,"'").toLowerCase();
 function pickName({title,sub='',names,skip=false}){const d=$('#pick'),q=$('#pickq'),list=[...new Set(names)].sort((a,b)=>a.localeCompare(b));
  $('#pickt').textContent=title;$('#picks').textContent=sub;$('#pskip').hidden=!skip;q.value='';
@@ -2013,7 +2020,7 @@ document.addEventListener('click',async e=>{if(e.target.tagName==='DIALOG'){cons
   case 'edidel':ediSave(true);break;
   case 'doors':openDoors();break;
   case 'doorx':closeDlg($('#doord'),null);break;
-  case 'doorset':{const at=doorAt();if(!hd()||at<=Date.now()){doorShow();break}Store.put('notices/doors',{at,by:me,sid:sid(),now:false}).then(()=>{toast(`Doors open at ${clock(at)}. Every usher gets the alert then.`);if($('#doord').open)closeDlg($('#doord'),null)},callFail);break}
+  case 'doorset':{const at=doorAt();if(!hd()||at<=Date.now()){doorShow();break}$('#doord').dataset.going=1;Store.put('notices/doors',{at,by:me,sid:sid(),now:false}).then(()=>{toast(`Doors open at ${clock(at)}. Every usher gets the alert then.`);if($('#doord').open)closeDlg($('#doord'),null)},e=>{delete $('#doord').dataset.going;callFail(e)});break}
   case 'doorback':if(hd()&&doors){const past=doors.due<=Date.now();Store.del('notices/doors').then(()=>toast(past?'Taken back':'Time cancelled'),callFail)}break;
   case 'doorok':if(doors)doorsOff=doors.key;drawCalls();break;
   case 'notice':if(hd())Store.put('notices/now',{min:+d.m,at:Date.now(),by:me}).then(()=>toast('Sent to every usher: '+minT(+d.m).toLowerCase()),callFail);break;

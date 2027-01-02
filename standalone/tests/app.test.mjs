@@ -536,6 +536,22 @@ test('alerts fold in and out, frame by frame: the page below never jumps, the gl
   });
 });
 
+test('Open now: the box keeps its shape, fades away, and only then the alert and glow fade in', () => w$(SES, async w => {
+  const l = await w.open('leader', { size: [390, 844], touch: true }); await openSes(l); await act(l, 'doors'); await sleep(600);
+  const b = await l.locator('#dhold').boundingBox(); await l.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+  await l.evaluate(() => { const out = window.rec = [], d = document.querySelector('#doord'), n = s => document.querySelector(s), t0 = performance.now();
+    (function f() { out.push({ open: d.open, h: d.getBoundingClientRect().height, o: d.open ? +getComputedStyle(d).opacity : 0, cards: n('#calls').getBoundingClientRect().height, edge: +getComputedStyle(n('#edge')).opacity }); if (performance.now() - t0 < 6500) requestAnimationFrame(f); else window.recDone = true; })(); });
+  await l.mouse.down(); await sleep(3300); await l.mouse.up(); await l.waitForFunction(() => window.recDone);
+  const r = await l.evaluate(() => window.rec), open = r.filter(f => f.open), after = r.filter(f => !f.open), h = open.map(f => f.h);
+  assert.ok(Math.max(...h) - Math.min(...h) < 16, 'the box never grows or jumps: ' + Math.min(...h) + ' to ' + Math.max(...h)); // 2% is the fade itself
+  assert.ok(open.filter(f => f.o > .05 && f.o < .95).length >= 4, 'the box fades away');
+  assert.ok(open.every(f => f.cards === 0 && f.edge === 0), 'nothing starts behind the box');
+  assert.ok(after.filter(f => f.cards > 10 && f.cards < after.at(-1).cards - 10).length >= 4, 'the alert folds in afterwards'); assert.ok(after.at(-1).cards > 100);
+  assert.ok(after.filter(f => f.edge > .05 && f.edge < .45).length >= 4, 'the glow fades in afterwards');
+  // closed with the cross instead, and reopened at once: nothing is left waiting
+  await act(l, 'doors'); await act(l, 'doorx'); await act(l, 'doors'); await sleep(500); assert.equal(await count(l, '#doord[open]:not(.shut)'), 1, 'stays open');
+}));
+
 test('doors open: 3-second hold opens at once; every device gets the alert and one chime; core can take it back', () => w$(SES, async w => {
   const l = await w.open('leader'), u = await w.open('usher'), v = await w.open('viewer'); await openSes(l); await openSes(u); for (const p of [l, u, v]) await ears(p);
   await act(l, 'doors'); const b = await l.locator('#dhold').boundingBox(); await l.mouse.move(b.x + 80, b.y + 80);
